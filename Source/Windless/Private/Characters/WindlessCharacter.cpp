@@ -28,6 +28,7 @@
 #include "Components/ItemDropComponent.h"
 #include "Components/PlayerProgressionComponent.h"
 #include "Components/PlayerSaveComponent.h"
+#include "Components/PlayerHUDComponent.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -41,8 +42,6 @@
 #include "Items/Weapons/Weapon.h"
 #include "Input/WindlessInputConfig.h"
 #include "Animation/AnimMontage.h"
-#include "HUD/WindlessHUD.h"
-#include "HUD/WindlessOverlay.h"
 #include "UI/InventoryWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Windless/DebugMacro.h"
@@ -130,6 +129,8 @@ AWindlessCharacter::AWindlessCharacter()
 	progression = CreateDefaultSubobject<UPlayerProgressionComponent>(TEXT("Progression"));
 
 	saveComponent = CreateDefaultSubobject<UPlayerSaveComponent>(TEXT("Save"));
+
+	hud = CreateDefaultSubobject<UPlayerHUDComponent>(TEXT("HUD"));
 }
 
 void AWindlessCharacter::Tick(float DeltaTime)
@@ -139,7 +140,6 @@ void AWindlessCharacter::Tick(float DeltaTime)
 	HandleBodyRegen(DeltaTime);
 	HandleChaos(DeltaTime);
 	HandleLegFractureInjury(DeltaTime);
-	RefreshQuickSlotCooldownUI();
 	HandleAirRotationLock();
 	RefreshRotationMode();
 	UpdateAttackFacing(DeltaTime);
@@ -743,7 +743,6 @@ void AWindlessCharacter::ConsumeStamina(float cost)
 		return;
 
 	attributes->UseStamina(cost);
-	SetHUDStamina();
 }
 
 bool AWindlessCharacter::HasStamina(float cost) const
@@ -927,7 +926,10 @@ void AWindlessCharacter::BeginPlay()
 		inputMode->Initialize(inputConfig);
 
 	Tags.Add(FName("EngagableTarget"));
-	InitializeWindlessOverlay();
+
+	if (hud)
+		hud->Initialize(Cast<APlayerController>(GetController()));
+
 	if (interaction)
 	{
 		interaction->blockQuery.BindUObject(this, &AWindlessCharacter::IsInteractionBlocked);
@@ -947,9 +949,6 @@ void AWindlessCharacter::BeginPlay()
 		progression->ApplyLevelToAllStats();
 
 	InitializePostProcessingEffect();
-
-	if (saveComponent)
-		saveComponent->onSaveApplied.AddUObject(this, &AWindlessCharacter::RefreshQuickSlotHUD);
 }
 
 void AWindlessCharacter::Move(const FInputActionValue& value)
@@ -1653,7 +1652,6 @@ void AWindlessCharacter::HandleChaos(float DeltaTime)
 	attributes->TickChaos(DeltaTime, zone, zoneLimit);
 	ForceUnlockOnCollapseState(DeltaTime);
 	HandleLockOnCameraNoise(DeltaTime);
-	SetHUDChaos();
 }
 
 void AWindlessCharacter::EnterLightZone()
@@ -1726,9 +1724,6 @@ void AWindlessCharacter::HandleChaosStateChanged(EChaosState newState)
 	DisableLockOn(newState);
 	SetPostProcessingEffect(newState);
 	UpdateChaosWobbleShake(newState);
-	if (windlessOverlay)
-		windlessOverlay->SetChaosBarColor(newState);
-
 	OnChaosStateChangedBP(newState);
 }
 
@@ -1819,25 +1814,10 @@ void AWindlessCharacter::Interact()
 		interaction->TryInteract();
 }
 
-void AWindlessCharacter::HandleQuickSlotHighlightChanged(EQuickSlot quickSlot)
-{
-	if (windlessOverlay)
-		windlessOverlay->SetSelectedQuickSlot(quickSlot);
-}
-
 void AWindlessCharacter::HandleMaintenanceStateChanged(bool bInMaintenance)
 {
 	if (interaction)
 		interaction->Refresh();
-
-	if (windlessOverlay)
-		windlessOverlay->SetRenderOpacity(bInMaintenance ? 0.f : 1.f);
-}
-
-void AWindlessCharacter::HandleMoltingChanged(int32 newLevel, float expPercent)
-{
-	if (windlessOverlay && attributes)
-		windlessOverlay->SetMoltStones(attributes->GetMoltStones());
 }
 
 bool AWindlessCharacter::CanChangeEquipSlot(EEquipSlot slot) const
@@ -1872,7 +1852,7 @@ const bool bTwoHanded = (rightHandWeapon && rightHandWeapon->OccupiesBothHands()
 
 void AWindlessCharacter::HandleStamina(float DeltaTime)
 {
-	if (!attributes || !windlessOverlay)
+	if (!attributes)
 		return;
 
 	HandleSprintStamina(DeltaTime);
@@ -1881,7 +1861,6 @@ void AWindlessCharacter::HandleStamina(float DeltaTime)
 		const float regenMul = bodyParts ? bodyParts->GetStaminaRegenMultiplier() : 1.f;
 		attributes->RegenStamina(DeltaTime, regenMul);
 	}
-	SetHUDStamina();
 }
 
 void AWindlessCharacter::SetPostProcessingEffect(EChaosState newState)
@@ -2013,32 +1992,17 @@ void AWindlessCharacter::ToggleBodyStatus()
 	if (bQuickSlotActive)
 		return;
 
-	if (!windlessOverlay)
-		return;
-
-	windlessOverlay->ToggleBodyStatus();
-	if (windlessOverlay->IsBodyStatusVisible() && bodyParts)
-		bodyParts->BroadcastAllParts();
+	if (hud)
+		hud->ToggleBodyStatus();
 }
 
 void AWindlessCharacter::HandleBodyPartChanged(EBodyPart part, float percent, bool bInjured, bool bDisabled)
 {
-	UpdateBodyPartOverlay(part, percent, bInjured, bDisabled);
 	HandleArmFractureInjury(bDisabled, part);
 	HandleEyeDamageInjury();
 
 	if (!IsAlive() && !ActorHasTag(FName("Dead")))
 		Die();
-}
-
-void AWindlessCharacter::UpdateBodyPartOverlay(EBodyPart part, float percent, bool bInjured, bool bDisabled)
-{
-	if (windlessOverlay)
-	{
-		windlessOverlay->UpdateBodyPart(part, percent, bInjured, bDisabled);
-		if (bodyParts)
-			windlessOverlay->SetHealthBarPercent(bodyParts->GetTotalHealthPercent());
-	}
 }
 
 void AWindlessCharacter::HandleArmFractureInjury(bool bDisabled, EBodyPart part)
@@ -2112,85 +2076,6 @@ bool AWindlessCharacter::IsInteractionBlocked() const
 		|| IsInventoryOpen();
 }
 
-void AWindlessCharacter::RefreshQuickSlotHUD()
-{
-	if (!windlessOverlay || !inventory)
-		return;
-
-	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
-	{
-		const EQuickSlot quickSlot = (EQuickSlot)i;
-		const int64 uid = inventory->GetQuickSlotInstanceUID(quickSlot);
-
-		if (uid == 0)
-		{
-			windlessOverlay->UpdateQuickSlot(quickSlot, nullptr, 0);
-			continue;
-		}
-
-		const FItemInstance inst = inventory->FindInstance(uid);
-		FItemData data;
-		if (!inventory->GetItemData(inst.itemId, data))
-			continue;
-
-		windlessOverlay->UpdateQuickSlot(quickSlot, data.icon, inst.currentStackCount);
-	}
-}
-
-void AWindlessCharacter::RefreshQuickSlotCooldownUI()
-{
-	if (!windlessOverlay || !quickSlots)
-		return;
-
-	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
-	{
-		const EQuickSlot quickSlot = (EQuickSlot)i;
-		windlessOverlay->SetQuickSlotCooldown(quickSlot, quickSlots->GetSlotCooldownRatio(quickSlot));
-	}
-}
-
-void AWindlessCharacter::HandleQuickSlotChanged(EQuickSlot quickSlot)
-{
-	RefreshQuickSlotHUD();
-}
-
-void AWindlessCharacter::InitializeWindlessOverlay()
-{
-	APlayerController* playerController = Cast<APlayerController>(GetController());
-	if (playerController)
-	{
-		AWindlessHUD* windlessHUD = Cast<AWindlessHUD>(playerController->GetHUD());
-		if (windlessHUD)
-		{
-			windlessOverlay = windlessHUD->GetWindlessOverlay();
-			if (windlessOverlay && attributes)
-			{
-				if (bodyParts)
-					bodyParts->BroadcastAllParts();
-				windlessOverlay->SetStaminaBarPercent(1.f);
-				windlessOverlay->SetChaosBarPercent(attributes->GetChaosPercent());
-				windlessOverlay->SetMoltStones(attributes->GetMoltStones());
-			}
-		}
-	}
-	RefreshQuickSlotHUD();
-}
-
-void AWindlessCharacter::SetHUDStamina()
-{
-	if (windlessOverlay && attributes)
-		windlessOverlay->SetStaminaBarPercent(attributes->GetStaminaPercent());
-}
-
-void AWindlessCharacter::SetHUDChaos()
-{
-    if (windlessOverlay && attributes)
-    {
-        windlessOverlay->SetChaosBarPercent(attributes->GetChaosPercent());
-        windlessOverlay->SetStaminaLockRatio(attributes->GetStaminaLockRatio());
-    }
-}
-
 void AWindlessCharacter::BindCallbacks()
 {
 	/* 부위를 변경하고, UI와 사망의 콜백을 할당하는 코드 */
@@ -2205,22 +2090,12 @@ void AWindlessCharacter::BindCallbacks()
 	if (attributes)
 	{
 		attributes->onChaosStateChanged.AddDynamic(this, &AWindlessCharacter::HandleChaosStateChanged);
-		attributes->onMoltingChanged.AddDynamic(this, &AWindlessCharacter::HandleMoltingChanged);
 	}
 
 	/* 인벤토리 관련 콜백을 할당하는 코드 */
 	if (inventory)
 	{
-		inventory->OnQuickSlotChanged.RemoveDynamic(this, &AWindlessCharacter::HandleQuickSlotChanged);
-		inventory->OnQuickSlotChanged.AddDynamic(this, &AWindlessCharacter::HandleQuickSlotChanged);
 		inventory->canChangeEquipSlot.BindUObject(this, &AWindlessCharacter::CanChangeEquipSlot);
-	}
-
-	/* 퀵슬롯 관련 콜백을 할당하는 코드 */
-	if (quickSlots)
-	{
-		quickSlots->OnHighlightChanged.RemoveDynamic(this, &AWindlessCharacter::HandleQuickSlotHighlightChanged);
-		quickSlots->OnHighlightChanged.AddDynamic(this, &AWindlessCharacter::HandleQuickSlotHighlightChanged);
 	}
 
 	/* 정비 모드 관련 콜백을 할당하는 코드 */

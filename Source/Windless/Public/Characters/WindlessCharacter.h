@@ -21,7 +21,7 @@ class AItems;
 class ASouls;
 class ATreasure;
 class UAnimMontage;
-class UWindlessOverlay;
+class UPlayerHUDComponent;
 class UTargetingComponent;
 class UInventoryComponent;
 class UCharacterDebugComponent;
@@ -391,9 +391,6 @@ protected:
 
 
 	/* 퀵슬롯 시스템 */
-	UFUNCTION()
-	void HandleQuickSlotHighlightChanged(EQuickSlot quickSlot); // 하이라이트 대상 변경 시 오버레이를 갱신하는 함수
-
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UQuickSlotComponent> quickSlots = nullptr; // 퀵슬롯 컴포넌트
 
@@ -404,9 +401,6 @@ protected:
 
 	UFUNCTION()
 	void HandleMaintenanceStateChanged(bool bInMaintenance); // 정비 모드 진입/종료 시 상태를 갱신하는 함수
-
-	UFUNCTION()
-	void HandleMoltingChanged(int32 newLevel, float expPercent); // 탈피석 변경 시 HUD를 갱신하는 함수
 
 private:
 	/* 캐릭터 상태 */
@@ -483,6 +477,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Save")
 	TObjectPtr<UPlayerSaveComponent> saveComponent; // 세이브 컴포넌트
+
+	UPROPERTY(VisibleAnywhere, Category = "HUD")
+	TObjectPtr<UPlayerHUDComponent> hud; // HUD 갱신 컴포넌트
 
 
 	/* 이동 시스템 */
@@ -604,7 +601,6 @@ private:
 	void ToggleBodyStatus(); // 부위 상태창을 토글하는 함수
 	UFUNCTION()
 	void HandleBodyPartChanged(EBodyPart part, float percent, bool bInjured, bool bDisabled); // 현재 선택 부위의 변경을 처리하는 함수
-	void UpdateBodyPartOverlay(EBodyPart part, float percent, bool bInjured, bool bDisabled); // 부위 상태와 전체 체력 바를 업데이트 하는 함수
 	void HandleArmFractureInjury(bool bDisabled, EBodyPart part); // 팔 골절로 인한 2차 효과를 처리하는 함수
 	void HandleEyeDamageInjury(); // 안구 손상으로 인한 2차 효과를 처리하는 함수
 
@@ -633,21 +629,7 @@ private:
 
 
 	/* 퀵슬롯 시스템 */
-	void RefreshQuickSlotHUD(); // 퀵슬롯 HUD 전체를 갱신하는 함수
-	void RefreshQuickSlotCooldownUI(); // 퀵슬롯 쿨타임 UI를 갱신하는 함수
-
-	UFUNCTION()
-	void HandleQuickSlotChanged(EQuickSlot quickSlot); // 퀵슬롯 등록 변경 시 실행되는 함수
-
 	bool bQuickSlotActive = false; // 퀵슬롯 조작 중인지 여부
-
-
-	/* 오버레이 */
-	void InitializeWindlessOverlay(); // 오버레이를 초기화하는 함수
-	void SetHUDStamina(); // HUD의 스태미나 바를 설정하는 함수
-	void SetHUDChaos(); // HUD의 정신력 바를 설정하는 함수
-	UPROPERTY()
-	UWindlessOverlay* windlessOverlay; // 오버레이를 저장하는 변수
 
 
 	/* 기타 헬퍼 함수*/

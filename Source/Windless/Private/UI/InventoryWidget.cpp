@@ -18,6 +18,7 @@
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
 #include "Components/BodyPartComponent.h"
+#include "Components/PlayerInventoryUIComponent.h" 
 #include "Blueprint/WidgetTree.h"
 #include "GameFramework/Pawn.h"
 #include "UI/WindlessUIStyle.h"
@@ -31,22 +32,20 @@
 #include "Characters/WindlessCharacter.h"
 #include "Components/TextBlock.h"
 
-/** 화면 틀: 왼쪽 장비 | 가운데 가방 칸과 설명 | 오른쪽 상자 자리. 왼쪽 둘이 화면 너비의 2/3다(1920 기준 픽셀) */
 namespace BagLayout
 {
-	const float Side = 64.f; // 화면 양옆 여백
-	const float Top = 122.f; // 머리말 줄 아래
-	const float Bottom = 72.f; // 키 안내 줄 위
-	const float Gap = 8.f; // 틀 사이 절반 간격
-	const float EquipEnd = 0.30f; // 장비 틀이 끝나는 곳(화면 너비 비율)
-	const float BagEnd = 0.66f; // 가방 틀이 끝나는 곳
-	const float CellSize = 92.f; // 가방 칸 한 칸
+	const float Side = 64.f;
+	const float Top = 122.f;
+	const float Bottom = 72.f;
+	const float Gap = 8.f;
+	const float EquipEnd = 0.30f;
+	const float BagEnd = 0.66f;
+	const float CellSize = 92.f;
 	const float GridTop = Top + 46.f;
 	const float DetailTop = GridTop + CellSize * 6.f + 34.f;
 	const float DollScale = 1.12f;
 }
 
-/** 가방 화면에 세이브포인트 UI와 같은 스타일을 입힌다. 위젯 블루프린트의 이름으로 찾는다. */
 static void StyleInventory(UUserWidget* widget)
 {
 	using namespace BagLayout;
@@ -57,19 +56,18 @@ static void StyleInventory(UUserWidget* widget)
 
 	WindlessUI::StyleTree(widget);
 
-	for (const TCHAR* name : { TEXT("Image"), TEXT("Image1") }) // 가방 격자와 보관함 격자의 바탕
+	for (const TCHAR* name : { TEXT("Image"), TEXT("Image1") })
 	{
 		if (UImage* panel = Cast<UImage>(tree->FindWidget(name)))
 		{
-			panel->SetBrush(WindlessUI::Box(FLinearColor(0.f, 0.f, 0.f, 0.35f), FLinearColor::Transparent)); // 테두리는 칸이 그린다
+			panel->SetBrush(WindlessUI::Box(FLinearColor(0.f, 0.f, 0.f, 0.35f), FLinearColor::Transparent));
 			panel->SetColorAndOpacity(FLinearColor::White);
 		}
 	}
 	WindlessUI::BodyText(Cast<UTextBlock>(tree->FindWidget(TEXT("TextBlock_139"))));
-	if (UImage* silhouette = Cast<UImage>(tree->FindWidget(TEXT("CharacterSilhouette")))) // 검은 덩어리 대신 옅은 금색 윤곽
+	if (UImage* silhouette = Cast<UImage>(tree->FindWidget(TEXT("CharacterSilhouette"))))
 		silhouette->SetBrushTintColor(FSlateColor(WindlessUI::Alpha(WindlessUI::GoldDim, 0.2f)));
 
-	// 세이브포인트 보관함 쪽(Dimmer가 꺼진 것)은 세이브포인트 메뉴가 머리말과 틀을 이미 그린다
 	UImage* dimmer = Cast<UImage>(tree->FindWidget(TEXT("Dimmer")));
 	UCanvasPanel* root = Cast<UCanvasPanel>(tree->RootWidget);
 	if (!root || !dimmer || dimmer->GetVisibility() == ESlateVisibility::Collapsed)
@@ -77,7 +75,7 @@ static void StyleInventory(UUserWidget* widget)
 
 	auto place = [root](UWidget* child, const FAnchors& anchors, const FMargin& offsets, const FVector2D& alignment, bool bAutoSize, int32 zOrder = 0)
 	{
-		UCanvasPanelSlot* slot = root->AddChildToCanvas(child); // 다른 곳에 있던 위젯은 거기서 빠져 이리로 온다
+		UCanvasPanelSlot* slot = root->AddChildToCanvas(child);
 		slot->SetAnchors(anchors);
 		slot->SetOffsets(offsets);
 		slot->SetAlignment(alignment);
@@ -91,7 +89,7 @@ static void StyleInventory(UUserWidget* widget)
 		result->SetVisibility(ESlateVisibility::HitTestInvisible);
 		return result;
 	};
-	// 틀 하나: 어두운 바탕 + 얇은 금색 테두리 + 왼쪽 위 작은 제목 + 제목 아래 금색 줄
+
 	auto frame = [&](float from, float to, float left, float right, const TCHAR* title)
 	{
 		place(image(WindlessUI::Box(FLinearColor(0.f, 0.f, 0.f, 0.38f), WindlessUI::Alpha(WindlessUI::GoldDim, 0.35f))),
@@ -124,12 +122,10 @@ static void StyleInventory(UUserWidget* widget)
 	WindlessUI::Text(mark, 9.f, 340, WindlessUI::Alpha(WindlessUI::GoldDim, 0.45f));
 	place(mark, FAnchors(1.f, 1.f), FMargin(-Side, -32.f, 0.f, 0.f), FVector2D(1.f, 1.f), true);
 
-	// ---- 틀 셋
 	frame(0.f, EquipEnd, Side, Gap, TEXT("장비"));
 	frame(EquipEnd, BagEnd, Gap, Gap, TEXT("가방 칸"));
 	frame(BagEnd, 1.f, Gap, Side, TEXT("상자"));
 
-	// ---- 장비: 인형을 틀 가운데에 키워서 놓는다. 인형 캔버스 위쪽 빈 80은 없앤다
 	if (UCanvasPanel* doll = Cast<UCanvasPanel>(tree->FindWidget(TEXT("DollCanvas"))))
 	{
 		for (UPanelSlot* panelSlot : doll->GetSlots())
@@ -143,11 +139,9 @@ static void StyleInventory(UUserWidget* widget)
 		dollBox->SetHeightOverride(630.f);
 		dollBox->SetRenderTransformPivot(FVector2D(0.5f, 0.f));
 		dollBox->SetRenderScale(FVector2D(DollScale, DollScale));
-		// 장비 틀의 가운데 = (Side + EquipEnd*W - Gap) / 2
 		place(dollBox, FAnchors(EquipEnd * 0.5f, 0.f), FMargin((Side - Gap) * 0.5f, Top + 84.f, 0.f, 0.f), FVector2D(0.5f, 0.f), true);
 	}
 
-	// 장비 아래 상태 줄: 값은 열 때마다 UInventoryWidget::NativeConstruct가 채운다
 	UHorizontalBox* status = tree->ConstructWidget<UHorizontalBox>();
 	const TCHAR* labels[] = { TEXT("체력"), TEXT("스태미나"), TEXT("혼돈"), TEXT("탈피석") };
 	for (int32 index = 0; index < UE_ARRAY_COUNT(labels); ++index)
@@ -156,7 +150,7 @@ static void StyleInventory(UUserWidget* widget)
 		item->AddChildToVerticalBox(WindlessUI::Caption(widget, FText::FromString(labels[index])));
 		UTextBlock* value = tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), *FString::Printf(TEXT("WI_Stat%d"), index));
 		value->SetText(FText::FromString(TEXT("-")));
-		WindlessUI::Text(value, 17.f, 40, WindlessUI::Gold); // 세이브포인트 메뉴의 값 글자
+		WindlessUI::Text(value, 17.f, 40, WindlessUI::Gold);
 		item->AddChildToVerticalBox(value);
 		UHorizontalBoxSlot* itemSlot = status->AddChildToHorizontalBox(item);
 		itemSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -164,7 +158,6 @@ static void StyleInventory(UUserWidget* widget)
 	place(image(WindlessUI::Material(TEXT("MI_UI_DividerGold"))), FAnchors(0.f, 1.f, EquipEnd, 1.f), FMargin(Side + 20.f, -(Bottom + 84.f), Gap + 20.f, 1.f), FVector2D::ZeroVector, false);
 	place(status, FAnchors(0.f, 1.f, EquipEnd, 1.f), FMargin(Side + 24.f, -(Bottom + 70.f), Gap + 24.f, 54.f), FVector2D::ZeroVector, false);
 
-	// ---- 가방 칸: 칸을 키워 틀을 채운다
 	if (UItemGridWidget* grid = Cast<UItemGridWidget>(tree->FindWidget(TEXT("playerGrid"))))
 		grid->SetCellSize(CellSize);
 	const float bagCenter = (EquipEnd + BagEnd) * 0.5f;
@@ -177,7 +170,6 @@ static void StyleInventory(UUserWidget* widget)
 		place(gridPanel, FAnchors(bagCenter, 0.f), FMargin(0.f, GridTop, 0.f, 0.f), FVector2D(0.5f, 0.f), true);
 	}
 
-	// 가방 칸 아래 설명: 왼쪽 아이콘 틀, 오른쪽에 마우스를 올린 아이템의 정보(ShowHoverInfo가 꽂는다)
 	place(WindlessUI::Caption(widget, FText::FromString(TEXT("설명"))), FAnchors(EquipEnd, 0.f), FMargin(Gap + 20.f, DetailTop - 22.f, 0.f, 0.f), FVector2D::ZeroVector, true);
 	place(image(WindlessUI::Material(TEXT("MI_UI_DividerGold"))), FAnchors(EquipEnd, 0.f, BagEnd, 0.f), FMargin(Gap + 20.f, DetailTop - 2.f, Gap + 20.f, 1.f), FVector2D::ZeroVector, false);
 	place(image(WindlessUI::Tile(0.04f, 0.45f)), FAnchors(EquipEnd, 0.f), FMargin(Gap + 24.f, DetailTop + 12.f, 84.f, 84.f), FVector2D::ZeroVector, false);
@@ -194,13 +186,11 @@ static void StyleInventory(UUserWidget* widget)
 	place(detailHint, FAnchors(EquipEnd, 0.f), FMargin(Gap + 128.f, DetailTop + 14.f, 0.f, 0.f), FVector2D::ZeroVector, true);
 	place(detail, FAnchors(EquipEnd, 0.f, BagEnd, 1.f), FMargin(Gap + 128.f, DetailTop + 8.f, Gap + 20.f, Bottom + 12.f), FVector2D::ZeroVector, false);
 
-	// ---- 상자 자리: 나중에 상자 파밍 칸이 들어온다. 지금은 자리만 표시한다
 	UTextBlock* chestHint = tree->ConstructWidget<UTextBlock>();
 	chestHint->SetText(FText::FromString(TEXT("열어 둔 상자가 없습니다.")));
 	WindlessUI::Text(chestHint, 11.f, 0, WindlessUI::Alpha(WindlessUI::GoldDim, 0.6f));
 	place(chestHint, FAnchors(BagEnd, 0.f), FMargin(Gap + 20.f, Top + 52.f, 0.f, 0.f), FVector2D::ZeroVector, true);
 
-	// 옛 틀(가로 상자)에는 보관함만 남는다. 보관함이 켜지면 상자 틀 안에 나오게 옮겨 둔다
 	if (UWidget* old = tree->FindWidget(TEXT("HorizontalBox")))
 	{
 		if (UCanvasPanelSlot* oldSlot = Cast<UCanvasPanelSlot>(old->Slot))
@@ -209,7 +199,7 @@ static void StyleInventory(UUserWidget* widget)
 			oldSlot->SetOffsets(FMargin(Gap, Top + 46.f, Side, Bottom + 12.f));
 		}
 	}
-	for (const TCHAR* name : { TEXT("EquipOverlay"), TEXT("InventoryOverlay") }) // 내용이 빠진 옛 칸
+	for (const TCHAR* name : { TEXT("EquipOverlay"), TEXT("InventoryOverlay") })
 	{
 		if (UWidget* empty = tree->FindWidget(name))
 			empty->SetVisibility(ESlateVisibility::Collapsed);
@@ -553,13 +543,12 @@ FReply UInventoryWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, cons
 
 FReply UInventoryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	// 가방 여닫기 키(Tab). 위젯이 포커스를 쥐고 있으면 Tab이 게임 입력으로 가지 않아 여기서 닫는다.
-	// 누르고 있어 반복된 입력은 무시한다(열자마자 닫히지 않게)
 	if (InKeyEvent.GetKey() == EKeys::Tab)
 	{
-		AWindlessCharacter* character = Cast<AWindlessCharacter>(GetOwningPlayerPawn());
-		if (character && !InKeyEvent.IsRepeat() && !IsAnyPopupOpen())
-			character->CloseInventoryFromUI();
+		APawn* pawn = GetOwningPlayerPawn();
+		UPlayerInventoryUIComponent* inventoryUI = pawn ? pawn->FindComponentByClass<UPlayerInventoryUIComponent>() : nullptr;
+		if (inventoryUI && !InKeyEvent.IsRepeat() && !IsAnyPopupOpen())
+			inventoryUI->Close();
 		return FReply::Handled();
 	}
 

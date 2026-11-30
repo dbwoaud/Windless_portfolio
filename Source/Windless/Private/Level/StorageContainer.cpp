@@ -1,8 +1,8 @@
 ﻿#include "Level/StorageContainer.h"
-#include "Characters/WindlessCharacter.h"
-#include "Components/InventoryComponent.h"
-#include "Components/InteractionSphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InteractionSphereComponent.h"
+#include "Components/InventoryComponent.h"
+#include "Components/PlayerInventoryUIComponent.h"
 #include "Windless/DebugMacro.h"
 #include "Items/Storage/SharedStorageSubsystem.h"
 
@@ -22,11 +22,11 @@ AStorageContainer::AStorageContainer()
 
 void AStorageContainer::Interact_Implementation(AActor* interactor)
 {
-	AWindlessCharacter* player = Cast<AWindlessCharacter>(interactor);
-	if (!player || !storageInventory)
+	UPlayerInventoryUIComponent* inventoryUI = interactor ? interactor->FindComponentByClass<UPlayerInventoryUIComponent>() : nullptr;
+	if (!inventoryUI || !storageInventory)
 		return;
 
-	player->OpenStorage(this);
+	inventoryUI->ToggleStorage(storageInventory);
 }
 
 FText AStorageContainer::GetInteractionText_Implementation()

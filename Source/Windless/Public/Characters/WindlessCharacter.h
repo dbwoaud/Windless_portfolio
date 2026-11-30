@@ -30,7 +30,7 @@ class UMaterialInstanceDynamic;
 class UPlayerInteractionComponent;
 class UDialogueComponent;
 class UItemDropComponent;
-class UInventoryWidget;
+class UPlayerInventoryUIComponent;
 class UQuickSlotComponent;
 class UMaintenanceComponent;
 class URefineComponent;
@@ -65,7 +65,6 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override; // 향상된 입력 기능을 사용하기 위한 함수
 	UFUNCTION(BlueprintCallable, Category = "Input")
 	void SetDialogueInputMode(bool bEnable); // 대화 입력 모드 컨텍스트를 활성/비활성화하는 함수
-	void SetInventoryInputMode(bool bEnable); // 인벤토리 입력 컨텍스트를 활성/비활성화하는 함수
 
 
 	/* 상태 확인 */
@@ -177,7 +176,6 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	bool IsInventoryOpen() const; // 인벤토리 UI가 열려 있는지 확인하는 함수
-	void CloseInventoryFromUI(); // 가방 위젯이 Tab을 받았을 때 가방을 닫는 함수
 
 
 	/* 아이템 시스템 */
@@ -194,10 +192,6 @@ public:
 	/* 대화 시스템 */
 	UFUNCTION(BlueprintPure, Category = "Dialogue")
 	UDialogueComponent* GetDialogueComponent() const { return dialogueComponent; } // 대화 컴포넌트를 반환하는 함수
-
-
-	/* 창고 시스템 */
-	void OpenStorage(class AStorageContainer* container); // 창고와 함께 인벤토리를 여는 함수
 
 
 	/* 퀵슬롯 시스템 */
@@ -360,16 +354,6 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "BodyPart")
 	void OnEyeDamageChanged(bool bActive); // 안구 손상 부상 발생 시 호출되는 함수
 
-
-	/* 인벤토리 시스템 */
-	void ToggleInventory(); // 인벤토리 창을 토글하는 함수
-
-	UPROPERTY(EditAnywhere, Category = "Inventory")
-	TSubclassOf<UInventoryWidget> inventoryWidgetClass; // 인벤토리 위젯 클래스
-
-	UPROPERTY()
-	TObjectPtr<UInventoryWidget> inventoryWidget = nullptr; // 현재 인벤토리 위젯 인스턴스
-
 	
 	/* 아이템 시스템 */
 	void FinishItemCast(); // 아이템 시전 완료 시 효과를 적용하는 함수
@@ -480,6 +464,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "HUD")
 	TObjectPtr<UPlayerHUDComponent> hud; // HUD 갱신 컴포넌트
+
+	UPROPERTY(VisibleAnywhere, Category = "Inventory")
+	TObjectPtr<UPlayerInventoryUIComponent> inventoryUI; // 가방 창 및 창고 UI 컴포넌트
 
 
 	/* 이동 시스템 */
@@ -610,8 +597,7 @@ private:
 
 
 	/* 인벤토리 시스템 */
-	void OpenInventory(APlayerController* controller); // 인벤토리 창을 여는 함수
-	void CloseInventory(APlayerController* controller); // 인벤토리 창을 닫는 함수
+	void HandleInventoryUIToggled(bool bOpen); // 가방이 열리거나 닫힐 때 이동/입력 모드를 처리하는 함수
 
 
 	/* 상호작용 시스템 */
@@ -621,11 +607,6 @@ private:
 	/* 대화 시스템 */
 	UPROPERTY(VisibleAnywhere, Category = Dialogue)
 	UDialogueComponent* dialogueComponent; // 대화 컴포넌트
-
-	
-	/* 창고 시스템 */
-	UPROPERTY()
-	TObjectPtr<AStorageContainer> currentStorage = nullptr; // 현재 열려 있는 창고
 
 
 	/* 퀵슬롯 시스템 */

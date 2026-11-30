@@ -29,6 +29,7 @@
 #include "Components/PlayerProgressionComponent.h"
 #include "Components/PlayerSaveComponent.h"
 #include "Components/PlayerHUDComponent.h"
+#include "Components/PlayerInventoryUIComponent.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -42,13 +43,11 @@
 #include "Items/Weapons/Weapon.h"
 #include "Input/WindlessInputConfig.h"
 #include "Animation/AnimMontage.h"
-#include "UI/InventoryWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Windless/DebugMacro.h"
 #include "Camera/CameraShakeBase.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Level/StorageContainer.h"
 
 AWindlessCharacter::AWindlessCharacter()
 {
@@ -131,6 +130,8 @@ AWindlessCharacter::AWindlessCharacter()
 	saveComponent = CreateDefaultSubobject<UPlayerSaveComponent>(TEXT("Save"));
 
 	hud = CreateDefaultSubobject<UPlayerHUDComponent>(TEXT("HUD"));
+
+	inventoryUI = CreateDefaultSubobject<UPlayerInventoryUIComponent>(TEXT("InventoryUI"));
 }
 
 void AWindlessCharacter::Tick(float DeltaTime)
@@ -182,7 +183,6 @@ void AWindlessCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	enhancedInput->BindAction(input.interactAction, ETriggerEvent::Started, this, &AWindlessCharacter::Interact);
 	enhancedInput->BindAction(input.mountAction, ETriggerEvent::Started, this, &AWindlessCharacter::ToggleMount);
 	enhancedInput->BindAction(input.bodyStatusToggleAction, ETriggerEvent::Started, this, &AWindlessCharacter::ToggleBodyStatus);
-	enhancedInput->BindAction(input.inventoryToggleAction, ETriggerEvent::Started, this, &AWindlessCharacter::ToggleInventory);
 
 	/* 컴포넌트 처리 입력 */
 	if (combat)
@@ -190,6 +190,9 @@ void AWindlessCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 
 	if (quickSlots)
 		quickSlots->BindQuickSlotInputs(enhancedInput, input);
+
+	if (inventoryUI)
+		inventoryUI->BindInventoryUIInputs(enhancedInput, input);
 }
 
 void AWindlessCharacter::SetDialogueInputMode(bool bEnable)
@@ -199,25 +202,6 @@ void AWindlessCharacter::SetDialogueInputMode(bool bEnable)
 
 	if (bEnable)
 		actionState = EActionState::EAS_Unoccupied;
-
-	if (interaction)
-		interaction->Refresh();
-}
-
-void AWindlessCharacter::SetInventoryInputMode(bool bEnable)
-{
-	if (bEnable) // 인벤토리 조작 모드
-	{
-		StopMoving();
-		StopSprinting();
-		StopGuard();
-
-		if (bow)
-			bow->CancelDraw(TEXT("인벤토리"));
-	}
-
-	if (inputMode)
-		inputMode->SetMode(bEnable ? EPlayerInputMode::EPIM_Inventory : EPlayerInputMode::EPIM_Gameplay);
 
 	if (interaction)
 		interaction->Refresh();
@@ -588,9 +572,8 @@ void AWindlessCharacter::GetHit_Implementation(const FVector& impactPoint, AActo
 	if (combat && combat->IsGuarding()) // 방어 중이지만 각도를 벗어난 공격이면 방어 해제
 		StopGuard();
 
-	if (IsInventoryOpen()) // 맞으면 가방이 닫힘(D-40)
-		if (APlayerController* controller = Cast<APlayerController>(GetController()))
-			CloseInventory(controller);
+	if (inventoryUI)
+		inventoryUI->Close();
 
 	Super::GetHit_Implementation(impactPoint, hitter); // 경직/버팀 판정
 }
@@ -788,7 +771,7 @@ void AWindlessCharacter::ApplyActionDelay()
 
 bool AWindlessCharacter::IsInventoryOpen() const
 {
-	return inventoryWidget && inventoryWidget->IsInViewport();
+	return inventoryUI && inventoryUI->IsOpen();
 }
 
 bool AWindlessCharacter::BeginItemCast(int64 instanceUID, EBodyPart targetPart, float castTime)
@@ -855,36 +838,6 @@ void AWindlessCharacter::CancelItemCast(bool bConsumeItem)
 	actionState = EActionState::EAS_Unoccupied;
 }
 
-void AWindlessCharacter::CloseInventoryFromUI()
-{
-	if (APlayerController* controller = Cast<APlayerController>(GetController()))
-		if (IsInventoryOpen())
-			CloseInventory(controller);
-}
-
-void AWindlessCharacter::OpenStorage(AStorageContainer* container)
-{
-	if (!container)
-		return;
-
-	currentStorage = container;
-
-	APlayerController* controller = Cast<APlayerController>(GetController());
-	if (!controller)
-		return;
-
-	if (inventoryWidget && inventoryWidget->IsInViewport())
-	{
-		CloseInventory(controller);
-		return;
-	}
-
-	OpenInventory(controller);
-
-	if (inventoryWidget)
-		inventoryWidget->SetStorageInventory(container->GetStorageInventory());
-}
-
 FStaggerStatus AWindlessCharacter::GetStaggerStatus() const
 {
 	FStaggerStatus status;
@@ -938,6 +891,12 @@ void AWindlessCharacter::BeginPlay()
 
 	if (itemDrop)
 		itemDrop->canPlayDropMontage.BindWeakLambda(this, [this]() { return !bIsMounted; });
+
+	if (inventoryUI)
+	{
+		inventoryUI->canToggleQuery.BindWeakLambda(this, [this]() { return !bQuickSlotActive; });
+		inventoryUI->onToggled.AddUObject(this, &AWindlessCharacter::HandleInventoryUIToggled);
+	}
 
 	BindCallbacks();
 	if (progression && inventory && inventory->GetQuickSlotInstanceUID(EQuickSlot::EQS_Recovery) == 0) // 처음 시작: 회복 아이템을 줌
@@ -1727,21 +1686,6 @@ void AWindlessCharacter::HandleChaosStateChanged(EChaosState newState)
 	OnChaosStateChangedBP(newState);
 }
 
-void AWindlessCharacter::ToggleInventory()
-{
-	if (bQuickSlotActive)
-		return;
-
-	APlayerController* controller = Cast<APlayerController>(GetController());
-	if (!controller)
-		return;
-
-	if (inventoryWidget && inventoryWidget->IsInViewport())
-		CloseInventory(controller);
-	else
-		OpenInventory(controller);
-}
-
 void AWindlessCharacter::FinishItemCast()
 {
 	FName usedItemId = NAME_None;
@@ -2031,42 +1975,23 @@ void AWindlessCharacter::HandleEyeDamageInjury()
 	}
 }
 
-void AWindlessCharacter::OpenInventory(APlayerController* controller)
+void AWindlessCharacter::HandleInventoryUIToggled(bool bOpen)
 {
-	if (!inventoryWidgetClass)
-		return;
+	if (bOpen) // 인벤토리 조작 모드
+	{
+		StopMoving();
+		StopSprinting();
+		StopGuard();
 
-	if (inventoryWidget && inventoryWidget->IsInViewport())
-		return;
+		if (bow)
+			bow->CancelDraw(TEXT("인벤토리"));
+	}
 
-	inventoryWidget = CreateWidget<UInventoryWidget>(controller, inventoryWidgetClass);
-	if (!inventoryWidget)
-		return;
+	if (inputMode)
+		inputMode->SetMode(bOpen ? EPlayerInputMode::EPIM_Inventory : EPlayerInputMode::EPIM_Gameplay);
 
-	inventoryWidget->AddToViewport();
-	SetInventoryInputMode(true);
-
-	FInputModeGameAndUI uiMode;
-	uiMode.SetWidgetToFocus(inventoryWidget->TakeWidget());
-	controller->SetInputMode(uiMode);
-	controller->bShowMouseCursor = true;
-}
-
-void AWindlessCharacter::CloseInventory(APlayerController* controller)
-{
-	if (inventoryWidget)
-		inventoryWidget->SetStorageInventory(nullptr);
-
-	currentStorage = nullptr;
-
-	if (inventoryWidget)
-		inventoryWidget->RemoveFromParent();
-
-	inventoryWidget = nullptr;
-	SetInventoryInputMode(false);
-
-	controller->SetInputMode(FInputModeGameOnly());
-	controller->bShowMouseCursor = false;
+	if (interaction)
+		interaction->Refresh();
 }
 
 bool AWindlessCharacter::IsInteractionBlocked() const

@@ -43,6 +43,7 @@ class UPlayerStaggerComponent;
 class UPlayerAISignal;
 class UPlayerProgressionComponent;
 class UPlayerSaveComponent;
+class UPlayerActionStateComponent;
 class UCameraShakeBase;
 class USoundBase;
 enum class EChaosState : uint8;
@@ -68,6 +69,8 @@ public:
 
 
 	/* 상태 확인 */
+	UFUNCTION(BlueprintPure, Category = "State")
+	EActionState GetActionState() const; // 현재 행동 상태를 반환하는 함수
 	bool IsOccupied(); // 캐릭터가 특정 상태인지 확인하는 함수
 	bool CanStartMovementAction(EMovementAction action, bool bIgnoreReleasableState = false); // 이동 액션을 시작할 수 있는 상태인지 확인하는 함수
 	bool IsInMovement() const; // 점프/낙하/앉기/구르기 중인지 확인하는 함수
@@ -186,7 +189,7 @@ public:
 	void CancelItemCast(bool bConsumeItem); // 시전을 취소하는 함수
 
 	UFUNCTION(BlueprintPure, Category = "Item")
-	bool IsCastingItem() const { return actionState == EActionState::EAS_UsingItem; } // 현재 아이템 시전 중인지 확인하는 함수
+	bool IsCastingItem() const; // 현재 아이템 시전 중인지 확인하는 함수
 
 	
 	/* 대화 시스템 */
@@ -391,9 +394,6 @@ private:
 	UPROPERTY(BlueprintReadWrite, meta = (AllowPrivateAccess = "true"))
 	ECharacterState characterState = ECharacterState::ECS_Unequipped; // 캐릭터의 무기 장착 상태 
 
-	UPROPERTY(BlueprintReadWrite, meta = (AllowPrivateAccess = "true"))
-	EActionState actionState = EActionState::EAS_Unoccupied; // 캐릭터의 액션 상태
-
 
 	/* 캐릭터 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
@@ -467,6 +467,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Inventory")
 	TObjectPtr<UPlayerInventoryUIComponent> inventoryUI; // 가방 창 및 창고 UI 컴포넌트
+
+	UPROPERTY(VisibleAnywhere, Category = "State")
+	TObjectPtr<UPlayerActionStateComponent> actionStates; // 행동 상태 머신 컴포넌트
 
 
 	/* 이동 시스템 */
@@ -620,7 +623,6 @@ private:
 public:
 	/* 변수 Getter 함수 */
 	FORCEINLINE ECharacterState GetCharacterState() const { return characterState; }
-	FORCEINLINE EActionState GetActionState() const { return actionState; }
 	FORCEINLINE bool IsMounted() const { return bIsMounted; }
 	FORCEINLINE AWeapon* GetLeftHandWeapon() const { return leftHandWeapon; }
 	FORCEINLINE AWeapon* GetRightHandWeapon() const { return rightHandWeapon; }

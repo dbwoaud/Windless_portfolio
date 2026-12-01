@@ -30,6 +30,7 @@
 #include "Components/PlayerSaveComponent.h"
 #include "Components/PlayerHUDComponent.h"
 #include "Components/PlayerInventoryUIComponent.h"
+#include "Components/PlayerActionStateComponent.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -132,6 +133,8 @@ AWindlessCharacter::AWindlessCharacter()
 	hud = CreateDefaultSubobject<UPlayerHUDComponent>(TEXT("HUD"));
 
 	inventoryUI = CreateDefaultSubobject<UPlayerInventoryUIComponent>(TEXT("InventoryUI"));
+
+	actionStates = CreateDefaultSubobject<UPlayerActionStateComponent>(TEXT("ActionState"));
 }
 
 void AWindlessCharacter::Tick(float DeltaTime)
@@ -201,15 +204,20 @@ void AWindlessCharacter::SetDialogueInputMode(bool bEnable)
 		inputMode->SetMode(bEnable ? EPlayerInputMode::EPIM_Dialogue : EPlayerInputMode::EPIM_Gameplay);
 
 	if (bEnable)
-		actionState = EActionState::EAS_Unoccupied;
+		actionStates->ForceReset();
 
 	if (interaction)
 		interaction->Refresh();
 }
 
+EActionState AWindlessCharacter::GetActionState() const
+{
+	return actionStates ? actionStates->GetState() : EActionState::EAS_Unoccupied;
+}
+
 bool AWindlessCharacter::IsOccupied()
 {
-	return actionState != EActionState::EAS_Unoccupied;
+	return GetActionState() != EActionState::EAS_Unoccupied;
 }
 
 bool AWindlessCharacter::CanStartMovementAction(EMovementAction action, bool bIgnoreReleasableState)
@@ -218,7 +226,7 @@ bool AWindlessCharacter::CanStartMovementAction(EMovementAction action, bool bIg
 		return false;
 
 	const bool bReleasable = bIgnoreReleasableState &&
-		(actionState == EActionState::EAS_Blocking || actionState == EActionState::EAS_Aiming);
+		(GetActionState() == EActionState::EAS_Blocking || GetActionState() == EActionState::EAS_Aiming);
 
 	if (IsOccupied() && !bReleasable)
 		return false;
@@ -251,7 +259,7 @@ bool AWindlessCharacter::IsInMovement() const
 	if (movement->IsFalling()) // 점프 또는 낙하로 공중에 있는 경우
 		return true;
 
-	if (actionState == EActionState::EAS_Dodge) // 구르기 중인 경우
+	if (GetActionState() == EActionState::EAS_Dodge) // 구르기 중인 경우
 		return true;
 
 	return false;
@@ -370,7 +378,7 @@ void AWindlessCharacter::OnDealtRangedHit()
 
 bool AWindlessCharacter::CanAttack()
 {
-	return actionState == EActionState::EAS_Unoccupied &&
+	return GetActionState() == EActionState::EAS_Unoccupied &&
 		characterState != ECharacterState::ECS_Unequipped &&
 		!bIsMounted &&
 		!bQuickSlotActive;
@@ -388,7 +396,7 @@ void AWindlessCharacter::BeginAttack()
 
 bool AWindlessCharacter::PerformAttack(AWeapon* weapon, EAttackType attackType, UAnimMontage* montage)
 {
-	if (!weapon || !montage)
+	if (!weapon || !montage || !actionStates->CanEnter(EActionState::EAS_Attacking))
 		return false;
 
 	currentAttackWeapon = weapon;
@@ -400,7 +408,7 @@ bool AWindlessCharacter::PerformAttack(AWeapon* weapon, EAttackType attackType, 
 	if (aiSignals) 
 		aiSignals->NotifyAttackBegin();
 
-	actionState = EActionState::EAS_Attacking;
+	actionStates->TryEnter(EActionState::EAS_Attacking);
 	return true;
 }
 
@@ -410,7 +418,7 @@ bool AWindlessCharacter::JumpToAttackSection(UAnimMontage* montage, FName sectio
 	if (!montage || !anim || !anim->Montage_IsActive(montage))
 		return false;
 
-	if (actionState != EActionState::EAS_Attacking)
+	if (GetActionState() != EActionState::EAS_Attacking)
 		return false;
 
 	if (anim->Montage_GetCurrentSection(montage) == sectionName)
@@ -423,7 +431,9 @@ bool AWindlessCharacter::JumpToAttackSection(UAnimMontage* montage, FName sectio
 void AWindlessCharacter::EnterGuardState()
 {
 	StopSprinting();
-	actionState = EActionState::EAS_Blocking;
+	if (!actionStates->TryEnter(EActionState::EAS_Blocking))
+		return;
+
 	if (GetCharacterMovement())
 		GetCharacterMovement()->MaxWalkSpeed = guardWalkSpeed;
 
@@ -435,8 +445,8 @@ void AWindlessCharacter::ExitGuardState()
 {
 	if (GetCharacterMovement())
 		GetCharacterMovement()->MaxWalkSpeed = walkSpeed;
-	if (actionState == EActionState::EAS_Blocking)
-		actionState = EActionState::EAS_Unoccupied;
+
+	actionStates->Exit(EActionState::EAS_Blocking);
 
 	if (aiSignals)
 		aiSignals->NotifyGuard(false);
@@ -531,7 +541,7 @@ bool AWindlessCharacter::ReceiveWeaponHit(const FCombatHitInfo& hitInfo)
 
 	if (IsInvincible())
 	{
-		if (actionState == EActionState::EAS_Dodge && !bPerfectDodgeConsumed)
+		if (GetActionState() == EActionState::EAS_Dodge && !bPerfectDodgeConsumed)
 		{
 			bPerfectDodgeConsumed = true;
 			NotifyPerfectDodge();
@@ -611,7 +621,7 @@ void AWindlessCharacter::Revive()
 	if (staggerComponent)
 		staggerComponent->CancelStagger();
 
-	actionState = EActionState::EAS_Unoccupied;
+	actionStates->ForceReset();
 	lastDamagedTime = -1000.f;
 
 	if (bodyParts)
@@ -666,7 +676,9 @@ void AWindlessCharacter::SetHandWeapon(EEquipSlot slot, AWeapon* weapon)
 void AWindlessCharacter::EnterAimState()
 {
 	StopSprinting();
-	actionState = EActionState::EAS_Aiming;
+	if (!actionStates->TryEnter(EActionState::EAS_Aiming))
+		return;
+
 	if (GetCharacterMovement())
 		GetCharacterMovement()->MaxWalkSpeed = aimWalkSpeed;
 
@@ -678,8 +690,8 @@ void AWindlessCharacter::ExitAimState()
 {
 	if (GetCharacterMovement())
 		GetCharacterMovement()->MaxWalkSpeed = walkSpeed;
-	if (actionState == EActionState::EAS_Aiming)
-		actionState = EActionState::EAS_Unoccupied;
+
+	actionStates->Exit(EActionState::EAS_Aiming);
 
 	if (aiSignals)
 		aiSignals->NotifyAim(false);
@@ -687,7 +699,7 @@ void AWindlessCharacter::ExitAimState()
 
 void AWindlessCharacter::BeginBowShotRecovery()
 {
-	actionState = EActionState::EAS_Attacking;
+	actionStates->TryEnter(EActionState::EAS_Attacking);
 }
 
 float AWindlessCharacter::GetLockOnRangeMultiplier() const
@@ -700,7 +712,7 @@ bool AWindlessCharacter::IsStrafing() const
 	if (bIsMounted)
 		return false;
 
-	if (actionState == EActionState::EAS_Aiming)
+	if (GetActionState() == EActionState::EAS_Aiming)
 		return true;
 
 	if (!targetingComponent || !targetingComponent->IsLockedOn())
@@ -776,7 +788,7 @@ bool AWindlessCharacter::IsInventoryOpen() const
 
 bool AWindlessCharacter::BeginItemCast(int64 instanceUID, EBodyPart targetPart, float castTime)
 {
-	if (actionState != EActionState::EAS_Unoccupied)
+	if (GetActionState() != EActionState::EAS_Unoccupied)
 		return false;
 
 	/* 시전 시간이 없는 아이템은 즉시 사용 처리 */
@@ -800,7 +812,7 @@ bool AWindlessCharacter::BeginItemCast(int64 instanceUID, EBodyPart targetPart, 
 
 	castingItemUID = instanceUID;
 	castingTargetPart = targetPart;
-	actionState = EActionState::EAS_UsingItem;
+	actionStates->TryEnter(EActionState::EAS_UsingItem);
 
 	if (aiSignals) 
 		aiSignals->NotifyItemUse(true);
@@ -818,7 +830,7 @@ bool AWindlessCharacter::BeginItemCast(int64 instanceUID, EBodyPart targetPart, 
 
 void AWindlessCharacter::CancelItemCast(bool bConsumeItem)
 {
-	if (actionState != EActionState::EAS_UsingItem)
+	if (GetActionState() != EActionState::EAS_UsingItem)
 		return;
 
 	GetWorldTimerManager().ClearTimer(itemCastTimer);
@@ -835,7 +847,12 @@ void AWindlessCharacter::CancelItemCast(bool bConsumeItem)
 	if (aiSignals) 
 		aiSignals->NotifyItemUse(false);
 
-	actionState = EActionState::EAS_Unoccupied;
+	actionStates->Exit(EActionState::EAS_UsingItem);
+}
+
+bool AWindlessCharacter::IsCastingItem() const
+{
+	return GetActionState() == EActionState::EAS_UsingItem;
 }
 
 FStaggerStatus AWindlessCharacter::GetStaggerStatus() const
@@ -846,7 +863,7 @@ FStaggerStatus AWindlessCharacter::GetStaggerStatus() const
 		status.state = EStaggerState::ESS_Strong;
 		status.bInvincible = true;
 	}
-	else if (actionState == EActionState::EAS_HitReaction)
+	else if (GetActionState() == EActionState::EAS_HitReaction)
 		status.state = EStaggerState::ESS_Weak;
 
 	return status;
@@ -912,8 +929,8 @@ void AWindlessCharacter::BeginPlay()
 
 void AWindlessCharacter::Move(const FInputActionValue& value)
 {
-	if (IsOccupied() && actionState != EActionState::EAS_Blocking && actionState != EActionState::EAS_Aiming
-		&& actionState != EActionState::EAS_UsingItem)
+	if (IsOccupied() && GetActionState() != EActionState::EAS_Blocking && GetActionState() != EActionState::EAS_Aiming
+		&& GetActionState() != EActionState::EAS_UsingItem)
 		return;
 
 	FVector2D movementVector = value.Get<FVector2D>();
@@ -958,7 +975,7 @@ void AWindlessCharacter::Sprint()
 	if (!attributes || attributes->GetStamina() <= 0.f) // 스태미나가 없으면 무시
 		return;
 
-	if (actionState != EActionState::EAS_Unoccupied) // 현재 캐릭터가 특정 상태일 때 무시 
+	if (GetActionState() != EActionState::EAS_Unoccupied) // 현재 캐릭터가 특정 상태일 때 무시 
 		return;
 
 	if (bIsMounted) // 현재 탈 것 탑승 중이면 무시 
@@ -1070,7 +1087,7 @@ void AWindlessCharacter::RefreshRotationMode()
 	if (!movement)
 		return;
 
-	if (actionState == EActionState::EAS_Knockdown) // 강한 경직 중 회전 무시
+	if (GetActionState() == EActionState::EAS_Knockdown) // 강한 경직 중 회전 무시
 	{
 		movement->bUseControllerDesiredRotation = false;
 		movement->bOrientRotationToMovement = false;
@@ -1091,10 +1108,9 @@ void AWindlessCharacter::AttackEnd()
 	if (combat)
 		combat->ResetCombo();
 
-	if (actionState != EActionState::EAS_Attacking)
+	if (!actionStates->Exit(EActionState::EAS_Attacking))
 		return;
 
-	actionState = EActionState::EAS_Unoccupied;
 	ApplyActionDelay();
 }
 
@@ -1136,7 +1152,7 @@ void AWindlessCharacter::UpdateAttackFacing(float DeltaTime)
 	if (attackTurnRemaining <= 0.f)
 		return;
 
-	if (actionState != EActionState::EAS_Attacking) // 경직/회피 등으로 공격이 끊기면 중단
+	if (GetActionState() != EActionState::EAS_Attacking) // 경직/회피 등으로 공격이 끊기면 중단
 	{
 		attackTurnRemaining = 0.f;
 		return;
@@ -1153,8 +1169,7 @@ void AWindlessCharacter::UpdateAttackFacing(float DeltaTime)
 
 void AWindlessCharacter::HitReactEnd()
 {
-	if (actionState == EActionState::EAS_HitReaction)
-		actionState = EActionState::EAS_Unoccupied;
+	actionStates->Exit(EActionState::EAS_HitReaction);
 }
 
 void AWindlessCharacter::OnStaggered(const FVector& impactPoint, AActor* hitter)
@@ -1162,7 +1177,7 @@ void AWindlessCharacter::OnStaggered(const FVector& impactPoint, AActor* hitter)
 	if (bow)
 		bow->CancelDraw(TEXT("경직"));
 
-	if (actionState == EActionState::EAS_Dodge)
+	if (GetActionState() == EActionState::EAS_Dodge)
 		ClearDodgeState();
 
 	CancelItemCast(true);
@@ -1180,7 +1195,7 @@ void AWindlessCharacter::OnStaggered(const FVector& impactPoint, AActor* hitter)
 		return;
 	}
 
-	actionState = EActionState::EAS_HitReaction;
+	actionStates->TryEnter(EActionState::EAS_HitReaction);
 }
 
 void AWindlessCharacter::OnEndured()
@@ -1199,8 +1214,7 @@ void AWindlessCharacter::CancelCurrentAttack()
 
 	Super::CancelCurrentAttack();
 
-	if (actionState == EActionState::EAS_Attacking)
-		actionState = EActionState::EAS_Unoccupied;
+	actionStates->Exit(EActionState::EAS_Attacking);
 
 	currentAttackWeapon = nullptr;
 }
@@ -1215,21 +1229,20 @@ void AWindlessCharacter::BeginStrongStagger(const FVector& fromLocation)
 {
 	if (!staggerComponent)
 	{
-		actionState = EActionState::EAS_HitReaction;
+		actionStates->TryEnter(EActionState::EAS_HitReaction);
 		return;
 	}
 
 	if (combat && combat->IsGuarding())
 		StopGuard();
 
-	actionState = EActionState::EAS_Knockdown;
+	actionStates->TryEnter(EActionState::EAS_Knockdown);
 	staggerComponent->BeginStrongStagger(fromLocation);
 }
 
 void AWindlessCharacter::HandleStrongStaggerEnded()
 {
-	if (actionState == EActionState::EAS_Knockdown)
-		actionState = EActionState::EAS_Unoccupied;
+	actionStates->Exit(EActionState::EAS_Knockdown);
 }
 
 void AWindlessCharacter::Die_Implementation()
@@ -1243,7 +1256,7 @@ void AWindlessCharacter::Die_Implementation()
 
 	Super::Die_Implementation();
 	ClearDodgeState();
-	actionState = EActionState::EAS_Dead;
+	actionStates->TryEnter(EActionState::EAS_Dead);
 	DisableMeshCollision();
 
 	if (quickSlots)
@@ -1264,11 +1277,8 @@ void AWindlessCharacter::DodgeEnd()
 	ClearDodgeState();
 	SetAnimRootMotionTranslationScale(1.0f);
 
-	if (actionState == EActionState::EAS_Dodge) // 구르기 상태일 때만 해제
-	{
-		actionState = EActionState::EAS_Unoccupied;
+	if (actionStates->Exit(EActionState::EAS_Dodge))
 		ApplyActionDelay();
-	}
 
 	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
 	if (AnimInstance)
@@ -1352,7 +1362,7 @@ void AWindlessCharacter::Dodge()
 	const float stepDistanceScale = bStep ? stepDodgeDistanceScale : 1.f;
 	SetAnimRootMotionTranslationScale(legDistanceScale * stepDistanceScale);
 
-	actionState = EActionState::EAS_Dodge;
+	actionStates->TryEnter(EActionState::EAS_Dodge);
 	bPerfectDodgeConsumed = false;
 	ConsumeStamina(attributes->GetDodgeCost());
 
@@ -1481,13 +1491,13 @@ void AWindlessCharacter::PlayEquipMontage(const FName& sectionName)
 
 bool AWindlessCharacter::CanDisarm()
 {
-	return actionState == EActionState::EAS_Unoccupied &&
+	return GetActionState() == EActionState::EAS_Unoccupied &&
 		characterState != ECharacterState::ECS_Unequipped;
 }
 
 bool AWindlessCharacter::CanArm()
 {
-	return actionState == EActionState::EAS_Unoccupied &&
+	return GetActionState() == EActionState::EAS_Unoccupied &&
 		characterState == ECharacterState::ECS_Unequipped &&
 		rightHandWeapon;
 }
@@ -1496,14 +1506,14 @@ void AWindlessCharacter::Disarm()
 {
 	PlayEquipMontage(FName("Unequip"));
 	characterState = ECharacterState::ECS_Unequipped;
-	actionState = EActionState::EAS_EquippingWeapon;
+	actionStates->TryEnter(EActionState::EAS_EquippingWeapon);
 }
 
 void AWindlessCharacter::Arm()
 {
 	PlayEquipMontage(FName("Equip"));
 	characterState = ECharacterState::ECS_EquippedOneHandedWeapon;
-	actionState = EActionState::EAS_EquippingWeapon;
+	actionStates->TryEnter(EActionState::EAS_EquippingWeapon);
 }
 
 void AWindlessCharacter::AttachWeaponToBack()
@@ -1524,7 +1534,7 @@ void AWindlessCharacter::AttachWeaponToHand()
 
 void AWindlessCharacter::FinishEquipping()
 {
-	actionState = EActionState::EAS_Unoccupied;
+	actionStates->Exit(EActionState::EAS_EquippingWeapon);
 }
 
 void AWindlessCharacter::OnLockOnPressed()
@@ -1579,24 +1589,24 @@ void AWindlessCharacter::HandleMountPhaseChanged(EMountPhase phase)
 	switch (phase)
 	{
 		case EMountPhase::EMP_Mounting: // 탈 것 소환 중
-			actionState = EActionState::EAS_Mounting;
+			actionStates->TryEnter(EActionState::EAS_Mounting);
 			break;
 
 		case EMountPhase::EMP_Mounted: // 탈 것 탑승 완료
 			bIsMounted = true;
-			actionState = EActionState::EAS_Unoccupied;
+			actionStates->Exit(EActionState::EAS_Mounting);
 			break;
 
 		case EMountPhase::EMP_Dismounting: // 탈 것 탑승 해제 완료
 			bIsMounted = false;
-			actionState = EActionState::EAS_Dismounting;
+			actionStates->TryEnter(EActionState::EAS_Dismounting);
 			if (GetCharacterMovement())
 				GetCharacterMovement()->MaxWalkSpeed = walkSpeed;
 
 			break;
 
 		case EMountPhase::EMP_Grounded: // 탈 것 소멸 중
-			actionState = EActionState::EAS_Unoccupied;
+			actionStates->Exit(EActionState::EAS_Dismounting);
 			break;
 	}
 }
@@ -1706,7 +1716,7 @@ void AWindlessCharacter::FinishItemCast()
 	castingItemUID = 0;
 	castingTargetPart = EBodyPart::EBP_None;
 
-	if (itemCastRecoveryTime > 0.f && actionState == EActionState::EAS_UsingItem)
+	if (itemCastRecoveryTime > 0.f && GetActionState() == EActionState::EAS_UsingItem)
 	{
 		GetWorldTimerManager().SetTimer(itemCastRecoveryTimer, this, &AWindlessCharacter::EndItemCastRecovery, itemCastRecoveryTime, false);
 		UE_LOG(LogWindless, Log, TEXT("[시전] 완료 - 후딜 %.2f초"), itemCastRecoveryTime);
@@ -1732,11 +1742,9 @@ void AWindlessCharacter::EndItemCastRecovery()
 	GetWorldTimerManager().ClearTimer(itemCastRecoveryTimer);
 	ClearCastMovementRestriction();
 
-	if (actionState == EActionState::EAS_UsingItem)
-	{
-		actionState = EActionState::EAS_Unoccupied;
+	if (actionStates->Exit(EActionState::EAS_UsingItem))
 		UE_LOG(LogWindless, Log, TEXT("[시전] 후딜 종료 - 행동 가능"));
-	}
+
 	if (aiSignals) 
 		aiSignals->NotifyItemUse(false);
 }
@@ -1772,7 +1780,7 @@ bool AWindlessCharacter::CanChangeEquipSlot(EEquipSlot slot) const
 	FString reason;
 	if (IsInCombatState())
 		reason = TEXT("전투 중에는 무기를 교체할 수 없습니다");
-	else if (actionState != EActionState::EAS_Unoccupied)
+	else if (GetActionState() != EActionState::EAS_Unoccupied)
 		reason = TEXT("행동 중에는 무기를 교체할 수 없습니다");
 
 	if (reason.IsEmpty())
@@ -1923,7 +1931,7 @@ void AWindlessCharacter::HandleLegFractureInjury(float DeltaTime)
 		return;
 
 	const bool bMoving = GetVelocity().SizeSquared2D() > 1.f;
-	const bool bDodging = (actionState == EActionState::EAS_Dodge);
+	const bool bDodging = (GetActionState() == EActionState::EAS_Dodge);
 	if (bMoving || bDodging)
 	{
 		bodyParts->ApplyFlatDamage(EBodyPart::EBP_LeftLeg, moveCost * DeltaTime);

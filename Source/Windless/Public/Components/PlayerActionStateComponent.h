@@ -5,6 +5,8 @@
 #include "Characters/CharacterTypes.h"
 #include "PlayerActionStateComponent.generated.h"
 
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnActionStateChanged, EActionState, EActionState);
+
 /*
  * 플레이어 행동 상태 머신 컴포넌트
  */
@@ -36,7 +38,14 @@ public:
 	/* 전이 규칙 */
 	static bool CanTransition(EActionState from, EActionState to); // from에서 to로 전이할 수 있는지 판정하는 함수
 
+
+	/* 델리게이트 */
+	FOnActionStateChanged onStateChanged; // 상태 변경 시 호출되는 델리게이트
+
 private:
+	/* 상태 */
+	void SetState(EActionState next); // 상태를 설정하는 함수
+
 	UPROPERTY(VisibleInstanceOnly, Category = "State")
 	EActionState state = EActionState::EAS_Unoccupied; // 현재 행동 상태
 };

@@ -31,6 +31,7 @@
 #include "Components/PlayerHUDComponent.h"
 #include "Components/PlayerInventoryUIComponent.h"
 #include "Components/PlayerActionStateComponent.h"
+#include "Components/ItemCastComponent.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -135,6 +136,8 @@ AWindlessCharacter::AWindlessCharacter()
 	inventoryUI = CreateDefaultSubobject<UPlayerInventoryUIComponent>(TEXT("InventoryUI"));
 
 	actionStates = CreateDefaultSubobject<UPlayerActionStateComponent>(TEXT("ActionState"));
+
+	itemCast = CreateDefaultSubobject<UItemCastComponent>(TEXT("ItemCast"));
 }
 
 void AWindlessCharacter::Tick(float DeltaTime)
@@ -786,70 +789,6 @@ bool AWindlessCharacter::IsInventoryOpen() const
 	return inventoryUI && inventoryUI->IsOpen();
 }
 
-bool AWindlessCharacter::BeginItemCast(int64 instanceUID, EBodyPart targetPart, float castTime)
-{
-	if (GetActionState() != EActionState::EAS_Unoccupied)
-		return false;
-
-	/* 시전 시간이 없는 아이템은 즉시 사용 처리 */
-	if (castTime <= 0.f)
-	{
-		if (!inventory)
-			return false;
-
-		const FItemInstance inst = inventory->FindInstance(instanceUID);
-		const FName usedItemId = inst.itemId;
-
-		const bool bUsed = (targetPart == EBodyPart::EBP_None)
-			? inventory->UseItem(instanceUID)
-			: inventory->UseItemOnPart(instanceUID, targetPart);
-
-		if (bUsed && quickSlots)
-			quickSlots->NotifyItemUsed(usedItemId);
-
-		return bUsed;
-	}
-
-	castingItemUID = instanceUID;
-	castingTargetPart = targetPart;
-	actionStates->TryEnter(EActionState::EAS_UsingItem);
-
-	if (aiSignals) 
-		aiSignals->NotifyItemUse(true);
-
-	float speedRate = 1.f;
-	if (inventory)
-		speedRate = inventory->GetItemMoveSpeedRate(instanceUID);
-	ApplyCastMovementRestriction(speedRate);
-
-	GetWorldTimerManager().SetTimer(itemCastTimer, this, &AWindlessCharacter::FinishItemCast, castTime, false);
-
-	UE_LOG(LogWindless, Log, TEXT("[시전] 시작 (%.2f초)"), castTime);
-	return true;
-}
-
-void AWindlessCharacter::CancelItemCast(bool bConsumeItem)
-{
-	if (GetActionState() != EActionState::EAS_UsingItem)
-		return;
-
-	GetWorldTimerManager().ClearTimer(itemCastTimer);
-	GetWorldTimerManager().ClearTimer(itemCastRecoveryTimer);
-
-	if (bConsumeItem && inventory && castingItemUID != 0)
-		inventory->RemoveInstance(castingItemUID, 1);
-
-	castingItemUID = 0;
-	castingTargetPart = EBodyPart::EBP_None;
-
-	ClearCastMovementRestriction();
-
-	if (aiSignals) 
-		aiSignals->NotifyItemUse(false);
-
-	actionStates->Exit(EActionState::EAS_UsingItem);
-}
-
 bool AWindlessCharacter::IsCastingItem() const
 {
 	return GetActionState() == EActionState::EAS_UsingItem;
@@ -913,6 +852,13 @@ void AWindlessCharacter::BeginPlay()
 	{
 		inventoryUI->canToggleQuery.BindWeakLambda(this, [this]() { return !bQuickSlotActive; });
 		inventoryUI->onToggled.AddUObject(this, &AWindlessCharacter::HandleInventoryUIToggled);
+	}
+
+	if (itemCast)
+	{
+		itemCast->onCastStateChanged.AddUObject(this, &AWindlessCharacter::HandleItemCastStateChanged);
+		if (quickSlots)
+			itemCast->onItemUsed.AddUObject(quickSlots.Get(), &UQuickSlotComponent::NotifyItemUsed);
 	}
 
 	BindCallbacks();
@@ -1180,7 +1126,6 @@ void AWindlessCharacter::OnStaggered(const FVector& impactPoint, AActor* hitter)
 	if (GetActionState() == EActionState::EAS_Dodge)
 		ClearDodgeState();
 
-	CancelItemCast(true);
 	if (quickSlots && GetLastStaggerResult() == EStaggerResult::ESR_Strong) // 강한 경직만 부위 선택을 취소(D-49)
 		quickSlots->ForceCancel();
 
@@ -1696,65 +1641,16 @@ void AWindlessCharacter::HandleChaosStateChanged(EChaosState newState)
 	OnChaosStateChangedBP(newState);
 }
 
-void AWindlessCharacter::FinishItemCast()
+void AWindlessCharacter::HandleItemCastStateChanged(bool bCasting, float moveSpeedRate)
 {
-	FName usedItemId = NAME_None;
+	if (bCasting)
+		bIsSprinting = false;
 
-	if (inventory && castingItemUID != 0)
-	{
-		const FItemInstance inst = inventory->FindInstance(castingItemUID);
-		usedItemId = inst.itemId;
-
-		const bool bUsed = (castingTargetPart == EBodyPart::EBP_None)
-			? inventory->UseItem(castingItemUID)
-			: inventory->UseItemOnPart(castingItemUID, castingTargetPart);
-
-		if (bUsed && quickSlots)
-			quickSlots->NotifyItemUsed(usedItemId);
-	}
-
-	castingItemUID = 0;
-	castingTargetPart = EBodyPart::EBP_None;
-
-	if (itemCastRecoveryTime > 0.f && GetActionState() == EActionState::EAS_UsingItem)
-	{
-		GetWorldTimerManager().SetTimer(itemCastRecoveryTimer, this, &AWindlessCharacter::EndItemCastRecovery, itemCastRecoveryTime, false);
-		UE_LOG(LogWindless, Log, TEXT("[시전] 완료 - 후딜 %.2f초"), itemCastRecoveryTime);
-		return;
-	}
-
-	EndItemCastRecovery();
-}
-
-void AWindlessCharacter::ApplyCastMovementRestriction(float speedRate)
-{
-	UCharacterMovementComponent* movement = GetCharacterMovement();
-	if (!movement)
-		return;
-
-	castCachedWalkSpeed = movement->MaxWalkSpeed;
-	bIsSprinting = false;
-	movement->MaxWalkSpeed = walkSpeed * FMath::Max(0.f, speedRate);
-}
-
-void AWindlessCharacter::EndItemCastRecovery()
-{
-	GetWorldTimerManager().ClearTimer(itemCastRecoveryTimer);
-	ClearCastMovementRestriction();
-
-	if (actionStates->Exit(EActionState::EAS_UsingItem))
-		UE_LOG(LogWindless, Log, TEXT("[시전] 후딜 종료 - 행동 가능"));
-
-	if (aiSignals) 
-		aiSignals->NotifyItemUse(false);
-}
-
-void AWindlessCharacter::ClearCastMovementRestriction()
-{
 	if (UCharacterMovementComponent* movement = GetCharacterMovement())
-		movement->MaxWalkSpeed = walkSpeed;
+		movement->MaxWalkSpeed = bCasting ? walkSpeed * FMath::Max(0.f, moveSpeedRate) : walkSpeed;
 
-	castCachedWalkSpeed = 0.f;
+	if (aiSignals)
+		aiSignals->NotifyItemUse(bCasting);
 }
 
 void AWindlessCharacter::Interact()

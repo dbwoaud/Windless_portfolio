@@ -2,6 +2,7 @@
 #include "Characters/WindlessCharacter.h"
 #include "Components/InventoryComponent.h"
 #include "Components/BodyPartComponent.h"
+#include "Components/ItemCastComponent.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/WindlessInputConfig.h"
@@ -191,6 +192,7 @@ void UQuickSlotComponent::BeginPlay()
 	{
 		inventory = character->FindComponentByClass<UInventoryComponent>();
 		bodyParts = character->FindComponentByClass<UBodyPartComponent>();
+		itemCast = character->FindComponentByClass<UItemCastComponent>();
 	}
 }
 
@@ -436,7 +438,7 @@ void UQuickSlotComponent::UseWithPart(EQuickSlot quickSlot, EBodyPart part)
 		return;
 
 	const float castTime = inventory->GetItemCastTime(uid);
-	if (!character->BeginItemCast(uid, part, castTime))
+	if (!itemCast->TryUseItem(uid, part))
 		return;
 
 	UE_LOG(LogWindless, Log, TEXT("[퀵슬롯] 사용 개시 - 슬롯=%d, 부위=%d, 시전=%.2f초"), (int32)quickSlot, (int32)part, castTime);

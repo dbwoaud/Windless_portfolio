@@ -44,6 +44,7 @@ class UPlayerAISignal;
 class UPlayerProgressionComponent;
 class UPlayerSaveComponent;
 class UPlayerActionStateComponent;
+class UItemCastComponent;
 class UCameraShakeBase;
 class USoundBase;
 enum class EChaosState : uint8;
@@ -182,12 +183,6 @@ public:
 
 
 	/* 아이템 시스템 */
-	UFUNCTION(BlueprintCallable, Category = "Item")
-	bool BeginItemCast(int64 instanceUID, EBodyPart targetPart, float castTime); // 아이템 시전을 시작하는 함수
-
-	UFUNCTION(BlueprintCallable, Category = "Item")
-	void CancelItemCast(bool bConsumeItem); // 시전을 취소하는 함수
-
 	UFUNCTION(BlueprintPure, Category = "Item")
 	bool IsCastingItem() const; // 현재 아이템 시전 중인지 확인하는 함수
 
@@ -359,19 +354,8 @@ protected:
 
 	
 	/* 아이템 시스템 */
-	void FinishItemCast(); // 아이템 시전 완료 시 효과를 적용하는 함수
-	void ApplyCastMovementRestriction(float speedRate); // 시전 중 이동 제약을 적용하는 함수
-	void EndItemCastRecovery(); // 시전 후딜을 끝내고 행동 가능 상태로 되돌리는 함수
-	void ClearCastMovementRestriction(); // 시전 종료 시 이동 제약을 해제하는 함수
+	void HandleItemCastStateChanged(bool bCasting, float moveSpeedRate); // 아이템 시전 상태 변경을 처리하는 함수
 
-	UPROPERTY(EditDefaultsOnly, Category = "Item|Cast", meta = (ClampMin = "0.0"))
-	float itemCastRecoveryTime = 0.4f; // // 시전 완료 후 후딜 시간
-
-	FTimerHandle itemCastTimer; // 시전 타이머
-	FTimerHandle itemCastRecoveryTimer; // 시전 후딜 타이머
-	int64 castingItemUID = 0; // 시전 중인 아이템 UID
-	EBodyPart castingTargetPart = EBodyPart::EBP_None; // 시전 대상 부위
-	float castCachedWalkSpeed = 0.f;
 
 	/* 상호작용 시스템 */
 	void Interact(); // 현재 상호작용 가능한 대상과 상호작용하는 함수
@@ -470,6 +454,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "State")
 	TObjectPtr<UPlayerActionStateComponent> actionStates; // 행동 상태 머신 컴포넌트
+
+	UPROPERTY(VisibleAnywhere, Category = "Item")
+	TObjectPtr<UItemCastComponent> itemCast; // 아이템 사용 및 시전 컴포넌트
 
 
 	/* 이동 시스템 */

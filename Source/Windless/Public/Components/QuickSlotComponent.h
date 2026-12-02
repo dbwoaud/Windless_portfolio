@@ -11,6 +11,7 @@ class UEnhancedInputComponent;
 class UWindlessInputConfig;
 class AWindlessCharacter;
 class UInventoryComponent;
+class UItemCastComponent;
 class UBodyPartComponent;
 class UBodyPartRadialWidget;
 
@@ -93,6 +94,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UBodyPartComponent> bodyParts = nullptr; // 소유 부위 컴포넌트
+
+	UPROPERTY()
+	TObjectPtr<UItemCastComponent> itemCast = nullptr; // 소유 아이템 시전 컴포넌트
 
 
 	/* 설정값 */

@@ -2,8 +2,8 @@
 #include "UI/WindlessUIStyle.h"
 #include "UI/InventoryWidget.h"
 #include "UI/ItemDragDrop.h"
-#include "Characters/WindlessCharacter.h"
 #include "Components/InventoryComponent.h"
+#include "Components/ItemCastComponent.h" 
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
@@ -15,7 +15,7 @@ void UEquipmentSlotWidget::InitializeSlot(UInventoryComponent* inventory, UInven
 {
 	owningInventory = inventory;
 	owningInventoryWidget = ownerWidget;
-	ClearSlotHighlight(); // 기본 칸 모양(공용 스타일)을 입힌다
+	ClearSlotHighlight();
 	RefreshSlot();
 }
 
@@ -267,12 +267,8 @@ bool UEquipmentSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
 		if (!owningInventory->CanUseItemOnPart(op->instanceUID, part))
 			return false;
 
-		AWindlessCharacter* character = Cast<AWindlessCharacter>(owningInventory->GetOwner());
-		if (!character)
-			return false;
-
-		const float castTime = owningInventory->GetItemCastTime(op->instanceUID);
-		return character->BeginItemCast(op->instanceUID, part, castTime);
+		UItemCastComponent* itemCast = owningInventory->GetOwner()->FindComponentByClass<UItemCastComponent>();
+		return itemCast && itemCast->TryUseItem(op->instanceUID, part);
 	}
 
 	if (op->sourceType == EDragSource::EDS_QuickSlot)
@@ -308,11 +304,9 @@ bool UEquipmentSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
 		const EBodyPart part = owningInventory->GetBodyPartForSlot(slotType);
 		if (part != EBodyPart::EBP_None)
 		{
-			if (AWindlessCharacter* character = Cast<AWindlessCharacter>(owningInventory->GetOwner()))
-			{
-				const float castTime = owningInventory->GetItemCastTime(op->instanceUID);
-				character->BeginItemCast(op->instanceUID, part, castTime);
-			}
+			if (UItemCastComponent* itemCast = owningInventory->GetOwner()->FindComponentByClass<UItemCastComponent>())
+				itemCast->TryUseItem(op->instanceUID, part);
+
 			return true;
 		}
 	}

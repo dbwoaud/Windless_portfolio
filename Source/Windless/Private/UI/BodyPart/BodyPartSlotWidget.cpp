@@ -1,9 +1,9 @@
 ﻿#include "UI/BodyPart/BodyPartSlotWidget.h"
 #include "UI/InventoryWidget.h"
 #include "UI/ItemDragDrop.h"
-#include "Characters/WindlessCharacter.h"
 #include "Components/InventoryComponent.h"
 #include "Components/BodyPartComponent.h"
+#include "Components/ItemCastComponent.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
@@ -72,12 +72,8 @@ bool UBodyPartSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragD
 	if (!owningInventory->CanUseItemOnPart(op->instanceUID, partType))
 		return false;
 
-	AWindlessCharacter* character = Cast<AWindlessCharacter>(owningInventory->GetOwner());
-	if (!character)
-		return false;
-
-	const float castTime = owningInventory->GetItemCastTime(op->instanceUID);
-	return character->BeginItemCast(op->instanceUID, partType, castTime);
+	UItemCastComponent* itemCast = owningInventory->GetOwner()->FindComponentByClass<UItemCastComponent>();
+	return itemCast && itemCast->TryUseItem(op->instanceUID, partType);
 }
 
 void UBodyPartSlotWidget::SetHighlight(bool bUsable)

@@ -1,8 +1,8 @@
 ﻿#include "UI/MyItemContextMenuWidget.h"
 #include "UI/WindlessUIStyle.h"
 #include "UI/InventoryWidget.h"
-#include "Characters/WindlessCharacter.h"
 #include "Components/InventoryComponent.h"
+#include "Components/ItemCastComponent.h" 
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/VerticalBox.h"
@@ -273,12 +273,12 @@ void UMyItemContextMenuWidget::HandleActionClicked(EItemContextAction action, EB
 
 void UMyItemContextMenuWidget::RequestItemCast(EBodyPart part)
 {
-	AWindlessCharacter* character = Cast<AWindlessCharacter>(owningInventory->GetOwner());
-	if (!character)
+	AActor* owner = owningInventory ? owningInventory->GetOwner() : nullptr;
+	UItemCastComponent* itemCast = owner ? owner->FindComponentByClass<UItemCastComponent>() : nullptr;
+	if (!itemCast)
 		return;
 
-	const float castTime = owningInventory->GetItemCastTime(targetUID);
-	character->BeginItemCast(targetUID, part, castTime);
+	itemCast->TryUseItem(targetUID, part);
 }
 
 #undef LOCTEXT_NAMESPACE

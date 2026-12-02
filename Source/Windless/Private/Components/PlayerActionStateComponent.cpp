@@ -10,7 +10,7 @@ bool UPlayerActionStateComponent::TryEnter(EActionState next)
 	if (!CanTransition(state, next))
 		return false;
 
-	state = next;
+	SetState(next);
 	return true;
 }
 
@@ -19,13 +19,13 @@ bool UPlayerActionStateComponent::Exit(EActionState expected)
 	if (state != expected)
 		return false;
 
-	state = EActionState::EAS_Unoccupied;
+	SetState(EActionState::EAS_Unoccupied);
 	return true;
 }
 
 void UPlayerActionStateComponent::ForceReset()
 {
-	state = EActionState::EAS_Unoccupied;
+	SetState(EActionState::EAS_Unoccupied);
 }
 
 bool UPlayerActionStateComponent::CanTransition(EActionState from, EActionState to)
@@ -51,4 +51,14 @@ bool UPlayerActionStateComponent::CanTransition(EActionState from, EActionState 
 	default:
 		return from == EActionState::EAS_Unoccupied;
 	}
+}
+
+void UPlayerActionStateComponent::SetState(EActionState next)
+{
+	if (state == next)
+		return;
+
+	const EActionState previous = state;
+	state = next;
+	onStateChanged.Broadcast(previous, next);
 }

@@ -11,6 +11,9 @@ class AWindlessCharacter;
 class AWeapon;
 class UAnimMontage;
 
+
+DECLARE_DELEGATE_RetVal(bool, FAttackPressInterceptor);
+
 enum class EAttackHand : uint8
 {
 	Left,
@@ -81,6 +84,10 @@ public:
 	/* 상태 확인 */
 	bool IsGuardOnLeftHand() const; // 현재 왼쪽 팔로 가드하고 있는지 확인하는 함수
 
+
+	/* 델리게이트 */
+	FAttackPressInterceptor rightPressInterceptor; // 우클릭을 했을 때 실행되는 델리게이트
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -99,10 +106,12 @@ private:
 
 	/* 전투 시스템(공격) */
 	void ExecuteAttack(EAttackHand hand, EAttackType attackType); // 좌/우, 약/강 공격을 통합 처리하는 함수
+	void HandleRightAttackStarted(); // 우클릭 공격 시작을 처리하는 함수
 	AWeapon* GetHandWeapon(EAttackHand hand) const; // 손에 든 무기를 반환하는 함수
 	const FAttackProfile& GetAttackProfile(EAttackHand hand, const AWeapon* weapon) const; // 무기 타입/손에 맞는 애니메이션을 반환하는 함수
 	UAnimMontage* GetAttackMontage(const FAttackProfile& profile, EAttackType attackType) const; // 공격 종류에 맞는 애니메이션을 반환하는 함수
 	UAnimMontage* GetShieldJumpMontage(EAttackHand hand) const; // 방패 든 손에 맞는 점프 공격 몽타주를 반환하는 함수
+
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack")
 	FAttackProfile leftHandAttacks;  // 왼손 약/강공격 몽타주

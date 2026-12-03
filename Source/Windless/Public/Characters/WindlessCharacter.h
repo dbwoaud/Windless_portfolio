@@ -194,9 +194,7 @@ public:
 
 	/* 퀵슬롯 시스템 */
 	UFUNCTION(BlueprintPure, Category = "QuickSlot")
-	bool IsQuickSlotActive() const { return bQuickSlotActive; } // 퀵슬롯 조작 중인지 확인하는 함수
-
-	void SetQuickSlotActive(bool bActive) { bQuickSlotActive = bActive; } // 퀵슬롯 조작 상태를 설정하는 함수
+	bool IsQuickSlotActive() const; // 퀵슬롯 조작 중인지 확인하는 함수
 
 
 	/* 강한 경직 */
@@ -234,7 +232,6 @@ protected:
 
 	/* 전투 시스템(공격) */
 	virtual void AttackEnd() override; // 공격 완료 시 실행되는 함수
-	void RightAttack(); // 플레이어 캐릭터 우 공격 입력 시 실행되는 함수
 	void PlayAttackMontageSingle(UAnimMontage* montage, bool bStrong); // 강공격 여부에 따른 애니메이션을 재생하는 함수
 	void StopGuard(); // 방어를 해제하는 함수
 
@@ -597,10 +594,6 @@ private:
 	/* 대화 시스템 */
 	UPROPERTY(VisibleAnywhere, Category = Dialogue)
 	UDialogueComponent* dialogueComponent; // 대화 컴포넌트
-
-
-	/* 퀵슬롯 시스템 */
-	bool bQuickSlotActive = false; // 퀵슬롯 조작 중인지 여부
 
 
 	/* 기타 헬퍼 함수*/

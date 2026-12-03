@@ -269,7 +269,6 @@ void UQuickSlotComponent::OpenRadial(EQuickSlot quickSlot)
 	controller->bShowMouseCursor = false;
 	controller->SetInputMode(FInputModeGameOnly());
 
-	character->SetQuickSlotActive(true);
 	OnHighlightChanged.Broadcast(quickSlot);
 }
 
@@ -286,10 +285,7 @@ void UQuickSlotComponent::CloseRadial()
 	currentPart = EBodyPart::EBP_None;
 	selectionVector = FVector2D::ZeroVector;
 
-	if (character)
-		character->SetQuickSlotActive(false);
-
-	OnHighlightChanged.Broadcast(EQuickSlot::EQS_None); // 하이라이트 해제
+	OnHighlightChanged.Broadcast(EQuickSlot::EQS_None);
 }
 
 void UQuickSlotComponent::SwapPendingItem(EQuickSlot quickSlot)

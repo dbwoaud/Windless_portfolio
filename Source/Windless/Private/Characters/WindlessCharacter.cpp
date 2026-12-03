@@ -181,7 +181,6 @@ void AWindlessCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 
 	/* 전투 */
 	enhancedInput->BindAction(input.equipAction, ETriggerEvent::Triggered, this, &AWindlessCharacter::EKeyPressed);
-	enhancedInput->BindAction(input.rightAttackAction, ETriggerEvent::Started, this, &AWindlessCharacter::RightAttack);
 	enhancedInput->BindAction(input.lockOnAction, ETriggerEvent::Started, this, &AWindlessCharacter::OnLockOnPressed);
 	enhancedInput->BindAction(input.switchTargetAction, ETriggerEvent::Triggered, this, &AWindlessCharacter::OnSwitchTargetTriggered);
 
@@ -384,7 +383,7 @@ bool AWindlessCharacter::CanAttack()
 	return GetActionState() == EActionState::EAS_Unoccupied &&
 		characterState != ECharacterState::ECS_Unequipped &&
 		!bIsMounted &&
-		!bQuickSlotActive;
+		!IsQuickSlotActive();
 }
 
 void AWindlessCharacter::HandleDamage(float damageAmount)
@@ -794,6 +793,11 @@ bool AWindlessCharacter::IsCastingItem() const
 	return GetActionState() == EActionState::EAS_UsingItem;
 }
 
+bool AWindlessCharacter::IsQuickSlotActive() const
+{
+	return quickSlots && quickSlots->IsQuickSlotActive();
+}
+
 FStaggerStatus AWindlessCharacter::GetStaggerStatus() const
 {
 	FStaggerStatus status;
@@ -850,7 +854,7 @@ void AWindlessCharacter::BeginPlay()
 
 	if (inventoryUI)
 	{
-		inventoryUI->canToggleQuery.BindWeakLambda(this, [this]() { return !bQuickSlotActive; });
+		inventoryUI->canToggleQuery.BindWeakLambda(this, [this]() { return !IsQuickSlotActive(); });
 		inventoryUI->onToggled.AddUObject(this, &AWindlessCharacter::HandleInventoryUIToggled);
 	}
 
@@ -860,6 +864,9 @@ void AWindlessCharacter::BeginPlay()
 		if (quickSlots)
 			itemCast->onItemUsed.AddUObject(quickSlots.Get(), &UQuickSlotComponent::NotifyItemUsed);
 	}
+
+	if (combat && quickSlots)
+		combat->rightPressInterceptor.BindUObject(quickSlots.Get(), &UQuickSlotComponent::HandleCancelInput);
 
 	BindCallbacks();
 	if (progression && inventory && inventory->GetQuickSlotInstanceUID(EQuickSlot::EQS_Recovery) == 0) // 처음 시작: 회복 아이템을 줌
@@ -899,7 +906,7 @@ void AWindlessCharacter::StopMoving()
 
 void AWindlessCharacter::Look(const FInputActionValue& value)
 {
-	if (bQuickSlotActive) 
+	if (IsQuickSlotActive()) 
 		return;
 
 	const FVector2D lookAxisValue = value.Get<FVector2D>();
@@ -1058,15 +1065,6 @@ void AWindlessCharacter::AttackEnd()
 		return;
 
 	ApplyActionDelay();
-}
-
-void AWindlessCharacter::RightAttack()
-{
-	if (quickSlots && quickSlots->HandleCancelInput())
-		return;
-
-	if (combat)
-		combat->HandleAttackPressed(EAttackHand::Right, EAttackType::EAT_Light);
 }
 
 void AWindlessCharacter::PlayAttackMontageSingle(UAnimMontage* montage, bool bStrong)
@@ -1412,7 +1410,7 @@ void AWindlessCharacter::SetWeaponCollisionEnabled(ECollisionEnabled::Type Colli
 
 void AWindlessCharacter::EKeyPressed()
 {
-	if (bQuickSlotActive)
+	if (IsQuickSlotActive())
 		return;
 
 	if (bIsMounted)
@@ -1484,7 +1482,7 @@ void AWindlessCharacter::FinishEquipping()
 
 void AWindlessCharacter::OnLockOnPressed()
 {
-	if (bQuickSlotActive)
+	if (IsQuickSlotActive())
 		return;
 
 	if (attributes && attributes->IsLockOnInputBlocked())
@@ -1511,7 +1509,7 @@ void AWindlessCharacter::OnSwitchTargetTriggered(const FInputActionValue& Value)
 
 void AWindlessCharacter::ToggleMount()
 {
-	if (bQuickSlotActive)
+	if (IsQuickSlotActive())
 		return;
 
 	if (!mountComponent)
@@ -1655,7 +1653,7 @@ void AWindlessCharacter::HandleItemCastStateChanged(bool bCasting, float moveSpe
 
 void AWindlessCharacter::Interact()
 {
-	if (bQuickSlotActive || bIsMounted)
+	if (IsQuickSlotActive() || bIsMounted)
 		return;
 
 	if (interaction)
@@ -1837,7 +1835,7 @@ void AWindlessCharacter::HandleLegFractureInjury(float DeltaTime)
 
 void AWindlessCharacter::ToggleBodyStatus()
 {
-	if (bQuickSlotActive)
+	if (IsQuickSlotActive())
 		return;
 
 	if (hud)

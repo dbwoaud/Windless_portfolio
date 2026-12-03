@@ -27,7 +27,8 @@ void UCombatComponent::BindCombatInputs(UEnhancedInputComponent* enhancedInput, 
 	enhancedInput->BindAction(input.leftAttackAction, ETriggerEvent::Triggered, this, &UCombatComponent::HandleAttackHeld, EAttackHand::Left);
 	enhancedInput->BindAction(input.leftAttackAction, ETriggerEvent::Completed, this, &UCombatComponent::HandleAttackReleased, EAttackHand::Left);
 
-	/* 우 공격(유지, 해제)
+	/* 우 공격(유지, 해제) */
+	enhancedInput->BindAction(input.rightAttackAction, ETriggerEvent::Started, this, &UCombatComponent::HandleRightAttackStarted);
 	enhancedInput->BindAction(input.rightAttackAction, ETriggerEvent::Triggered, this, &UCombatComponent::HandleAttackHeld, EAttackHand::Right);
 	enhancedInput->BindAction(input.rightAttackAction, ETriggerEvent::Completed, this, &UCombatComponent::HandleAttackReleased, EAttackHand::Right);
 
@@ -360,6 +361,14 @@ void UCombatComponent::ExecuteAttack(EAttackHand hand, EAttackType attackType)
 		hand == EAttackHand::Left ? TEXT("왼") : TEXT("오른"),
 		WindlessCombat::GetAttackTypeName(attackType),
 		maxHits);
+}
+
+void UCombatComponent::HandleRightAttackStarted()
+{
+	if (rightPressInterceptor.IsBound() && rightPressInterceptor.Execute())
+		return;
+
+	HandleAttackPressed(EAttackHand::Right, EAttackType::EAT_Light);
 }
 
 AWeapon* UCombatComponent::GetHandWeapon(EAttackHand hand) const

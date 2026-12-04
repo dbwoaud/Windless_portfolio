@@ -4,7 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "IntroSequenceDirector.generated.h"
 
-class AWindlessCharacter;
+class ACharacter;
 class APlayerController;
 class UAnimMontage;
 class UDataTable;
@@ -80,7 +80,7 @@ private:
 	/* 캐시 변수 */
 	void CachePlayer(); // 플레이어와 컨트롤러를 캐싱하는 함수
 	UPROPERTY()
-	TObjectPtr<AWindlessCharacter> playerCharacter; // 플레이어 캐릭터
+	TObjectPtr<ACharacter> playerCharacter; // 플레이어 캐릭터
 
 	UPROPERTY()
 	TObjectPtr<APlayerController> playerController; // 플레이어 컨트롤러

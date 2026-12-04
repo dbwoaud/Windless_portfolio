@@ -1,8 +1,9 @@
 ﻿#include "Level/IntroSequenceDirector.h"
 #include "Windless/DebugMacro.h"
-#include "Characters/WindlessCharacter.h"
+#include "Components/SkeletalMeshComponent.h" 
 #include "Components/DialogueComponent.h"
 #include "Staging/BaseStagingActor.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -56,7 +57,7 @@ void AIntroSequenceDirector::OnIntroDialogueFinished()
 {
 	if (playerCharacter)
 	{
-		if (UDialogueComponent* dialogue = playerCharacter->GetDialogueComponent())
+		if (UDialogueComponent* dialogue = playerCharacter->FindComponentByClass<UDialogueComponent>())
 			dialogue->onDialogueFinished.RemoveDynamic(this, &AIntroSequenceDirector::OnIntroDialogueFinished);
 	}
 	FinishIntro();
@@ -64,7 +65,7 @@ void AIntroSequenceDirector::OnIntroDialogueFinished()
 
 void AIntroSequenceDirector::CachePlayer()
 {
-	playerCharacter = Cast<AWindlessCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	playerCharacter = UGameplayStatics::GetPlayerCharacter(this, 0);
 	playerController = UGameplayStatics::GetPlayerController(this, 0);
 }
 
@@ -105,7 +106,7 @@ void AIntroSequenceDirector::OnGetUpComplete()
 	UE_LOG(LogWindless, Log, TEXT("인트로 제어 활성화"));
 	if (introDialogueTable)
 	{
-		if (UDialogueComponent* dialogue = playerCharacter->GetDialogueComponent())
+		if (UDialogueComponent* dialogue = playerCharacter->FindComponentByClass<UDialogueComponent>())
 		{
 			dialogue->onDialogueFinished.AddDynamic(this, &AIntroSequenceDirector::OnIntroDialogueFinished);
 			dialogue->StartDialogue(introDialogueTable);

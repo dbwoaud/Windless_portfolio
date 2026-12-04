@@ -9,6 +9,8 @@
 #include "InputActionValue.h"
 #include "Items/ItemTypes.h"
 #include "Interfaces/PickupInterface.h"
+#include "Interfaces/WindlessPlayerInterface.h"
+#include "Interfaces/LightZoneInterface.h"
 #include "Items/Storage/SharedStorageSubsystem.h"
 #include "WindlessCharacter.generated.h"
 
@@ -52,10 +54,8 @@ enum class EChaosZone : uint8;
 enum class EQuickSlot : uint8;
 struct FStaggerStatus;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerDeathSignature);
-
 UCLASS(Blueprintable)
-class WINDLESS_API AWindlessCharacter : public ABaseCharacter, public IPickupInterface
+class WINDLESS_API AWindlessCharacter : public ABaseCharacter, public IPickupInterface, public IWindlessPlayerInterface, public ILightZoneInterface
 {
 	GENERATED_BODY()
 
@@ -123,7 +123,9 @@ public:
 	virtual void DieByFall() override; // 낙사 영역에서 즉사하는 함수
 
 	UFUNCTION(BlueprintCallable, Category = "Death")
-	void Revive(); // 부활 시 캐릭터 설정을 되돌리는 함수
+	virtual void Revive() override; // 부활 시 캐릭터 설정을 되돌리는 함수
+
+	virtual FOnPlayerDeathSignature& GetOnPlayerDeath() override { return onPlayerDeath; } // 사망 알림 델리게이트를 반환하는 함수
 	
 	UFUNCTION(BlueprintCallable, Category = "Death")
 	void ForceDeath(); // 플레이어 즉사용 함수
@@ -160,13 +162,13 @@ public:
 
 	/* 혼돈 시스템 */
 	UFUNCTION(BlueprintCallable, Category = "Chaos")
-	void EnterLightZone(); // 빛 구역 진입 시 실행되는 함수
+	virtual void EnterLightZone() override; // 빛 구역 진입 시 실행되는 함수
 	UFUNCTION(BlueprintCallable, Category = "Chaos")
-	void ExitLightZone(); // 빛 구역 이탈 시 실행되는 함수
+	virtual void ExitLightZone() override; // 빛 구역 이탈 시 실행되는 함수
 	void AddChaosZone(const class AChaosZoneVolume* zone); // 빛/어둠 볼륨 진입 시 실행되는 함수
 	void RemoveChaosZone(const class AChaosZoneVolume* zone); // 빛/어둠 볼륨 이탈 시 실행되는 함수
 	EChaosZone GetChaosZone(float& outLimit) const; // 지금 서 있는 곳(빛/그늘/어둠)과 그 하한 또는 상한을 반환하는 함수
-	bool IsInLightZone() const; // 빛 구역 안인지 확인하는 함수
+	virtual bool IsInLightZone() const override; // 빛 구역 안인지 확인하는 함수
 
 
 	/* 부위 시스템 */

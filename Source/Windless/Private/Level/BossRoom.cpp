@@ -1,7 +1,7 @@
 ﻿#include "Level/BossRoom.h"
 #include "Level/TriggerVolumeBase.h"
 #include "Enemy/Boss.h"
-#include "Characters/WindlessCharacter.h"
+#include "Interfaces/WindlessPlayerInterface.h"
 #include "Windless/DebugMacro.h"
 #include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
@@ -55,7 +55,7 @@ void ABossRoom::BeginPlay()
 
 void ABossRoom::HandleEntryTriggerEnter(AActor* activator)
 {
-	cachedPlayer = Cast<AWindlessCharacter>(activator);
+	cachedPlayer = (activator && activator->Implements<UWindlessPlayerInterface>()) ? activator : nullptr;
 	SealRoom();
 	if (boss)
 		boss->ShowBossHealthBar();
@@ -94,10 +94,10 @@ void ABossRoom::BindCombatEndEvents()
 		boss->onBossDeath.AddDynamic(this, &ABossRoom::HandleBossDeath);
 
 	if (!cachedPlayer)
-		cachedPlayer = Cast<AWindlessCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+		cachedPlayer = UGameplayStatics::GetPlayerPawn(this, 0);
 
-	if (cachedPlayer)
-		cachedPlayer->onPlayerDeath.AddDynamic(this, &ABossRoom::HandlePlayerDeath);
+	if (IWindlessPlayerInterface* player = Cast<IWindlessPlayerInterface>(cachedPlayer.Get()))
+		player->GetOnPlayerDeath().AddDynamic(this, &ABossRoom::HandlePlayerDeath);
 }
 
 void ABossRoom::UnbindCombatEndEvents()
@@ -105,6 +105,6 @@ void ABossRoom::UnbindCombatEndEvents()
 	if (boss)
 		boss->onBossDeath.RemoveDynamic(this, &ABossRoom::HandleBossDeath);
 
-	if (cachedPlayer)
-		cachedPlayer->onPlayerDeath.RemoveDynamic(this, &ABossRoom::HandlePlayerDeath);
+	if (IWindlessPlayerInterface* player = Cast<IWindlessPlayerInterface>(cachedPlayer.Get()))
+		player->GetOnPlayerDeath().RemoveDynamic(this, &ABossRoom::HandlePlayerDeath);
 }

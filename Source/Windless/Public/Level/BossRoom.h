@@ -6,7 +6,7 @@
 
 class ATriggerVolumeBase;
 class ABoss;
-class AWindlessCharacter;
+
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBossRoomSealedSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBossRoomUnsealedSignature);
@@ -87,7 +87,7 @@ private:
 
 
 	/* 플레이어 */
-	TObjectPtr<AWindlessCharacter> cachedPlayer; // 봉쇄 대상 플레이어
+	TObjectPtr<AActor> cachedPlayer; // 봉쇄 대상 플레이어
 
 
 	/* 봉쇄 설정 */

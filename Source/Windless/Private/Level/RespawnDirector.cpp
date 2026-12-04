@@ -1,10 +1,11 @@
 ﻿#include "Level/RespawnDirector.h"
 #include "Level/SavePointSubsystem.h"
 #include "Level/SoulMarkerSubsystem.h"
-#include "Characters/WindlessCharacter.h"
+#include "Interfaces/WindlessPlayerInterface.h"
 #include "Mount/SnakeMount.h"
 #include "Windless/DebugMacro.h"
 #include "Engine/Engine.h"
+#include "GameFramework/Character.h" 
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -27,7 +28,9 @@ void ARespawnDirector::BeginPlay()
 	CachePlayer();
 	if (playerCharacter)
 	{
-		playerCharacter->onPlayerDeath.AddDynamic(this, &ARespawnDirector::HandlePlayerDeath);
+		if (IWindlessPlayerInterface* player = Cast<IWindlessPlayerInterface>(playerCharacter.Get()))
+			player->GetOnPlayerDeath().AddDynamic(this, &ARespawnDirector::HandlePlayerDeath);
+
 		startLocation = playerCharacter->GetActorLocation();
 		startRotation = playerCharacter->GetActorRotation();
 	}
@@ -76,7 +79,7 @@ void ARespawnDirector::OnSnakeMontageEnded(UAnimMontage* montage, bool bInterrup
 
 void ARespawnDirector::CachePlayer()
 {
-	playerCharacter = Cast<AWindlessCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	playerCharacter = UGameplayStatics::GetPlayerCharacter(this, 0);
 	playerController = UGameplayStatics::GetPlayerController(this, 0);
 }
 
@@ -96,7 +99,8 @@ void ARespawnDirector::TeleportAndRevive()
 	ResolveRespawnTransform(loc, rot);
 
 	playerCharacter->SetActorLocationAndRotation(loc, rot, false, nullptr, ETeleportType::TeleportPhysics);
-	playerCharacter->Revive();
+	if (IWindlessPlayerInterface* player = Cast<IWindlessPlayerInterface>(playerCharacter.Get()))
+		player->Revive();
 	FadeInAndRestore();
 }
 

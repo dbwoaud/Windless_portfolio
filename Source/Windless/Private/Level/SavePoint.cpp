@@ -7,7 +7,9 @@
 #include "Components/MaintenanceComponent.h"
 #include "Components/PlayerProgressionComponent.h"
 #include "Components/PlayerSaveComponent.h"
-#include "Characters/WindlessCharacter.h"
+#include "Interfaces/LightZoneInterface.h"
+#include "Interfaces/WindlessPlayerInterface.h"
+#include "GameFramework/Pawn.h"
 #include "NavAreas/NavArea_Null.h"
 #include "Windless/DebugMacro.h"
 #include "Engine/World.h"
@@ -72,9 +74,9 @@ void ASavePoint::BeginPlay()
 	if (saveZoneSphere)
 	{
 		TArray<AActor*> overlappingActors;
-		saveZoneSphere->GetOverlappingActors(overlappingActors, AWindlessCharacter::StaticClass());
+		saveZoneSphere->GetOverlappingActors(overlappingActors, APawn::StaticClass());
 		for (AActor* actor : overlappingActors)
-			HandlePlayerEnter(Cast<AWindlessCharacter>(actor));
+			HandlePlayerEnter(actor);
 	}
 }
 
@@ -92,9 +94,8 @@ void ASavePoint::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ASavePoint::Interact_Implementation(AActor* interactor)
 {
-	AWindlessCharacter* player = Cast<AWindlessCharacter>(interactor);
 	USavePointSubsystem* savePoints = GetSavePointSubsystem();
-	if (!player || !savePoints || savePointId.IsNone())
+	if (!interactor || !interactor->Implements<UWindlessPlayerInterface>() || !savePoints || savePointId.IsNone())
 		return;
 
 	if (savePoints->ActivateSavePoint(this))
@@ -104,10 +105,10 @@ void ASavePoint::Interact_Implementation(AActor* interactor)
 	}
 
 	savePoints->TouchActivationOrder(savePointId);
-	ApplyRestEffects(player);
+	ApplyRestEffects(interactor);
 	OnRestedBP();
 
-	if (UMaintenanceComponent* maintenance = player->FindComponentByClass<UMaintenanceComponent>())
+	if (UMaintenanceComponent* maintenance = interactor->FindComponentByClass<UMaintenanceComponent>())
 		maintenance->EnterMaintenance(this);
 }
 
@@ -163,35 +164,37 @@ bool ASavePoint::IsLocationInSafeZone(const FVector& location) const
 
 void ASavePoint::OnSaveZoneBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	HandlePlayerEnter(Cast<AWindlessCharacter>(OtherActor));
+	HandlePlayerEnter(OtherActor);
 }
 
 void ASavePoint::OnSaveZoneEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
 {
-	HandlePlayerExit(Cast<AWindlessCharacter>(OtherActor));
+	HandlePlayerExit(OtherActor);
 }
 
-void ASavePoint::HandlePlayerEnter(AWindlessCharacter* player)
+void ASavePoint::HandlePlayerEnter(AActor* player)
 {
-	if (!player || overlappingPlayer == player)
+	ILightZoneInterface* lightZone = Cast<ILightZoneInterface>(player);
+	if (!lightZone || overlappingPlayer == player)
 		return;
 
 	overlappingPlayer = player;
-	player->EnterLightZone();
+	lightZone->EnterLightZone();
 	SetBodyPartRegen(player, IsActivated());
 }
 
-void ASavePoint::HandlePlayerExit(AWindlessCharacter* player)
+void ASavePoint::HandlePlayerExit(AActor* player)
 {
-	if (!player || overlappingPlayer != player)
+	ILightZoneInterface* lightZone = Cast<ILightZoneInterface>(player);
+	if (!lightZone || overlappingPlayer != player)
 		return;
 
 	overlappingPlayer = nullptr;
-	player->ExitLightZone();
+	lightZone->ExitLightZone();
 	SetBodyPartRegen(player, false);
 }
 
-void ASavePoint::SetBodyPartRegen(AWindlessCharacter* player, bool bActive) const
+void ASavePoint::SetBodyPartRegen(AActor* player, bool bActive) const
 {
 	if (!player)
 		return;
@@ -200,7 +203,7 @@ void ASavePoint::SetBodyPartRegen(AWindlessCharacter* player, bool bActive) cons
 		bodyParts->SetSaveZoneActive(bActive);
 }
 
-void ASavePoint::ApplyRestEffects(AWindlessCharacter* player)
+void ASavePoint::ApplyRestEffects(AActor* player)
 {
 	if (UPlayerProgressionComponent* progression = player->FindComponentByClass<UPlayerProgressionComponent>())
 		progression->RestAtSavePoint();

@@ -2,7 +2,7 @@
 #include "Level/SoulMarkerSubsystem.h"
 #include "Components/SphereComponent.h"
 #include "Components/AttributeComponent.h"
-#include "Characters/WindlessCharacter.h"
+#include "Interfaces/WindlessPlayerInterface.h" 
 #include "Windless/DebugMacro.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
@@ -40,11 +40,11 @@ void ASoulMarker::BeginPlay()
 
 void ASoulMarker::OnPickupBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	AWindlessCharacter* player = Cast<AWindlessCharacter>(OtherActor);
+	IWindlessPlayerInterface* player = Cast<IWindlessPlayerInterface>(OtherActor);
 	if (!player || !player->IsAlive())
 		return;
 
-	if (UAttributeComponent* attributes = player->FindComponentByClass<UAttributeComponent>())
+	if (UAttributeComponent* attributes = OtherActor->FindComponentByClass<UAttributeComponent>())
 		attributes->AddMoltStones(moltStones);
 
 	UE_LOG(LogWindless, Log, TEXT("[손실 회수] 탈피석 %d 회수"), moltStones);

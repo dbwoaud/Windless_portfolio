@@ -8,7 +8,6 @@
 class UInteractionSphereComponent;
 class UStaticMeshComponent;
 class USphereComponent;
-class AWindlessCharacter;
 class USavePointSubsystem;
 
 UCLASS()
@@ -99,20 +98,20 @@ private:
 	UFUNCTION()
 	void OnSaveZoneEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex);
 
-	void HandlePlayerEnter(AWindlessCharacter* player); // 세이브 구역 진입을 처리하는 함수
-	void HandlePlayerExit(AWindlessCharacter* player);  // 세이브 구역 이탈을 처리하는 함수
-	void SetBodyPartRegen(AWindlessCharacter* player, bool bActive) const; // 부위 회복을 토글하는 함수
+	void HandlePlayerEnter(AActor* player); // 세이브 구역 진입을 처리하는 함수
+	void HandlePlayerExit(AActor* player);  // 세이브 구역 이탈을 처리하는 함수
+	void SetBodyPartRegen(AActor* player, bool bActive) const; // 부위 회복을 토글하는 함수
 
 
 	/* 휴식 */
-	void ApplyRestEffects(AWindlessCharacter* player); // 세이브 포인트 상호작용 시 자동 효과를 적용하는 함수
+	void ApplyRestEffects(AActor* player); // 세이브 포인트 상호작용 시 자동 효과를 적용하는 함수
 
 
 	/* 유틸 */
 	USavePointSubsystem* GetSavePointSubsystem() const; // 세이브 포인트 서비시스템을 반환하는 함수
 
 	UPROPERTY()
-	TObjectPtr<AWindlessCharacter> overlappingPlayer = nullptr; // 구역 안의 플레이어
+	TObjectPtr<AActor> overlappingPlayer = nullptr; // 구역 안의 플레이어
 
 	bool bActivationStateInitialized = false; // 활성화 표시 최초 반영 여부
 	bool bCachedActivated = false;            // 마지막으로 반영한 활성화 상태

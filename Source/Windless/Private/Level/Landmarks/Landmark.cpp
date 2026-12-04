@@ -1,10 +1,10 @@
 ﻿#include "Level/Landmarks/Landmark.h"
 #include "Level/Landmarks/LandmarkSubsystem.h"
 #include "Components/SphereComponent.h"
-#include "Characters/WindlessCharacter.h"
-#include "Windless/DebugMacro.h"
+#include "Interfaces/WindlessPlayerInterface.h"
+#include "GameFramework/Pawn.h"
 #include "Engine/World.h"
-#include "Level/Landmarks/Landmark.h"
+
 
 ALandmark::ALandmark()
 {
@@ -40,14 +40,14 @@ void ALandmark::BeginPlay()
 	discoverySphere->OnComponentBeginOverlap.AddDynamic(this, &ALandmark::OnDiscoveryBeginOverlap);
 
 	TArray<AActor*> overlapping;
-	discoverySphere->GetOverlappingActors(overlapping, AWindlessCharacter::StaticClass());
+	discoverySphere->GetOverlappingActors(overlapping, APawn::StaticClass());
 	for (AActor* actor : overlapping)
 		OnDiscoveryBeginOverlap(discoverySphere, actor, nullptr, 0, false, FHitResult());
 }
 
 void ALandmark::OnDiscoveryBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	if (!Cast<AWindlessCharacter>(OtherActor))
+	if (!OtherActor || !OtherActor->Implements<UWindlessPlayerInterface>())
 		return;
 
 	UWorld* world = GetWorld();

@@ -1,6 +1,5 @@
 ﻿#include "Items/WorldItem.h"
-#include "Items/Database/ItemDatabaseSubsystem.h" 
-#include "Characters/WindlessCharacter.h"
+#include "Items/Database/ItemDatabaseSubsystem.h"
 #include "Components/InventoryComponent.h"
 #include "Components/InteractionSphereComponent.h"
 #include "Components/SphereComponent.h"
@@ -9,6 +8,7 @@
 #include "Components/PlayerInteractionComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
@@ -58,11 +58,7 @@ void AWorldItem::OnConstruction(const FTransform& Transform)
 
 void AWorldItem::Interact_Implementation(AActor* interactor)
 {
-	AWindlessCharacter* player = Cast<AWindlessCharacter>(interactor);
-	if (!player)
-		return;
-
-	UInventoryComponent* inventory = player->GetInventory();
+	UInventoryComponent* inventory = interactor ? interactor->FindComponentByClass<UInventoryComponent>() : nullptr;
 	if (!inventory)
 		return;
 
@@ -113,7 +109,7 @@ void AWorldItem::Interact_Implementation(AActor* interactor)
 	UE_LOG(LogWindless, Log, TEXT("[월드 아이템] 획득 완료: %s x%d"), *itemId.ToString(), addedCount);
 
 	OnPickedUpBP();
-	if (UPlayerInteractionComponent* interaction = player->FindComponentByClass<UPlayerInteractionComponent>())
+	if (UPlayerInteractionComponent* interaction = interactor->FindComponentByClass<UPlayerInteractionComponent>()) // ★수정
 		interaction->UnregisterCandidate(this);
 
 	Destroy();
@@ -124,13 +120,11 @@ FText AWorldItem::GetInteractionText_Implementation()
 	FItemData data;
 	const FText displayName = LookupItemData(data) ? data.itemName : FText::FromName(itemId);
 
-	if (const AWindlessCharacter* player = Cast<AWindlessCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+	const APawn* player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (const UInventoryComponent* inventory = player ? player->FindComponentByClass<UInventoryComponent>() : nullptr)
 	{
-		if (const UInventoryComponent* inventory = player->GetInventory())
-		{
-			if (inventory->IsCarryLimitReached(itemId))
-				return FText::FromString(FString::Printf(TEXT("%s  (소지 한도 %d개 도달)"), *displayName.ToString(), inventory->GetCarryLimit(itemId)));
-		}
+		if (inventory->IsCarryLimitReached(itemId))
+			return FText::FromString(FString::Printf(TEXT("%s  (소지 한도 %d개 도달)"), *displayName.ToString(), inventory->GetCarryLimit(itemId)));
 	}
 
 	if (quantity > 1)

@@ -7,7 +7,7 @@
 class UButton;
 class UTextBlock;
 class UProgressBar;
-class AWindlessCharacter;
+class APawn;
 
 UCLASS()
 class WINDLESS_API ULevelUpWidget : public UUserWidget
@@ -53,5 +53,5 @@ private:
 	UFUNCTION()
 	void HandleMoltClicked(); // 탈피 버튼 클릭 시 실행되는 함수
 
-	AWindlessCharacter* GetPlayer() const;
+	APawn* GetPlayer() const;
 };

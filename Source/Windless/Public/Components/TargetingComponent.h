@@ -5,6 +5,7 @@
 #include "TargetingComponent.generated.h"
 
 class UWidgetComponent;
+class UBodyPartComponent;
 class UUserWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTargetChanged, AActor*, NewTarget);
@@ -110,6 +111,11 @@ private:
 
 	bool bLockActive = false; // 락온 진행 여부
 	float lostSightTime = 0.f; // 대상이 시야에서 가려진 누적 시간
+
+
+	/* 컴포넌트 */
+	UPROPERTY()
+	TObjectPtr<UBodyPartComponent> ownerBodyParts = nullptr; // 플레이어 부위 컴포넌트
 
 
 	/* 락온 */

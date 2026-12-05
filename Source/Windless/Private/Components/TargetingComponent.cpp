@@ -1,10 +1,10 @@
 ﻿#include "Components/TargetingComponent.h"
 #include "Components/AttributeComponent.h"
+#include "Components/BodyPartComponent.h" 
 #include "Components/WidgetComponent.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
-#include "Characters/WindlessCharacter.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Engine/World.h"
@@ -91,8 +91,11 @@ void UTargetingComponent::BeginPlay()
 	Super::BeginPlay();
 	WindlessCharacter = Cast<ACharacter>(GetOwner());
 	if (WindlessCharacter)
+	{
 		PlayerController = Cast<APlayerController>(WindlessCharacter->GetController());
-
+		ownerBodyParts = WindlessCharacter->FindComponentByClass<UBodyPartComponent>();
+	}
+	
 	CreateLockOnMarker();
 }
 
@@ -193,8 +196,8 @@ bool UTargetingComponent::IsWithinRange(const AActor* candidate, float baseRange
 		return false;
 
 	float rangeMult = 1.0f;
-	if (const AWindlessCharacter* windless = Cast<AWindlessCharacter>(WindlessCharacter))
-		rangeMult = windless->GetLockOnRangeMultiplier();
+	if (ownerBodyParts)
+		rangeMult = ownerBodyParts->GetLockOnRangeMultiplier();
 
 	const float range = baseRange * rangeMult;
 	return FVector::DistSquared(WindlessCharacter->GetActorLocation(), candidate->GetActorLocation()) <= FMath::Square(range);

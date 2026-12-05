@@ -1,16 +1,16 @@
 ﻿#include "UI/SavePoint/LevelUpWidget.h"
 #include "Components/PlayerProgressionComponent.h"
-#include "Characters/WindlessCharacter.h"
 #include "Characters/LevelUpTypes.h"
 #include "Components/AttributeComponent.h"
 #include "Components/BodyPartComponent.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
+#include "GameFramework/Pawn.h"
 
 void ULevelUpWidget::RefreshDisplay()
 {
-	AWindlessCharacter* player = GetPlayer();
+	APawn* player = GetPlayer();
 	UAttributeComponent* attributes = player ? player->FindComponentByClass<UAttributeComponent>() : nullptr;
 	if (!attributes)
 		return;
@@ -102,7 +102,7 @@ void ULevelUpWidget::NativeConstruct()
 
 void ULevelUpWidget::HandleMoltClicked()
 {
-	AWindlessCharacter* player = GetPlayer();
+	APawn* player = GetPlayer();
 	UPlayerProgressionComponent* progression = player ? player->FindComponentByClass<UPlayerProgressionComponent>() : nullptr;
 	if (progression && progression->TryMolt())
 		OnMoltSucceededBP();
@@ -110,7 +110,7 @@ void ULevelUpWidget::HandleMoltClicked()
 	RefreshDisplay();
 }
 
-AWindlessCharacter* ULevelUpWidget::GetPlayer() const
+APawn* ULevelUpWidget::GetPlayer() const
 {
-	return Cast<AWindlessCharacter>(GetOwningPlayerPawn());
+	return GetOwningPlayerPawn();
 }

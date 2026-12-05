@@ -1,8 +1,9 @@
 ﻿#include "Components/Enemy/EnemyPerceptionComponent.h"
-#include "Characters/WindlessCharacter.h"
+#include "GameFramework/Character.h"
+#include "Interfaces/LightZoneInterface.h"
 #include "Kismet/GameplayStatics.h"
-#include "DrawDebugHelpers.h"
 #include "TimerManager.h"
+#include "DrawDebugHelpers.h"
 #include "Windless/DebugMacro.h"
 
 UEnemyPerceptionComponent::UEnemyPerceptionComponent()
@@ -40,14 +41,14 @@ float UEnemyPerceptionComponent::GetEffectiveSightRadius(const APawn* target) co
 {
 	float radius = sightRadius;
 
-	if (const AWindlessCharacter* player = Cast<AWindlessCharacter>(target))
+	if (const ILightZoneInterface* lightZone = Cast<ILightZoneInterface>(target))
 	{
-		if (!player->IsInLightZone()) // 어두울수록 감지 범위 증가
+		if (!lightZone->IsInLightZone())
 			radius *= darknessMultiplier;
-
-		if (player->bIsCrouched) // 은신 시 감지 범위 감소
-			radius *= stealthMultiplier;
 	}
+
+	if (const ACharacter* character = Cast<ACharacter>(target); character && character->bIsCrouched)
+		radius *= stealthMultiplier;
 
 	return radius;
 }

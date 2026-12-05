@@ -29,7 +29,6 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/AttributeComponent.h"
-#include "Characters/WindlessCharacter.h"
 #include "Components/TextBlock.h"
 
 namespace BagLayout
@@ -461,9 +460,8 @@ void UInventoryWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	// 장비 아래 상태 줄(가방 화면에만 있다)
-	const AWindlessCharacter* character = Cast<AWindlessCharacter>(GetOwningPlayerPawn());
-	if (UAttributeComponent* attributes = character ? character->GetAttributes() : nullptr)
+	const APawn* owningPawn = GetOwningPlayerPawn();
+	if (UAttributeComponent* attributes = owningPawn ? owningPawn->FindComponentByClass<UAttributeComponent>() : nullptr)
 	{
 		const FString values[] = {
 			FString::Printf(TEXT("%.0f%%"), attributes->GetHealthPercent() * 100.f),

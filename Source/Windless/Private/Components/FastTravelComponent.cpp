@@ -1,12 +1,13 @@
 ﻿#include "Components/FastTravelComponent.h"
 #include "Components/MaintenanceComponent.h"
-#include "Characters/WindlessCharacter.h"
 #include "Level/SavePointSubsystem.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
+#include "Interfaces/WindlessPlayerInterface.h"
 #include "Windless/DebugMacro.h"
 
 UFastTravelComponent::UFastTravelComponent()
@@ -33,7 +34,7 @@ bool UFastTravelComponent::TravelTo(FName destinationId)
 		if (controller->PlayerCameraManager)
 			controller->PlayerCameraManager->StartCameraFade(0.f, 1.f, fadeOutDuration, fadeColor, false, true);
 
-		if (AWindlessCharacter* character = GetOwnerCharacter())
+		if (ACharacter* character = GetOwnerCharacter())
 			character->DisableInput(controller);
 	}
 
@@ -46,11 +47,12 @@ EFastTravelBlockReason UFastTravelComponent::GetBlockReason(FName destinationId)
 	if (bTraveling)
 		return EFastTravelBlockReason::EFTB_Busy;
 
-	AWindlessCharacter* character = GetOwnerCharacter();
+	ACharacter* character = GetOwnerCharacter();
 	if (!character)
 		return EFastTravelBlockReason::EFTB_NotAtPoint;
 
-	if (character->IsInCombatState())
+	const IWindlessPlayerInterface* player = Cast<IWindlessPlayerInterface>(character);
+	if (player && player->IsInCombatState())
 		return EFastTravelBlockReason::EFTB_InCombat;
 
 	UMaintenanceComponent* maintenance = character->FindComponentByClass<UMaintenanceComponent>();
@@ -71,20 +73,20 @@ EFastTravelBlockReason UFastTravelComponent::GetBlockReason(FName destinationId)
 	return EFastTravelBlockReason::EFTB_None;
 }
 
-AWindlessCharacter* UFastTravelComponent::GetOwnerCharacter() const
+ACharacter* UFastTravelComponent::GetOwnerCharacter() const
 {
-	return Cast<AWindlessCharacter>(GetOwner());
+	return Cast<ACharacter>(GetOwner());
 }
 
 APlayerController* UFastTravelComponent::GetOwnerController() const
 {
-	const AWindlessCharacter* character = GetOwnerCharacter();
+	const ACharacter* character = GetOwnerCharacter();
 	return character ? Cast<APlayerController>(character->GetController()) : nullptr;
 }
 
 void UFastTravelComponent::PerformTeleport()
 {
-	AWindlessCharacter* character = GetOwnerCharacter();
+	ACharacter* character = GetOwnerCharacter();
 	UWorld* world = GetWorld();
 	if (!character || !world)
 		return;
@@ -112,7 +114,7 @@ void UFastTravelComponent::FinishTravel()
 		if (controller->PlayerCameraManager)
 			controller->PlayerCameraManager->StartCameraFade(1.f, 0.f, fadeInDuration, fadeColor, false, false);
 
-		if (AWindlessCharacter* character = GetOwnerCharacter())
+		if (ACharacter* character = GetOwnerCharacter())
 			character->EnableInput(controller);
 	}
 

@@ -1,12 +1,13 @@
 ﻿#include "Components/MaintenanceComponent.h"
 #include "Components/AttributeComponent.h"
 #include "Components/FastTravelComponent.h"
-#include "Characters/WindlessCharacter.h"
 #include "Level/SavePoint.h"
 #include "UI/SavePoint/SavePointMenuWidget.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Interfaces/WindlessPlayerInterface.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Windless/DebugMacro.h"
@@ -18,7 +19,7 @@ UMaintenanceComponent::UMaintenanceComponent()
 
 bool UMaintenanceComponent::EnterMaintenance(ASavePoint* savePoint)
 {
-	AWindlessCharacter* character = GetOwnerCharacter();
+	ACharacter* character = GetOwnerCharacter();
 	if (state != EMaintenanceState::Idle || !savePoint || !character || !GetOwnerController())
 		return false;
 
@@ -57,7 +58,7 @@ void UMaintenanceComponent::ExitMaintenance()
 	CloseMenu();
 	SetMenuInputMode(false);
 
-	AWindlessCharacter* character = GetOwnerCharacter();
+	ACharacter* character = GetOwnerCharacter();
 	APlayerController* controller = GetOwnerController();
 	if (character && controller)
 		character->DisableInput(controller);
@@ -75,14 +76,12 @@ void UMaintenanceComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (AWindlessCharacter* character = GetOwnerCharacter())
-	{
-		character->onPlayerDeath.AddDynamic(this, &UMaintenanceComponent::HandleOwnerDeath);
+	AActor* owner = GetOwner();
+	if (IWindlessPlayerInterface* player = Cast<IWindlessPlayerInterface>(owner))
+		player->GetOnPlayerDeath().AddDynamic(this, &UMaintenanceComponent::HandleOwnerDeath);
 
-		if (UFastTravelComponent* travel = character->FindComponentByClass<UFastTravelComponent>())
-			travel->onFastTravelStateChanged.AddDynamic(this, &UMaintenanceComponent::HandleFastTravelStateChanged);
-	}
-
+	if (UFastTravelComponent* travel = owner ? owner->FindComponentByClass<UFastTravelComponent>() : nullptr)
+		travel->onFastTravelStateChanged.AddDynamic(this, &UMaintenanceComponent::HandleFastTravelStateChanged);
 }
 
 void UMaintenanceComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -198,7 +197,7 @@ void UMaintenanceComponent::HandleRestMontageEnded(UAnimMontage* montage, bool b
 
 void UMaintenanceComponent::FinishExit()
 {
-	AWindlessCharacter* character = GetOwnerCharacter();
+	ACharacter* character = GetOwnerCharacter();
 	APlayerController* controller = GetOwnerController();
 	if (character && controller)
 		character->EnableInput(controller);
@@ -226,20 +225,20 @@ void UMaintenanceComponent::HandleOwnerDeath()
 	onMaintenanceStateChanged.Broadcast(false);
 }
 
-AWindlessCharacter* UMaintenanceComponent::GetOwnerCharacter() const
+ACharacter* UMaintenanceComponent::GetOwnerCharacter() const
 {
-	return Cast<AWindlessCharacter>(GetOwner());
+	return Cast<ACharacter>(GetOwner());
 }
 
 APlayerController* UMaintenanceComponent::GetOwnerController() const
 {
-	const AWindlessCharacter* character = GetOwnerCharacter();
+	const ACharacter* character = GetOwnerCharacter();
 	return character ? Cast<APlayerController>(character->GetController()) : nullptr;
 }
 
 UAnimInstance* UMaintenanceComponent::GetOwnerAnimInstance() const
 {
-	const AWindlessCharacter* character = GetOwnerCharacter();
+	const ACharacter* character = GetOwnerCharacter();
 	return (character && character->GetMesh()) ? character->GetMesh()->GetAnimInstance() : nullptr;
 }
 

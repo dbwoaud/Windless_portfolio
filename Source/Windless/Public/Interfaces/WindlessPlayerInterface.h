@@ -20,5 +20,6 @@ class WINDLESS_API IWindlessPlayerInterface
 public:
 	virtual bool IsAlive() = 0; // 살아 있는지 확인하는 함수
 	virtual void Revive() = 0; // 부활 시 상태를 되돌리는 함수
+	virtual bool IsInCombatState() const = 0; // 전투 중인지 확인하는 함수
 	virtual FOnPlayerDeathSignature& GetOnPlayerDeath() = 0; // 사망 델리게이트를 반환하는 함수
 };

@@ -5,7 +5,7 @@
 #include "MaintenanceComponent.generated.h"
 
 class ASavePoint;
-class AWindlessCharacter;
+class ACharacter;
 class APlayerController;
 class UAnimInstance;
 class UAnimMontage;
@@ -88,7 +88,7 @@ private:
 
 
 	/* 유틸 */
-	AWindlessCharacter* GetOwnerCharacter() const;
+	ACharacter* GetOwnerCharacter() const;
 	APlayerController* GetOwnerController() const;
 	UAnimInstance* GetOwnerAnimInstance() const;
 	int32 GetCurrencyAmount() const;

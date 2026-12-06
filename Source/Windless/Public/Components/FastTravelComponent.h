@@ -5,7 +5,7 @@
 #include "Save/WindlessSaveTypes.h"
 #include "FastTravelComponent.generated.h"
 
-class AWindlessCharacter;
+class ACharacter;
 class APlayerController;
 
 /* 빠른 이동 차단 사유 */
@@ -58,8 +58,8 @@ protected:
 
 private:
 	/* 캐시 변수 */
-	AWindlessCharacter* GetOwnerCharacter() const;
-	APlayerController* GetOwnerController() const;
+	ACharacter* GetOwnerCharacter() const; // 플레이어 캐릭터를 반환하는 함수
+	APlayerController* GetOwnerController() const; // 플레이어 컨트롤러를 반환하는 함수
 
 
 	/* 빠른 이동 */

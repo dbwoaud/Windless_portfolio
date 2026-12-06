@@ -868,6 +868,9 @@ void AWindlessCharacter::BeginPlay()
 	if (combat && quickSlots)
 		combat->rightPressInterceptor.BindUObject(quickSlots.Get(), &UQuickSlotComponent::HandleCancelInput);
 
+	if (dialogueComponent)
+		dialogueComponent->onDialogueActiveChanged.AddUObject(this, &AWindlessCharacter::SetDialogueInputMode);
+
 	BindCallbacks();
 	if (progression && inventory && inventory->GetQuickSlotInstanceUID(EQuickSlot::EQS_Recovery) == 0) // 처음 시작: 회복 아이템을 줌
 		progression->RefillRecoveryItem();

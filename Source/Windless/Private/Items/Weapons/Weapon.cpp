@@ -1,6 +1,5 @@
 ﻿#include "Items/Weapons/Weapon.h"
 #include "Items/ItemTypes.h"
-#include "Characters/WindlessCharacter.h"
 #include "Characters/BaseCharacter.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"

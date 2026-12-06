@@ -8,9 +8,10 @@ class UEnhancedInputComponent;
 class UInputAction;
 class UDataTable;
 class UDialogueWidget;
-class AWindlessCharacter;
+class APawn;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnDialogueFinished);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnDialogueActiveChanged, bool);
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class WINDLESS_API UDialogueComponent : public UActorComponent
@@ -36,13 +37,15 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Dialogue")
 	FOnDialogueFinished onDialogueFinished; // 대화 종료 시 실행되는 델리게이트
 
+	FOnDialogueActiveChanged onDialogueActiveChanged; // 대화 활성화 상태 변경 시 입력 모드 변경 델리게이트
+
 protected:
 	virtual void BeginPlay() override;
 
 private:
 	/* 대화 설정 */
 	UPROPERTY()
-	AWindlessCharacter* ownerCharacter = nullptr; // 컴포넌트를 소유한 캐릭터
+	TObjectPtr<APawn> ownerPawn = nullptr; // 컴포넌트를 소유한 폰
 
 	UPROPERTY()
 	UDataTable* currentTable = nullptr; // 대사 정보가 저장된 테이블

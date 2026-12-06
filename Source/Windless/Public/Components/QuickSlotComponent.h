@@ -9,7 +9,9 @@
 
 class UEnhancedInputComponent;
 class UWindlessInputConfig;
-class AWindlessCharacter;
+class ACharacter;
+class UPlayerActionStateComponent;
+class UPlayerInventoryUIComponent;
 class UInventoryComponent;
 class UItemCastComponent;
 class UBodyPartComponent;
@@ -87,7 +89,13 @@ private:
 
 	/* 컴포넌트 */
 	UPROPERTY()
-	TObjectPtr<AWindlessCharacter> character = nullptr; // 소유 캐릭터
+	TObjectPtr<ACharacter> character = nullptr; // 소유 캐릭터
+
+	UPROPERTY()
+	TObjectPtr<UPlayerActionStateComponent> actionStates = nullptr; // 플레이어 행동 상태 컴포넌트
+
+	UPROPERTY()
+	TObjectPtr<UPlayerInventoryUIComponent> inventoryUI = nullptr; // 플레이어 인벤토리 UI 컴포넌트
 
 	UPROPERTY()
 	TObjectPtr<UInventoryComponent> inventory = nullptr; // 소유 인벤토리 컴포넌트

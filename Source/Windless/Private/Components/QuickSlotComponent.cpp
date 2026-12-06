@@ -1,9 +1,11 @@
 ﻿#include "Components/QuickSlotComponent.h"
-#include "Characters/WindlessCharacter.h"
+#include "Components/PlayerActionStateComponent.h"
+#include "Components/PlayerInventoryUIComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/BodyPartComponent.h"
 #include "Components/ItemCastComponent.h"
 #include "EnhancedInputComponent.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/WindlessInputConfig.h"
 #include "UI/BodyPartRadialWidget.h"
@@ -56,10 +58,10 @@ void UQuickSlotComponent::BindQuickSlotInputs(UEnhancedInputComponent* enhancedI
 
 void UQuickSlotComponent::HandleSlotPressed(EQuickSlot quickSlot)
 {
-	if (!character || !inventory || character->IsDead())
+	if (!character || !inventory || (actionStates && actionStates->IsIn(EActionState::EAS_Dead)))
 		return;
 
-	if (character->IsInventoryOpen())
+	if (inventoryUI && inventoryUI->IsOpen())
 		return;
 
 	if (cancelledSlots.Contains(quickSlot))
@@ -101,7 +103,7 @@ void UQuickSlotComponent::HandleSlotReleased(EQuickSlot quickSlot)
 	if (quickSlot != activeQuickSlot)
 		return;
 
-	if (character && character->GetActionState() == EActionState::EAS_HitReaction) // 경직 중 키를 떼면 쓰지 않고 닫음(D-67)
+	if (actionStates && actionStates->IsIn(EActionState::EAS_HitReaction))
 	{
 		CloseRadial();
 		activeQuickSlot = EQuickSlot::EQS_None;
@@ -187,12 +189,14 @@ void UQuickSlotComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	character = Cast<AWindlessCharacter>(GetOwner());
+	character = Cast<ACharacter>(GetOwner());
 	if (character)
 	{
 		inventory = character->FindComponentByClass<UInventoryComponent>();
 		bodyParts = character->FindComponentByClass<UBodyPartComponent>();
 		itemCast = character->FindComponentByClass<UItemCastComponent>();
+		actionStates = character->FindComponentByClass<UPlayerActionStateComponent>();
+		inventoryUI = character->FindComponentByClass<UPlayerInventoryUIComponent>();
 	}
 }
 

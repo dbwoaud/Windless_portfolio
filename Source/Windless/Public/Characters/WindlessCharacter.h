@@ -99,7 +99,7 @@ public:
 	void MarkCombatEngaged(); // 전투 상태 타이머를 갱신하는 함수
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
-	bool IsInCombatState() const; // 현재 전투 상태인지 확인하는 함수
+	virtual bool IsInCombatState() const override; // 현재 전투 상태인지 확인하는 함수
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	float GetTimeSinceLastDamage() const; // 마지막 전투 이후 경과 시간을 반환하는 함수

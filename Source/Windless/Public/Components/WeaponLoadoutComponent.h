@@ -5,7 +5,8 @@
 #include "Items/ItemTypes.h"
 #include "WeaponLoadoutComponent.generated.h"
 
-class AWindlessCharacter;
+class ACharacter;
+class IWeaponHolderInterface;
 class UInventoryComponent;
 class AWeapon;
 
@@ -45,16 +46,18 @@ protected:
 private:
 	/* 캐시 변수 */
 	UPROPERTY()
-	AWindlessCharacter* character = nullptr; // 소유 캐릭터
+	TObjectPtr<ACharacter> character = nullptr; // 소유 캐릭터
 
 	UPROPERTY()
-	UInventoryComponent* inventory = nullptr; // 소유 캐릭터의 인벤토리
+	TObjectPtr<UInventoryComponent> inventory = nullptr; // 소유 캐릭터의 인벤토리
+
+	IWeaponHolderInterface* weaponHolder = nullptr; // 무기 소유 인터페이스
 
 	UPROPERTY()
-	AWeapon* leftWeapon = nullptr; // 왼손 무기 액터
+	TObjectPtr<AWeapon> leftWeapon = nullptr; // 왼손 무기 액터
 
 	UPROPERTY()
-	AWeapon* rightWeapon = nullptr; // 오른손 무기 액터
+	TObjectPtr<AWeapon> rightWeapon = nullptr; // 오른손 무기 액터
 
 	int64 leftInstanceUID = 0; // 왼손 무기를 만든 아이템 인스턴스
 	int64 rightInstanceUID = 0; // 오른손 무기를 만든 아이템 인스턴스

@@ -3,13 +3,17 @@
 #include "Components/InventoryComponent.h"
 #include "Components/BodyPartComponent.h"
 #include "Components/TargetingComponent.h"
-#include "Characters/WindlessCharacter.h"
+#include "Components/PlayerActionStateComponent.h"
+#include "Components/QuickSlotComponent.h"    
 #include "Characters/BodyPartTypes.h"
+#include "Interfaces/CombatOwnerInterface.h"
+#include "Interfaces/WeaponHolderInterface.h"  
 #include "Items/Weapons/Bow.h"
 #include "Items/Weapons/Projectiles/ArrowProjectile.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Blueprint/UserWidget.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/Engine.h"
@@ -37,10 +41,7 @@ void UBowComponent::HandleBowPressed(ABow* bow, EAttackHand inputHand)
 		return;
 
 	if (GetAmmoCount(bow) <= 0)
-	{
-		UE_LOG(LogWindless, Log, TEXT("[활] 화살 없음 - 발동 불가"));
 		return;
-	}
 
 	UAnimInstance* anim = GetAnimInstance();
 	if (!anim || !bowShotMontage)
@@ -54,10 +55,8 @@ void UBowComponent::HandleBowPressed(ABow* bow, EAttackHand inputHand)
 	drawingBow = bow;
 	drawStartTime = GetWorld()->GetTimeSeconds();
 
-	character->EnterAimState();
+	combatOwner->EnterAimState();
 	SetCrosshairVisible(true);
-
-	UE_LOG(LogWindless, Log, TEXT("[활] 당기기 시작 (화살 %d개)"), GetAmmoCount(bow));
 }
 
 void UBowComponent::HandleBowReleased(EAttackHand inputHand)
@@ -73,14 +72,10 @@ void UBowComponent::HandleBowReleased(EAttackHand inputHand)
 	}
 
 	if (!drawingBow->GetArrowClass())
-	{
-		UE_LOG(LogWindless, Warning, TEXT("[활] 화살 클래스 미지정 - BP_Bow 설정 확인"));
-		CancelDraw(TEXT("화살 클래스 미지정"));
 		return;
-	}
 
 	const float staminaCost = drawingBow->GetShotStaminaCost();
-	if (character->GetCurrentStamina() < staminaCost)
+	if (combatOwner->GetCurrentStamina() < staminaCost)
 	{
 		CancelDraw(TEXT("스태미나 부족"));
 		return;
@@ -92,11 +87,11 @@ void UBowComponent::HandleBowReleased(EAttackHand inputHand)
 		return;
 	}
 
-	character->ConsumeStamina(staminaCost);
+	combatOwner->ConsumeStamina(staminaCost);
 	FireArrow(GetChargeRatio());
 
 	EndDraw();
-	character->BeginBowShotRecovery();
+	combatOwner->BeginBowShotRecovery();
 
 	if (UAnimInstance* anim = GetAnimInstance())
 		anim->Montage_JumpToSection(fireSectionName, bowShotMontage);
@@ -112,8 +107,6 @@ void UBowComponent::CancelDraw(const TCHAR* reason)
 	UAnimInstance* anim = GetAnimInstance();
 	if (anim && bowShotMontage && anim->Montage_IsActive(bowShotMontage))
 		anim->Montage_Stop(cancelBlendOutTime, bowShotMontage);
-
-	UE_LOG(LogWindless, Log, TEXT("[활] 당기기 취소 (%s) - 화살·스태미나 미소모"), reason);
 }
 
 void UBowComponent::OnWeaponRemoved(const AWeapon* removedWeapon)
@@ -133,30 +126,40 @@ float UBowComponent::GetChargeRatio() const
 void UBowComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	character = Cast<AWindlessCharacter>(GetOwner());
+
+	AActor* owner = GetOwner();
+	combatOwner = Cast<ICombatOwnerInterface>(owner);
+	weaponHolder = Cast<IWeaponHolderInterface>(owner);
+	character = (combatOwner && weaponHolder) ? Cast<ACharacter>(owner) : nullptr;
+
+	if (character)
+	{
+		ownerActionStates = character->FindComponentByClass<UPlayerActionStateComponent>();
+		ownerQuickSlots = character->FindComponentByClass<UQuickSlotComponent>();
+		ownerBodyParts = character->FindComponentByClass<UBodyPartComponent>();
+		ownerInventory = character->FindComponentByClass<UInventoryComponent>();
+	}
 }
 
 bool UBowComponent::CanStartDraw() const
 {
-	if (character->GetActionState() != EActionState::EAS_Unoccupied)
+	if (!character || !ownerActionStates || !ownerActionStates->IsFree())
 		return false;
 
-	if (character->GetCharacterState() == ECharacterState::ECS_Unequipped)
+	if (weaponHolder->GetCharacterState() == ECharacterState::ECS_Unequipped)
 		return false;
 
-	if (character->IsMounted() || character->IsQuickSlotActive() || character->CheckActionDelay())
+	const bool bQuickSlotActive = ownerQuickSlots && ownerQuickSlots->IsQuickSlotActive();
+	if (combatOwner->IsMounted() || bQuickSlotActive || combatOwner->CheckActionDelay())
 		return false;
 
 	if (const UCharacterMovementComponent* movement = character->GetCharacterMovement(); movement && movement->IsFalling())
 		return false;
 
-	if (const UBodyPartComponent* bodyParts = character->GetBodyParts())
+	if (ownerBodyParts)
 	{
-		if (bodyParts->IsPartDisabled(EBodyPart::EBP_LeftArm) || bodyParts->IsPartDisabled(EBodyPart::EBP_RightArm))
-		{
-			UE_LOG(LogWindless, Log, TEXT("[활] 팔 파괴 - 당기기 불가"));
+		if (ownerBodyParts->IsPartDisabled(EBodyPart::EBP_LeftArm) || ownerBodyParts->IsPartDisabled(EBodyPart::EBP_RightArm))
 			return false;
-		}
 	}
 
 	return true;
@@ -164,7 +167,7 @@ bool UBowComponent::CanStartDraw() const
 
 int32 UBowComponent::GetAmmoCount(const ABow* bow) const
 {
-	const UInventoryComponent* inventory = character ? character->GetInventory() : nullptr;
+	const UInventoryComponent* inventory = ownerInventory.Get();
 	return (inventory && bow) ? inventory->GetItemTotalCount(bow->GetAmmoItemId()) : 0;
 }
 
@@ -174,8 +177,8 @@ void UBowComponent::EndDraw()
 	drawingBow = nullptr;
 	SetCrosshairVisible(false);
 
-	if (character)
-		character->ExitAimState();
+	if (combatOwner)
+		combatOwner->ExitAimState();
 }
 
 FVector UBowComponent::ComputeAimPoint() const
@@ -227,7 +230,7 @@ void UBowComponent::FireArrow(float chargeRatio)
 
 bool UBowComponent::ConsumeAmmo(const ABow* bow)
 {
-	UInventoryComponent* inventory = character ? character->GetInventory() : nullptr;
+	UInventoryComponent* inventory = ownerInventory.Get();
 	return inventory && bow && inventory->RemoveItemById(bow->GetAmmoItemId(), 1) == 1;
 }
 

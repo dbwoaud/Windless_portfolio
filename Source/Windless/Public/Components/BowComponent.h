@@ -4,9 +4,15 @@
 #include "Components/ActorComponent.h"
 #include "BowComponent.generated.h"
 
-class AWindlessCharacter;
 class ABow;
 class AWeapon;
+class ACharacter;
+class ICombatOwnerInterface;
+class IWeaponHolderInterface;
+class UPlayerActionStateComponent;
+class UQuickSlotComponent;
+class UBodyPartComponent;
+class UInventoryComponent;
 class UAnimMontage;
 class UAnimInstance;
 class UUserWidget;
@@ -62,13 +68,30 @@ protected:
 private:
 	/* 캐시 변수 */
 	UPROPERTY()
-	TObjectPtr<AWindlessCharacter> character; // 캐릭터
+	TObjectPtr<ACharacter> character; // 캐릭터 
+
+	ICombatOwnerInterface* combatOwner = nullptr; // 전투 소유 인터페이스
+	IWeaponHolderInterface* weaponHolder = nullptr; // 무기 소유 인터페이스
 
 	UPROPERTY()
 	TObjectPtr<ABow> drawingBow; // 활
 
 	UPROPERTY()
 	TObjectPtr<UUserWidget> crosshairWidget; // 에임 위젯
+
+
+	/* 컴포넌트 */
+	UPROPERTY()
+	TObjectPtr<UPlayerActionStateComponent> ownerActionStates = nullptr; // 플레이어 행동 상태 컴포넌트
+
+	UPROPERTY()
+	TObjectPtr<UQuickSlotComponent> ownerQuickSlots = nullptr; // 퀵슬롯 컴포넌트
+
+	UPROPERTY()
+	TObjectPtr<UBodyPartComponent> ownerBodyParts = nullptr; // 부위 컴포넌트
+
+	UPROPERTY()
+	TObjectPtr<UInventoryComponent> ownerInventory = nullptr; // 인벤토리 컴포넌트
 
 
 	/* 상태 확인 */

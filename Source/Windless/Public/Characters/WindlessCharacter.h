@@ -11,6 +11,8 @@
 #include "Interfaces/PickupInterface.h"
 #include "Interfaces/WindlessPlayerInterface.h"
 #include "Interfaces/LightZoneInterface.h"
+#include "Interfaces/CombatOwnerInterface.h"
+#include "Interfaces/WeaponHolderInterface.h" 
 #include "Items/Storage/SharedStorageSubsystem.h"
 #include "WindlessCharacter.generated.h"
 
@@ -55,7 +57,7 @@ enum class EQuickSlot : uint8;
 struct FStaggerStatus;
 
 UCLASS(Blueprintable)
-class WINDLESS_API AWindlessCharacter : public ABaseCharacter, public IPickupInterface, public IWindlessPlayerInterface, public ILightZoneInterface
+class WINDLESS_API AWindlessCharacter : public ABaseCharacter, public IPickupInterface, public IWindlessPlayerInterface, public ILightZoneInterface, public ICombatOwnerInterface, public IWeaponHolderInterface
 {
 	GENERATED_BODY()
 
@@ -89,14 +91,14 @@ public:
 	virtual float GetAttackPowerWith(const AWeapon* weapon) const override; // 공격하는 손 무기의 보정치를 더한 공격력을 반환하는 함수
 	virtual void OnDealtWeaponHit() override; // 근접 공격에 적 히트 시 실행되는 함수
 	virtual void OnDealtRangedHit() override; // 원거리 공격에 적 히트 시 실행되는 함수
-	bool CanAttack() override; // 공격 가능한 상태인지 확인하는 함수
+	virtual bool CanAttack() override; // 공격 가능한 상태인지 확인하는 함수
 	virtual void HandleDamage(float damageAmount) override; // 공격 대미지를 처리하는 함수(부위별 피격 시스템으로 미사용)
-	void BeginAttack(); // 공격을 시작하는 함수
-	bool PerformAttack(AWeapon* weapon, EAttackType attackType, UAnimMontage* montage); // 공격을 수행하는 함수
-	bool JumpToAttackSection(UAnimMontage* montage, FName sectionName); // 공격 애니메이션의 섹션을 이동하는 함수
-	void EnterGuardState(); // 가드 상태에 진입하는 함수
-	void ExitGuardState(); // 가드 상태에 탈출하는 함수
-	void MarkCombatEngaged(); // 전투 상태 타이머를 갱신하는 함수
+	virtual void BeginAttack() override; // 공격을 시작하는 함수
+	virtual bool PerformAttack(AWeapon* weapon, EAttackType attackType, UAnimMontage* montage) override; // 공격을 수행하는 함수
+	virtual bool JumpToAttackSection(UAnimMontage* montage, FName sectionName) override; // 공격 애니메이션의 섹션을 이동하는 함수
+	virtual void EnterGuardState() override; // 가드 상태에 진입하는 함수
+	virtual void ExitGuardState() override; // 가드 상태에 탈출하는 함수
+	virtual void MarkCombatEngaged() override; // 전투 상태 타이머를 갱신하는 함수
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	virtual bool IsInCombatState() const override; // 현재 전투 상태인지 확인하는 함수
@@ -106,7 +108,7 @@ public:
 
 
 	/* 전투 시스템(콤보) */
-	bool ContinueAttackCombo(AWeapon* weapon, EAttackType attackType, UAnimMontage* montage, FName sectionName); // 콤보를 실행하는 함수
+	virtual bool ContinueAttackCombo(AWeapon* weapon, EAttackType attackType, UAnimMontage* montage, FName sectionName) override; // 콤보를 실행하는 함수
 	void FaceAttackDirection(); // 공격 시작 시 시야 방향으로 회전하는 함수
 
 
@@ -133,13 +135,13 @@ public:
 
 	/* 전투 시스템(무기) */
 	virtual void SetOverlappingItem(AItems* item) override; // PickupInterface를 구현하기 위한 함수
-	void SetHandWeapon(EEquipSlot slot, AWeapon* weapon); // 손 무기를 교체하는 함수
+	virtual void SetHandWeapon(EEquipSlot slot, AWeapon* weapon) override; // 손 무기를 교체하는 함수
 
 
 	/* 전투 시스템(활) */
-	void EnterAimState(); // 활 조준 상태로 진입하는 함수
-	void ExitAimState(); // 활 조준 상태를 해제하는 함수
-	void BeginBowShotRecovery(); // 발사 후딜 상태로 전환하는 함수
+	virtual void EnterAimState() override; // 활 조준 상태로 진입하는 함수
+	virtual void ExitAimState() override; // 활 조준 상태를 해제하는 함수
+	virtual void BeginBowShotRecovery() override; // 발사 후딜 상태로 전환하는 함수
 
 
 	/* 전투 시스템(락온) */
@@ -149,10 +151,10 @@ public:
 
 
 	/* 캐릭터 속성(스태미나) */
-	float GetCurrentStamina() const; // 현재 스태미나를 반환하는 함수
-	void ConsumeStamina(float cost); // 스태미나를 소모하는 함수
+	virtual float GetCurrentStamina() const override; // 현재 스태미나를 반환하는 함수
+	virtual void ConsumeStamina(float cost) override; // 스태미나를 소모하는 함수
 	bool HasStamina(float cost) const; // 스태미나가 특정 코스트 이상인지 확인하는 함수
-	bool HasEnoughAttackStamina(const AWeapon* weapon, EAttackType attackType) const; // 강공격 스태미나가 충분한지 확인하는 함수
+	virtual bool HasEnoughAttackStamina(const AWeapon* weapon, EAttackType attackType) const override; // 강공격 스태미나가 충분한지 확인하는 함수
 
 
 	/* 캐릭터 속성(기타) */
@@ -172,7 +174,7 @@ public:
 
 
 	/* 부위 시스템 */
-	bool CheckActionDelay() const; // 액션 딜레이 상태인지 확인하는 함수
+	virtual bool CheckActionDelay() const override; // 액션 딜레이 상태인지 확인하는 함수
 	void ApplyActionDelay(); // 다음 액션 시작 딜레이를 적용하는 함수
 
 
@@ -604,10 +606,10 @@ private:
 
 public:
 	/* 변수 Getter 함수 */
-	FORCEINLINE ECharacterState GetCharacterState() const { return characterState; }
-	FORCEINLINE bool IsMounted() const { return bIsMounted; }
-	FORCEINLINE AWeapon* GetLeftHandWeapon() const { return leftHandWeapon; }
-	FORCEINLINE AWeapon* GetRightHandWeapon() const { return rightHandWeapon; }
+	virtual FORCEINLINE ECharacterState GetCharacterState() const override { return characterState; }
+	virtual FORCEINLINE bool IsMounted() const override { return bIsMounted; }
+	virtual FORCEINLINE AWeapon* GetLeftHandWeapon() const override { return leftHandWeapon; }
+	virtual FORCEINLINE AWeapon* GetRightHandWeapon() const override { return rightHandWeapon; }
 	FORCEINLINE UBowComponent* GetBow() const { return bow; }
 	FORCEINLINE UPlayerStaggerComponent* GetStaggerComponent() const { return staggerComponent; }
 	FORCEINLINE bool IsGuarding() const { return combat && combat->IsGuarding(); }

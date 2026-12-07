@@ -1,6 +1,7 @@
 ﻿#include "Components/WeaponLoadoutComponent.h"
 #include "Components/InventoryComponent.h"
-#include "Characters/WindlessCharacter.h"
+#include "GameFramework/Character.h"
+#include "Interfaces/WeaponHolderInterface.h"
 #include "Items/Weapons/Weapon.h"
 #include "Windless/DebugMacro.h"
 
@@ -11,9 +12,10 @@ UWeaponLoadoutComponent::UWeaponLoadoutComponent()
 
 void UWeaponLoadoutComponent::InitializeLoadout()
 {
-	character = Cast<AWindlessCharacter>(GetOwner());
-	inventory = character ? character->GetInventory() : nullptr;
-	if (!character || !inventory)
+	character = Cast<ACharacter>(GetOwner());
+	weaponHolder = Cast<IWeaponHolderInterface>(GetOwner());
+	inventory = (character && weaponHolder) ? character->FindComponentByClass<UInventoryComponent>() : nullptr;
+	if (!inventory)
 		return;
 
 	inventory->OnEquipmentChanged.RemoveDynamic(this, &UWeaponLoadoutComponent::HandleEquipmentChanged);
@@ -91,7 +93,7 @@ void UWeaponLoadoutComponent::SyncHand(EEquipSlot slot)
 		rightWeapon = weapon;
 
 	cachedUID = equippedUID;
-	character->SetHandWeapon(slot, weapon);
+	weaponHolder->SetHandWeapon(slot, weapon);
 
 	UE_LOG(LogWindless, Log, TEXT("[로드아웃] %s <- %s (%s, 가드수치 %.0f)"),
 		slot == EEquipSlot::EES_LeftHand ? TEXT("왼손") : TEXT("오른손"),
@@ -129,12 +131,12 @@ FName UWeaponLoadoutComponent::GetSocketForSlot(EEquipSlot slot) const
 
 void UWeaponLoadoutComponent::DestroyHandWeapon(EEquipSlot slot)
 {
-	AWeapon*& weapon = (slot == EEquipSlot::EES_LeftHand) ? leftWeapon : rightWeapon;
+	TObjectPtr<AWeapon>& weapon = (slot == EEquipSlot::EES_LeftHand) ? leftWeapon : rightWeapon;
 	if (!weapon)
 		return;
 
-	if (character)
-		character->SetHandWeapon(slot, nullptr);
+	if (weaponHolder)
+		weaponHolder->SetHandWeapon(slot, nullptr);
 
 	weapon->Destroy();
 	weapon = nullptr;

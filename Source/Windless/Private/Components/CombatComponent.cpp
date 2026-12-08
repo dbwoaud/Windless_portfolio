@@ -1,12 +1,16 @@
 ﻿#include "Components/CombatComponent.h"
 #include "Components/BodyPartComponent.h"
 #include "Components/BowComponent.h"
-#include "Characters/WindlessCharacter.h"
+#include "Components/QuickSlotComponent.h"
+#include "Components/PlayerActionStateComponent.h"
 #include "Characters/BodyPartTypes.h"
 #include "EnhancedInputComponent.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Items/Weapons/Weapon.h"
 #include "Items/Weapons/Bow.h"
+#include "Interfaces/CombatOwnerInterface.h"
+#include "Interfaces/WeaponHolderInterface.h"
 #include "Input/WindlessInputConfig.h"
 #include "Animation/AnimMontage.h"
 #include "TimerManager.h"
@@ -47,7 +51,7 @@ void UCombatComponent::HandleAttackPressed(EAttackHand hand, EAttackType attackT
 
 	if (handWeapon && handWeapon->IsBow())
 	{
-		if (UBowComponent* bow = character->GetBow())
+		if (UBowComponent* bow = ownerBow)
 			bow->HandleBowPressed(Cast<ABow>(handWeapon), hand);
 		return;
 	}
@@ -60,7 +64,7 @@ void UCombatComponent::HandleAttackPressed(EAttackHand hand, EAttackType attackT
 		attackType = EAttackType::EAT_Jump;
 
 	/* 공격 중인 경우 콤보 예약 */
-	if (character->GetActionState() == EActionState::EAS_Attacking)
+	if (GetOwnerActionState() == EActionState::EAS_Attacking)
 	{
 		if (bComboWindowOpen && activeCombo.bValid &&
 			activeCombo.hand == attackHand && activeCombo.attackType == attackType)
@@ -91,7 +95,7 @@ void UCombatComponent::HandleAttackHeld(EAttackHand hand)
 	if (!character || bIsGuarding)
 		return;
 
-	if (character->IsQuickSlotActive() || character->CheckActionDelay())
+	if (IsOwnerQuickSlotActive() || combatOwner->CheckActionDelay())
 		return;
 
 	if (IsOwnerInAir()) // 공중에서는 가드 불가
@@ -107,7 +111,7 @@ void UCombatComponent::HandleAttackReleased(EAttackHand hand)
 	if (!character)
 		return;
 
-	if (UBowComponent* bow = character->GetBow(); bow && bow->IsDrawing())
+	if (UBowComponent* bow = ownerBow; bow && bow->IsDrawing())
 	{
 		bow->HandleBowReleased(hand);
 		return;
@@ -130,7 +134,7 @@ void UCombatComponent::OnOwnerLanded()
 	if (comboMontage->GetSectionIndex(jumpLandSectionName) == INDEX_NONE)
 		return;
 
-	if (character->JumpToAttackSection(comboMontage, jumpLandSectionName))
+	if (combatOwner->JumpToAttackSection(comboMontage, jumpLandSectionName))
 		UE_LOG(LogWindless, Log, TEXT("[점프공격] 착지 - %s 섹션으로 전환"), *jumpLandSectionName.ToString());
 }
 
@@ -174,7 +178,7 @@ void UCombatComponent::StopGuard()
 	bIsGuarding = false;
 	guardingWeapon = nullptr;
 	if (character)
-		character->ExitGuardState();
+		combatOwner->ExitGuardState();
 }
 
 bool UCombatComponent::IsGuardingAgainst(AActor* hitter) const
@@ -202,7 +206,7 @@ bool UCombatComponent::HandleGuard(AActor* attacker, const FCombatHitInfo& hitIn
 		return false;
 	}
 
-	character->MarkCombatEngaged(); // 막아낸 공격도 전투 상태로 간주
+	combatOwner->MarkCombatEngaged(); // 막아낸 공격도 전투 상태로 간주
 
 	const float guardValue = guardingWeapon->GetGuardValue();
 	const float staminaCost = WindlessCombat::CalcGuardStaminaCost(hitInfo.damage, guardValue);
@@ -216,18 +220,18 @@ bool UCombatComponent::HandleGuard(AActor* attacker, const FCombatHitInfo& hitIn
 		return true;
 	}
 
-	const float preStamina = character->GetCurrentStamina();
+	const float preStamina = combatOwner->GetCurrentStamina();
 
 	if (preStamina > staminaCost) // 스태미나로 대미지 흡수
 	{
-		character->ConsumeStamina(staminaCost);
+		combatOwner->ConsumeStamina(staminaCost);
 		outResult.staminaCost = staminaCost;
 		outResult.residualDamage = 0.f;
 		return true;
 	}
 
 	// 가드 브레이크
-	character->ConsumeStamina(preStamina);
+	combatOwner->ConsumeStamina(preStamina);
 	outResult.bGuardBroken = true;
 	outResult.staminaCost = preStamina;
 	outResult.residualDamage = staminaCost - preStamina;
@@ -243,8 +247,8 @@ void UCombatComponent::OnHandWeaponChanged(AWeapon* removedWeapon)
 	if (!removedWeapon)
 		return;
 
-	if (character && character->GetBow())
-		character->GetBow()->OnWeaponRemoved(removedWeapon);
+	if (character && ownerBow)
+		ownerBow->OnWeaponRemoved(removedWeapon);
 
 	if (guardingWeapon == removedWeapon)
 		StopGuard();
@@ -255,13 +259,40 @@ void UCombatComponent::OnHandWeaponChanged(AWeapon* removedWeapon)
 
 bool UCombatComponent::IsGuardOnLeftHand() const
 {
-	return character && guardingWeapon && guardingWeapon == character->GetLeftHandWeapon();
+	return character && guardingWeapon && guardingWeapon == weaponHolder->GetLeftHandWeapon();
 }
 
 void UCombatComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	character = Cast<AWindlessCharacter>(GetOwner());
+	
+	AActor* owner = GetOwner();
+	combatOwner = Cast<ICombatOwnerInterface>(owner);
+	weaponHolder = Cast<IWeaponHolderInterface>(owner);
+	character = (combatOwner && weaponHolder) ? Cast<ACharacter>(owner) : nullptr;
+
+	if (character)
+	{
+		ownerBow = character->FindComponentByClass<UBowComponent>();
+		ownerBodyParts = character->FindComponentByClass<UBodyPartComponent>();
+		ownerQuickSlots = character->FindComponentByClass<UQuickSlotComponent>();
+		ownerActionStates = character->FindComponentByClass<UPlayerActionStateComponent>();
+	}
+}
+
+EActionState UCombatComponent::GetOwnerActionState() const
+{
+	return ownerActionStates ? ownerActionStates->GetState() : EActionState::EAS_Unoccupied;
+}
+
+bool UCombatComponent::IsOwnerOccupied() const
+{
+	return GetOwnerActionState() != EActionState::EAS_Unoccupied;
+}
+
+bool UCombatComponent::IsOwnerQuickSlotActive() const
+{
+	return ownerQuickSlots && ownerQuickSlots->IsQuickSlotActive();
 }
 
 void UCombatComponent::ResolvePendingAttack()
@@ -279,8 +310,8 @@ EAttackHand UCombatComponent::ResolveAttackHand(EAttackHand hand) const
 	if (!character)
 		return hand;
 
-	const AWeapon* rightWeapon = character->GetRightHandWeapon();
-	const AWeapon* leftWeapon = character->GetLeftHandWeapon();
+	const AWeapon* rightWeapon = weaponHolder->GetRightHandWeapon();
+	const AWeapon* leftWeapon = weaponHolder->GetLeftHandWeapon();
 
 	if (rightWeapon && rightWeapon->OccupiesBothHands())
 		return EAttackHand::Right;
@@ -293,10 +324,10 @@ EAttackHand UCombatComponent::ResolveAttackHand(EAttackHand hand) const
 
 void UCombatComponent::ExecuteAttack(EAttackHand hand, EAttackType attackType)
 {
-	if (!character || character->CheckActionDelay())
+	if (!character || combatOwner->CheckActionDelay())
 		return;
 
-	if (character->IsQuickSlotActive())
+	if (IsOwnerQuickSlotActive())
 		return;
 
 	AWeapon* handWeapon = GetHandWeapon(hand);
@@ -310,7 +341,7 @@ void UCombatComponent::ExecuteAttack(EAttackHand hand, EAttackType attackType)
 	if (IsAttackArmDisabled(hand, handWeapon))
 		return;
 
-	if (!character->CanAttack())
+	if (!combatOwner->CanAttack())
 		return;
 
 	if (attackType == EAttackType::EAT_Jump)
@@ -327,7 +358,7 @@ void UCombatComponent::ExecuteAttack(EAttackHand hand, EAttackType attackType)
 		attackType = EAttackType::EAT_Jump;
 	}
 
-	if (!character->HasEnoughAttackStamina(handWeapon, attackType)) // 스태미나 부족 시 약/강공격 미발동 
+	if (!combatOwner->HasEnoughAttackStamina(handWeapon, attackType)) // 스태미나 부족 시 약/강공격 미발동 
 		return;
 	
 	UAnimMontage* montage = nullptr;
@@ -339,8 +370,8 @@ void UCombatComponent::ExecuteAttack(EAttackHand hand, EAttackType attackType)
 	if (!montage)
 		return;
 
-	character->BeginAttack();
-	if (!character->PerformAttack(handWeapon, attackType, montage))
+	combatOwner->BeginAttack();
+	if (!combatOwner->PerformAttack(handWeapon, attackType, montage))
 		return;
 
 	if (attackType == EAttackType::EAT_Jump)
@@ -376,7 +407,7 @@ AWeapon* UCombatComponent::GetHandWeapon(EAttackHand hand) const
 	if (!character)
 		return nullptr;
 
-	return (hand == EAttackHand::Left) ? character->GetLeftHandWeapon() : character->GetRightHandWeapon();
+	return (hand == EAttackHand::Left) ? weaponHolder->GetLeftHandWeapon() : weaponHolder->GetRightHandWeapon();
 }
 
 const FAttackProfile& UCombatComponent::GetAttackProfile(EAttackHand hand, const AWeapon* weapon) const
@@ -410,7 +441,7 @@ bool UCombatComponent::TryAdvanceCombo()
 	if (!character || !comboMontage || !comboWeapon || !activeCombo.bValid)
 		return false;
 
-	if (character->GetActionState() != EActionState::EAS_Attacking)
+	if (GetOwnerActionState() != EActionState::EAS_Attacking)
 		return false;
 
 	const int32 comboLength = FMath::Min(maxComboCount, comboMontage->GetNumSections());
@@ -421,14 +452,14 @@ bool UCombatComponent::TryAdvanceCombo()
 	if (IsAttackArmDisabled(activeCombo.hand, comboWeapon))
 		return false;
 
-	if (!character->HasEnoughAttackStamina(comboWeapon, activeCombo.attackType))
+	if (!combatOwner->HasEnoughAttackStamina(comboWeapon, activeCombo.attackType))
 	{
 		UE_LOG(LogWindless, Log, TEXT("[콤보] 스태미나 부족으로 %d타에서 종료"), comboIndex + 1);
 		return false;
 	}
 
 	const FName sectionName = comboMontage->GetSectionName(nextIndex);
-	if (!character->ContinueAttackCombo(comboWeapon, activeCombo.attackType, comboMontage, sectionName))
+	if (!combatOwner->ContinueAttackCombo(comboWeapon, activeCombo.attackType, comboMontage, sectionName))
 		return false;
 
 	comboIndex = nextIndex;
@@ -441,25 +472,25 @@ void UCombatComponent::StartGuardWithHand(AWeapon* handWeapon)
 	if (!character)
 		return;
 
-	if (UBodyPartComponent* bodyPart = character->GetBodyParts()) // 팔 파괴 시 가드 불가
+	if (UBodyPartComponent* bodyPart = ownerBodyParts) // 팔 파괴 시 가드 불가
 	{
-		const bool bLeftShield = (handWeapon == character->GetLeftHandWeapon());
+		const bool bLeftShield = (handWeapon == weaponHolder->GetLeftHandWeapon());
 		const EBodyPart shieldArm = bLeftShield ? EBodyPart::EBP_LeftArm : EBodyPart::EBP_RightArm;
 		if (bodyPart->IsPartDisabled(shieldArm))
 			return;
 	}
 
-	if (character->IsOccupied() || character->IsMounted()) // 특정 행동 상태이거나 탑승 중엔 방어 불가
+	if (IsOwnerOccupied() || combatOwner->IsMounted()) // 특정 행동 상태이거나 탑승 중엔 방어 불가
 		return;
 
 	bIsGuarding = true;
 	guardingWeapon = handWeapon;
-	character->EnterGuardState();
+	combatOwner->EnterGuardState();
 }
 
 bool UCombatComponent::IsAttackArmDisabled(EAttackHand hand, const AWeapon* weapon) const
 {
-	const UBodyPartComponent* bodyPart = character ? character->GetBodyParts() : nullptr;
+	const UBodyPartComponent* bodyPart = ownerBodyParts.Get();
 	if (!bodyPart)
 		return false;
 

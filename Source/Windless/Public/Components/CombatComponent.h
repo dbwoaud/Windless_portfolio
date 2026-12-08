@@ -3,11 +3,18 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Characters/CombatTypes.h"
+#include "Characters/CharacterTypes.h"
 #include "CombatComponent.generated.h"
 
 class UEnhancedInputComponent;
 class UWindlessInputConfig;
-class AWindlessCharacter;
+class ACharacter;
+class ICombatOwnerInterface;
+class IWeaponHolderInterface;
+class UBowComponent;
+class UBodyPartComponent;
+class UQuickSlotComponent;
+class UPlayerActionStateComponent;
 class AWeapon;
 class UAnimMontage;
 
@@ -92,9 +99,32 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	/* 캐시 변수 */
+	UPROPERTY()
+	TObjectPtr<ACharacter> character = nullptr; // 소유 캐릭터
+
+	ICombatOwnerInterface* combatOwner = nullptr;   // 전투 소유 인터페이스
+	IWeaponHolderInterface* weaponHolder = nullptr; // 무기 소유 인터페이스
+
+
 	/* 컴포넌트 */
 	UPROPERTY()
-	AWindlessCharacter* character = nullptr; // 소유 캐릭터
+	TObjectPtr<UBowComponent> ownerBow = nullptr; // 활 컴포넌트
+
+	UPROPERTY()
+	TObjectPtr<UBodyPartComponent> ownerBodyParts = nullptr; // 부위 컴포넌트
+
+	UPROPERTY()
+	TObjectPtr<UQuickSlotComponent> ownerQuickSlots = nullptr; // 퀵슬롯 컴포넌트 
+
+	UPROPERTY()
+	TObjectPtr<UPlayerActionStateComponent> ownerActionStates = nullptr; // 플레이어 행동 상태 컴포넌트
+
+
+	/* 상태 확인 */
+	EActionState GetOwnerActionState() const; // 소유자의 행동 상태를 반환하는 함수
+	bool IsOwnerOccupied() const; // 소유자가 다른 행동 중인지 확인하는 함수
+	bool IsOwnerQuickSlotActive() const; // 소유자가 퀵슬롯 조작 중인지 확인하는 함수
 
 
 	/* 전투 시스템(입력) */

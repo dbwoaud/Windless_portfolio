@@ -533,45 +533,8 @@ void AWindlessCharacter::FaceAttackDirection()
 
 bool AWindlessCharacter::ReceiveWeaponHit(const FCombatHitInfo& hitInfo)
 {
-	AActor* attacker = hitInfo.attacker ? hitInfo.attacker : hitInfo.causer;
-
-	if (staggerComponent && staggerComponent->IsStrongStaggered())
-	{
-		UE_LOG(LogWindless, Log, TEXT("[경직] 강한 경직 중 피격 무시 (%s)"), *GetNameSafe(attacker));
-		return false;
-	}
-
-	if (IsInvincible())
-	{
-		if (GetActionState() == EActionState::EAS_Dodge && !bPerfectDodgeConsumed)
-		{
-			bPerfectDodgeConsumed = true;
-			NotifyPerfectDodge();
-			UE_LOG(LogWindless, Log, TEXT("[회피] 퍼펙트 회피 성립 - 혼돈 %.1f"), attributes ? attributes->GetChaos() : 0.f);
-		}
-		else
-			UE_LOG(LogWindless, Log, TEXT("[회피] 무적 프레임 - 피격 무효"));
-
-		return false;
-	}
-
-	SetPendingHit(hitInfo);
-	float residual = FMath::Max(0.f, hitInfo.damage);
-
-	FGuardResult guardResult;
-	if (combat && combat->HandleGuard(attacker, hitInfo, guardResult))
-	{
-		residual = guardResult.residualDamage;
-		if (guardResult.bGuardBroken) // 가드 브레이크
-			ApplyGuardBreakStagger();
-		else
-			return false; // 가드 성공
-	}
-
-	if (bodyParts && residual > 0.f)
-		bodyParts->CalculateIncomingDamage(hitInfo.hitMesh, hitInfo.impactPoint, residual, hitInfo.injuryChance);
-
-	return true; // 가드 실패
+	FDamageContext context(hitInfo);
+	return hitPipeline.Run(context);
 }
 
 void AWindlessCharacter::GetHit_Implementation(const FVector& impactPoint, AActor* hitter)
@@ -835,6 +798,8 @@ bool AWindlessCharacter::ForceStrongStagger(const FVector& fromLocation)
 void AWindlessCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	BuildHitPipeline();
+
 	if (inputMode)
 		inputMode->Initialize(inputConfig);
 
@@ -1667,6 +1632,71 @@ void AWindlessCharacter::HandleMaintenanceStateChanged(bool bInMaintenance)
 {
 	if (interaction)
 		interaction->Refresh();
+}
+
+void AWindlessCharacter::BuildHitPipeline()
+{
+	hitPipeline.Reset();
+	hitPipeline
+		.Add(TEXT("StrongStagger"), [this](FDamageContext& context) { return StepIgnoreStrongStagger(context); })
+		.Add(TEXT("Invincibility"), [this](FDamageContext& context) { return StepInvincibility(context); })
+		.Add(TEXT("RecordHit"), [this](FDamageContext& context) { return StepRecordPendingHit(context); })
+		.Add(TEXT("Guard"), [this](FDamageContext& context) { return StepGuard(context); })
+		.Add(TEXT("BodyPart"), [this](FDamageContext& context) { return StepBodyPartDamage(context); });
+}
+
+EDamageStepResult AWindlessCharacter::StepIgnoreStrongStagger(FDamageContext& context)
+{
+	if (!staggerComponent || !staggerComponent->IsStrongStaggered())
+		return EDamageStepResult::Continue;
+
+	UE_LOG(LogWindless, Log, TEXT("[경직] 강한 경직 중 피격 무시 (%s)"), *GetNameSafe(context.GetAttacker()));
+	return EDamageStepResult::Reject;
+}
+
+EDamageStepResult AWindlessCharacter::StepInvincibility(FDamageContext& context)
+{
+	if (!IsInvincible())
+		return EDamageStepResult::Continue;
+
+	if (GetActionState() == EActionState::EAS_Dodge && !bPerfectDodgeConsumed)
+	{
+		bPerfectDodgeConsumed = true;
+		NotifyPerfectDodge();
+		UE_LOG(LogWindless, Log, TEXT("[회피] 퍼펙트 회피 성립 - 혼돈 %.1f"), attributes ? attributes->GetChaos() : 0.f);
+	}
+	else
+		UE_LOG(LogWindless, Log, TEXT("[회피] 무적 프레임 - 피격 무효"));
+
+	return EDamageStepResult::Reject;
+}
+
+EDamageStepResult AWindlessCharacter::StepRecordPendingHit(FDamageContext& context)
+{
+	SetPendingHit(context.hit);
+	return EDamageStepResult::Continue;
+}
+
+EDamageStepResult AWindlessCharacter::StepGuard(FDamageContext& context)
+{
+	FGuardResult guardResult;
+	if (!combat || !combat->HandleGuard(context.GetAttacker(), context.hit, guardResult)) // 가드 상태가 아닌 경우
+		return EDamageStepResult::Continue;
+
+	context.damage = guardResult.residualDamage;
+	if (!guardResult.bGuardBroken) // 가드를 성공한 경우
+		return EDamageStepResult::Reject;
+
+	ApplyGuardBreakStagger(); // 가드 브레이크가 발생한 경우
+	return EDamageStepResult::Continue;
+}
+
+EDamageStepResult AWindlessCharacter::StepBodyPartDamage(FDamageContext& context)
+{
+	if (bodyParts && context.damage > 0.f)
+		bodyParts->CalculateIncomingDamage(context.hit.hitMesh, context.hit.impactPoint, context.damage, context.hit.injuryChance);
+
+	return EDamageStepResult::Continue;
 }
 
 bool AWindlessCharacter::CanChangeEquipSlot(EEquipSlot slot) const

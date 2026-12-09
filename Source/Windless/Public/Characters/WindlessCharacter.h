@@ -4,6 +4,7 @@
 #include "BaseCharacter.h"
 #include "CharacterTypes.h"
 #include "Characters/BodyPartTypes.h"
+#include "Characters/DamagePipeline.h"
 #include "Components/MountComponent.h"
 #include "Components/CombatComponent.h"
 #include "InputActionValue.h"
@@ -504,6 +505,17 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Movement|Dodge")
 	float getUpPlayRate = 1.5f; // 구르기 후 일어나기 애니메이션 재생 속도
+
+
+	/* 전투 시스템(피격) */
+	void BuildHitPipeline(); // 피격 처리 단계를 등록하는 함수
+	EDamageStepResult StepIgnoreStrongStagger(FDamageContext& context); // 강한 경직으로 인한 피격 무시를 반환하는 단계
+	EDamageStepResult StepInvincibility(FDamageContext& context); // 무적 및 퍼펙트 회피로 인한 피격 무시를 반환하는 단계
+	EDamageStepResult StepRecordPendingHit(FDamageContext& context); // 경직 판정용 피격 정보를 기록하는 단계
+	EDamageStepResult StepGuard(FDamageContext& context); // 방어로 인한 대미지를 처리하는 단계
+	EDamageStepResult StepBodyPartDamage(FDamageContext& context); // 남은 대미지를 부위에 적용하는 단계
+
+	FDamagePipeline hitPipeline; // 플레이어의 피격 파이프라인
 
 
 	/* 전투 시스템(사망) */

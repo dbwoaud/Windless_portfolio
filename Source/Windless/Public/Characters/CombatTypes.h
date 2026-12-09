@@ -179,6 +179,27 @@ namespace WindlessCombat
 		return FMath::Max(0.f, incomingDamage - guardValue);
 	}
 
+	FORCEINLINE FGuardResult ResolveGuard(float incomingDamage, float guardValue, float currentStamina) // 가드 결과를 계산하는 함수
+	{
+		FGuardResult result;
+		result.bBlocked = true;
+
+		const float staminaCost = CalcGuardStaminaCost(incomingDamage, guardValue);
+		if (staminaCost <= 0.f) // 완전 가드
+			return result;
+
+		if (currentStamina > staminaCost) // 스태미나로 대미지 흡수
+		{
+			result.staminaCost = staminaCost;
+			return result;
+		}
+
+		result.bGuardBroken = true; // 가드 브레이크
+		result.staminaCost = currentStamina;
+		result.residualDamage = staminaCost - currentStamina;
+		return result;
+	}
+
 	FORCEINLINE bool ShouldStagger(float impact, float tenacity) // 경직 여부를 확인하는 함수
 	{
 		return impact > tenacity;

@@ -207,36 +207,15 @@ bool UCombatComponent::HandleGuard(AActor* attacker, const FCombatHitInfo& hitIn
 	}
 
 	combatOwner->MarkCombatEngaged(); // 막아낸 공격도 전투 상태로 간주
-
-	const float guardValue = guardingWeapon->GetGuardValue();
-	const float staminaCost = WindlessCombat::CalcGuardStaminaCost(hitInfo.damage, guardValue);
 	guardingWeapon->PlayGuardSound();
 
-	outResult.bBlocked = true;
+	outResult = WindlessCombat::ResolveGuard(hitInfo.damage, guardingWeapon->GetGuardValue(), combatOwner->GetCurrentStamina());
+	if (outResult.staminaCost > 0.f)
+		combatOwner->ConsumeStamina(outResult.staminaCost);
 
-	if (staminaCost <= 0.f) // 완전 가드
-	{
-		outResult.residualDamage = 0.f;
-		return true;
-	}
+	if (outResult.bGuardBroken)
+		StopGuard();
 
-	const float preStamina = combatOwner->GetCurrentStamina();
-
-	if (preStamina > staminaCost) // 스태미나로 대미지 흡수
-	{
-		combatOwner->ConsumeStamina(staminaCost);
-		outResult.staminaCost = staminaCost;
-		outResult.residualDamage = 0.f;
-		return true;
-	}
-
-	// 가드 브레이크
-	combatOwner->ConsumeStamina(preStamina);
-	outResult.bGuardBroken = true;
-	outResult.staminaCost = preStamina;
-	outResult.residualDamage = staminaCost - preStamina;
-
-	StopGuard();
 	return true;
 }
 

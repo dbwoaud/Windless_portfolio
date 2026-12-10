@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Items/ItemTypes.h"
+#include "Items/InventoryGrid.h"
 #include "Characters/BodyPartTypes.h"
 #include "Save/WindlessSaveTypes.h"
 #include "InventoryComponent.generated.h"
@@ -312,8 +313,7 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Inventory")
 	TArray<FItemInstance> items; // 보유 아이템 인스턴스 목록
 
-	UPROPERTY(VisibleAnywhere, Transient, Category = "Inventory")
-	TArray<int32> gridMap; // 점유 상태 테이블(0=빈칸,1=점유)
+	FInventoryGrid grid; // 인벤토리 그리드
 
 
 	/* 인스턴스 UID 발급 */
@@ -331,10 +331,7 @@ private:
 
 
 	/* 그리드 연산 */
-	int32 CellIndex(int32 x, int32 y) const { return y * gridWidth + x; } // 2차원 배열 인덱스를 1차원 배열 인덱스로 반환하는 함수
 	void GetFootprint(const FItemData& data, bool bRotated, int32& outW, int32& outH) const; // 회전을 반영한 아이템의 점유 크기를 반환하는 함수
-	bool CanPlaceAt(int32 startX, int32 startY, int32 w, int32 h) const; // 해당 영역에 배치 가능한지 확인하는 함수
-	void SetCells(int32 startX, int32 startY, int32 w, int32 h, int32 value); // 영역 셀 값을 설정하는 함수
 	void OccupyForInstance(const FItemInstance& inst); // 인스턴스가 차지하는 셀을 점유 처리하는 함수
 	void FreeForInstance(const FItemInstance& inst); // 인스턴스가 차지하던 셀을 빈칸 처리하는 함수
 	bool TryAutoPlace(FItemInstance& inst); // 빈 공간을 탐색해 인스턴스를 배치하는 함수

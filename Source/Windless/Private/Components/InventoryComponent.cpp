@@ -634,13 +634,7 @@ int32 UInventoryComponent::GetItemTotalCount(FName itemId) const
 
 int32 UInventoryComponent::GetFreeCellCount() const
 {
-    int32 free = 0;
-    for (const int32 cell : gridMap)
-    {
-        if (cell == 0)
-            ++free;
-    }
-    return free;
+	return grid.CountFree();
 }
 
 int32 UInventoryComponent::GetRemainingCarrySpace(FName itemId) const
@@ -753,39 +747,35 @@ bool UInventoryComponent::SetInstanceDurability(int64 instanceUID, float newValu
 
 bool UInventoryComponent::ResizeGrid(int32 newWidth, int32 newHeight)
 {
-    if (newWidth < 1 || newHeight < 1)
-        return false;
+	if (newWidth < 1 || newHeight < 1)
+		return false;
 
-    if (newWidth == gridWidth && newHeight == gridHeight)
-        return true;
+	if (newWidth == gridWidth && newHeight == gridHeight)
+		return true;
 
-    // 축소 시 기존 아이템이 새 범위를 벗어나면 거부
-    for (const FItemInstance& inst : items)
-    {
-        int32 w = 0, h = 0;
-        GetInstanceFootprint(inst.instanceUID, inst.bIsRotated, w, h);
-        if (inst.gridPosX + w > newWidth || inst.gridPosY + h > newHeight)
-        {
-            UE_LOG(LogWindless, Error, TEXT("[인벤토리] 그리드 축소 실패 - 아이템이 범위를 벗어남 (UID %lld)"), inst.instanceUID);
-            return false;
-        }
-    }
+	// 축소 시 그리드에 놓인 아이템이 새 범위를 벗어나면 거부
+	for (const FItemInstance& inst : items)
+	{
+		if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None)
+			continue;
 
-    gridWidth = newWidth;
-    gridHeight = newHeight;
+		int32 w = 0, h = 0;
+		GetInstanceFootprint(inst.instanceUID, inst.bIsRotated, w, h);
+		if (inst.gridPosX + w > newWidth || inst.gridPosY + h > newHeight)
+			return false;
+	}
 
-    // 점유 맵을 새 크기로 다시 구성
-    ResetGridMap();
-    for (const FItemInstance& inst : items)
-    {
-        int32 w = 0, h = 0;
-        GetInstanceFootprint(inst.instanceUID, inst.bIsRotated, w, h);
-        SetCells(inst.gridPosX, inst.gridPosY, w, h, 1);
-    }
+	gridWidth = newWidth;
+	gridHeight = newHeight;
 
-    UE_LOG(LogWindless, Log, TEXT("[인벤토리] 그리드 크기 변경 -> %dx%d"), gridWidth, gridHeight);
-    OnInventoryChanged.Broadcast();
-    return true;
+	// 점유 맵을 새 크기로 다시 구성
+	ResetGridMap();
+	for (const FItemInstance& inst : items)
+		OccupyForInstance(inst);
+
+	UE_LOG(LogWindless, Log, TEXT("[인벤토리] 그리드 크기 변경 -> %dx%d"), gridWidth, gridHeight);
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::MoveItem(int64 instanceUID, int32 newX, int32 newY, bool bRotated)
@@ -805,12 +795,12 @@ bool UInventoryComponent::MoveItem(int64 instanceUID, int32 newX, int32 newY, bo
 
     int32 w, h;
     GetFootprint(data, bRotated, w, h);
-    if (CanPlaceAt(newX, newY, w, h))
+    if (grid.CanPlace(newX, newY, w, h))
     {
         items[idx].gridPosX = newX;
         items[idx].gridPosY = newY;
         items[idx].bIsRotated = bRotated;
-        SetCells(newX, newY, w, h, 1);
+		grid.Fill(newX, newY, w, h);
         OnInventoryChanged.Broadcast();
         return true;
     }
@@ -842,12 +832,12 @@ bool UInventoryComponent::SwapItems(int64 uidA, int64 uidB)
     FreeForInstance(items[idxA]);
     FreeForInstance(items[idxB]);
 
-    if (CanPlaceAt(bx, by, aw, ah))
+    if (grid.CanPlace(bx, by, aw, ah))
     {
-        SetCells(bx, by, aw, ah, 1);
-        if (CanPlaceAt(ax, ay, bw, bh))
+		grid.Fill(bx, by, aw, ah);
+        if (grid.CanPlace(ax, ay, bw, bh))
         {
-            SetCells(ax, ay, bw, bh, 1);
+			grid.Fill(ax, ay, bw, bh);
             items[idxA].gridPosX = bx;
             items[idxA].gridPosY = by;
             items[idxB].gridPosX = ax;
@@ -857,7 +847,7 @@ bool UInventoryComponent::SwapItems(int64 uidA, int64 uidB)
             return true;
         }
 
-        SetCells(bx, by, aw, ah, 0);
+		grid.Clear(bx, by, aw, ah);
     }
 
     OccupyForInstance(items[idxA]);
@@ -944,7 +934,7 @@ bool UInventoryComponent::SplitStack(int64 instanceUID, int32 splitAmount, int32
 
     int32 w, h;
     GetFootprint(data, bRotated, w, h);
-    if (!CanPlaceAt(newX, newY, w, h))
+    if (!grid.CanPlace(newX, newY, w, h))
         return false;
 
     items[idx].currentStackCount -= splitAmount;
@@ -1025,7 +1015,7 @@ bool UInventoryComponent::CanPlaceNewInstanceAt(FName itemId, int32 x, int32 y, 
 
     int32 w, h;
     GetFootprint(data, bRotated, w, h);
-    return CanPlaceAt(x, y, w, h);
+    return grid.CanPlace(x, y, w, h);
 }
 
 bool UInventoryComponent::IsSplittable(int64 instanceUID) const
@@ -1052,32 +1042,24 @@ bool UInventoryComponent::RotateItem(int64 instanceUID)
 
 bool UInventoryComponent::CanPlaceInstanceAt(int64 instanceUID, int32 x, int32 y, bool bRotated) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return false;
+	FItemData data;
+	if (!GetItemData(items[idx].itemId, data))
+		return false;
 
-    int32 w, h;
-    GetFootprint(data, bRotated, w, h);
+	int32 w, h;
+	GetFootprint(data, bRotated, w, h);
 
-    if (x < 0 || y < 0 || x + w > gridWidth || y + h > gridHeight)
-        return false;
+	const FItemInstance& inst = items[idx];
+	if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None)
+		return grid.CanPlace(x, y, w, h);
 
-    for (int32 cy = y; cy < y + h; ++cy)
-    {
-        for (int32 cx = x; cx < x + w; ++cx)
-        {
-            if (gridMap[CellIndex(cx, cy)] == 0)
-                continue;
-
-            if (FindInstanceAtCell(cx, cy) != idx)
-                return false;
-        }
-    }
-    return true;
+	int32 curW, curH;
+	GetFootprint(data, inst.bIsRotated, curW, curH);
+	return grid.CanPlaceIgnoring(x, y, w, h, inst.gridPosX, inst.gridPosY, curW, curH);
 }
 
 void UInventoryComponent::GetInstanceFootprint(int64 instanceUID, bool bRotated, int32& outW, int32& outH) const
@@ -1096,10 +1078,7 @@ void UInventoryComponent::GetInstanceFootprint(int64 instanceUID, bool bRotated,
 
 bool UInventoryComponent::IsCellOccupied(int32 x, int32 y) const
 {
-    if (x < 0 || y < 0 || x >= gridWidth || y >= gridHeight)
-        return true;
-
-    return gridMap.IsValidIndex(CellIndex(x, y)) && gridMap[CellIndex(x, y)] != 0;
+	return grid.IsOccupied(x, y);
 }
 
 FItemInstance UInventoryComponent::FindInstance(int64 instanceUID) const
@@ -1199,8 +1178,8 @@ void UInventoryComponent::LoadFromRecord(const FInventorySaveRecord& record)
         {
             int32 w, h;
             GetFootprint(data, inst.bIsRotated, w, h);
-            if (CanPlaceAt(inst.gridPosX, inst.gridPosY, w, h))
-                SetCells(inst.gridPosX, inst.gridPosY, w, h, 1);
+            if (grid.CanPlace(inst.gridPosX, inst.gridPosY, w, h))
+				grid.Fill(inst.gridPosX, inst.gridPosY, w, h);
 
             else if (!TryAutoPlace(inst))
             {
@@ -1265,7 +1244,7 @@ bool UInventoryComponent::CanAcceptInstanceAt(const FItemInstance& inst, int32 x
 
     int32 w, h;
     GetFootprint(data, bRotated, w, h);
-    return CanPlaceAt(x, y, w, h);
+    return grid.CanPlace(x, y, w, h);
 }
 
 bool UInventoryComponent::PlaceInstanceAt(const FItemInstance& inst, int32 x, int32 y, bool bRotated)
@@ -1697,14 +1676,14 @@ void UInventoryComponent::PrintGridDebug() const
         FString row = FString::Printf(TEXT("Y%d |"), y);
         for (int32 x = 0; x < gridWidth; ++x)
         {
-            const bool bOccupied = (gridMap[CellIndex(x, y)] != 0);
+			const bool bOccupied = grid.IsOccupied(x, y);
             row += bOccupied ? TEXT(" #") : TEXT(" .");
             used += bOccupied ? 1 : 0;
         }
         UE_LOG(LogWindless, Warning, TEXT("%s"), *row);
     }
 
-    UE_LOG(LogWindless, Warning, TEXT("점유 %d / 전체 %d 칸"), used, gridMap.Num());
+	UE_LOG(LogWindless, Warning, TEXT("점유 %d / 전체 %d 칸"), used, grid.Num());
 }
 
 void UInventoryComponent::PrintCarryLimitDebug() const
@@ -1750,7 +1729,8 @@ int64 UInventoryComponent::GenerateInstanceUID()
 
 void UInventoryComponent::ResetGridMap()
 {
-    gridMap.Init(0, gridWidth * gridHeight);
+	grid.Init(gridWidth, gridHeight);
+
 }
 
 void UInventoryComponent::GetFootprint(const FItemData& data, bool bRotated, int32& outW, int32& outH) const
@@ -1767,34 +1747,6 @@ void UInventoryComponent::GetFootprint(const FItemData& data, bool bRotated, int
     }
 }
 
-bool UInventoryComponent::CanPlaceAt(int32 startX, int32 startY, int32 w, int32 h) const
-{
-    if (startX < 0 || startY < 0 || startX + w > gridWidth || startY + h > gridHeight)
-        return false;
-
-    for (int32 y = startY; y < startY + h; ++y)
-    {
-        for (int32 x = startX; x < startX + w; ++x)
-        {
-            if (gridMap[CellIndex(x, y)] != 0)
-                return false;
-        }
-    }
-    return true;
-}
-
-void UInventoryComponent::SetCells(int32 startX, int32 startY, int32 w, int32 h, int32 value)
-{
-    for (int32 y = startY; y < startY + h; ++y)
-    {
-        for (int32 x = startX; x < startX + w; ++x)
-        {
-            if (gridMap.IsValidIndex(CellIndex(x, y)))
-                gridMap[CellIndex(x, y)] = value;
-        }
-    }
-}
-
 void UInventoryComponent::OccupyForInstance(const FItemInstance& inst)
 {
     if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
@@ -1806,7 +1758,7 @@ void UInventoryComponent::OccupyForInstance(const FItemInstance& inst)
 
     int32 w, h;
     GetFootprint(data, inst.bIsRotated, w, h);
-    SetCells(inst.gridPosX, inst.gridPosY, w, h, 1);
+	grid.Fill(inst.gridPosX, inst.gridPosY, w, h);
 }
 
 void UInventoryComponent::FreeForInstance(const FItemInstance& inst)
@@ -1820,45 +1772,28 @@ void UInventoryComponent::FreeForInstance(const FItemInstance& inst)
 
     int32 w, h;
     GetFootprint(data, inst.bIsRotated, w, h);
-    SetCells(inst.gridPosX, inst.gridPosY, w, h, 0);
+	grid.Clear(inst.gridPosX, inst.gridPosY, w, h);
 }
 
 bool UInventoryComponent::TryAutoPlace(FItemInstance& inst)
 {
-    FItemData data;
-    if (!GetItemData(inst.itemId, data))
-        return false;
+	FItemData data;
+	if (!GetItemData(inst.itemId, data))
+		return false;
 
-    // 회전하지 않은 상태로 탐색
-    auto ScanAndPlace = [&](bool bRotated) -> bool
-        {
-            int32 w, h;
-            GetFootprint(data, bRotated, w, h);
-            for (int32 y = 0; y < gridHeight; ++y)      // Y축 우선
-            {
-                for (int32 x = 0; x < gridWidth; ++x)   // X축 차순
-                {
-                    if (CanPlaceAt(x, y, w, h))
-                    {
-                        inst.gridPosX = x;
-                        inst.gridPosY = y;
-                        inst.bIsRotated = bRotated;
-                        SetCells(x, y, w, h, 1);
-                        return true;
-                    }
-                }
-            }
-            return false;
-        };
+	int32 x, y;
+	bool bRotated;
+	if (!grid.FindAutoPlacement(data.width, data.height, bAllowAutoRotate, x, y, bRotated))
+		return false;
 
-    if (ScanAndPlace(false))
-        return true;
+	inst.gridPosX = x;
+	inst.gridPosY = y;
+	inst.bIsRotated = bRotated;
 
-    // 회전 배치
-    if (bAllowAutoRotate && data.width != data.height)
-        return ScanAndPlace(true);
-
-    return false;
+	int32 w, h;
+	GetFootprint(data, bRotated, w, h);
+	grid.Fill(x, y, w, h);
+	return true;
 }
 
 int32 UInventoryComponent::FindInstanceIndex(int64 instanceUID) const
@@ -1896,8 +1831,8 @@ int32 UInventoryComponent::FindStackableIndex(FName itemId, int32 maxStack) cons
 
 int32 UInventoryComponent::FindInstanceAtCell(int32 x, int32 y) const
 {
-    if (x < 0 || y < 0 || x >= gridWidth || y >= gridHeight)
-        return INDEX_NONE;
+	if (!grid.IsInside(x, y))
+		return INDEX_NONE;
 
     for (int32 i = 0; i < items.Num(); ++i)
     {
@@ -2296,7 +2231,7 @@ bool UInventoryComponent::ReturnInstanceToGridAt(FItemInstance inst, int32 x, in
     int32 w, h;
     GetFootprint(data, bRotated, w, h);
 
-    if (!CanPlaceAt(x, y, w, h))
+    if (!grid.CanPlace(x, y, w, h))
         return ReturnInstanceToGrid(inst);
 
     inst.quickSlot = EQuickSlot::EQS_None;
@@ -2306,7 +2241,7 @@ bool UInventoryComponent::ReturnInstanceToGridAt(FItemInstance inst, int32 x, in
     inst.gridPosY = y;
     inst.bIsRotated = bRotated;
 
-    SetCells(x, y, w, h, 1);
+	grid.Fill(x, y, w, h);
     items.Add(inst);
     return true;
 }

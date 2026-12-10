@@ -85,9 +85,11 @@ void AEnemy::DebugForceNextCard(EEnemyCard card)
 
 void AEnemy::BeginPlay()
 {
+	BuildHitPipeline();
 	ResolveArchetypeData();
 	if (attributes && archetypeData)
 		attributes->InitializeHealth(archetypeData->maxHP);
+
 	ApplyArchetypeWeakPoints();
 	Super::BeginPlay();
 	Tags.Add(FName("Enemy"));
@@ -879,38 +881,12 @@ float AEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AC
 
 bool AEnemy::ReceiveWeaponHit(const FCombatHitInfo& hitInfo)
 {
-	if (IsDead()) // 사망 후 피격 무효 처리
+	FDamageContext context(hitInfo);
+	if (!hitPipeline.Run(context))
 		return false;
 
 	FCombatHitInfo finalHit = hitInfo;
-
-	/* 기습 피격(비전투 상태에서 웅크린 공격자에게 맞으면 추가 피해) */
-	const ACharacter* attackerCharacter = Cast<ACharacter>(hitInfo.attacker);
-	const bool bMeleeHit = hitInfo.attackType != EAttackType::EAT_Ranged;
-	if (bMeleeHit && !IsInCombat() && attackerCharacter && attackerCharacter->bIsCrouched)
-	{
-		const float before = finalHit.damage;
-		finalHit.damage *= sneakAttackMultiplier;
-		UE_LOG(LogWindless, Log, TEXT("[AI] 기습 공격 %s x%.2f 대미지 %.1f -> %.1f"), *GetName(), sneakAttackMultiplier, before, finalHit.damage);
-	}
-
-	if (!weakPoints)
-		return Super::ReceiveWeaponHit(finalHit);
-
-	const FWeakPointHitResult weakHit = weakPoints->EvaluateHit(finalHit);
-	if (!weakHit.bCritical)
-	{
-		UE_LOG(LogWindless, Log, TEXT("[약점] 일반 적중 %s 본=%s 부위=%s"), *GetName(),
-			*hitInfo.hitBoneName.ToString(), *weakHit.regionName.ToString());
-		return Super::ReceiveWeaponHit(finalHit);
-	}
-
-	const float beforeCritical = finalHit.damage;
-	finalHit.damage *= weakHit.multiplier;
-
-	UE_LOG(LogWindless, Log, TEXT("[약점] 크리티컬 %s 부위=%s 배율=x%.2f (각성 x%.2f) 대미지 %.1f -> %.1f"),
-		*GetName(), *weakHit.regionName.ToString(), weakHit.multiplier, weakHit.awakeningBonus, beforeCritical, finalHit.damage);
-
+	finalHit.damage = context.damage;
 	return Super::ReceiveWeaponHit(finalHit);
 }
 
@@ -1290,6 +1266,54 @@ void AEnemy::OnEndured()
 bool AEnemy::IsKnockbackImmune() const
 {
 	return archetypeData && archetypeData->bKnockbackImmune;
+}
+
+void AEnemy::BuildHitPipeline()
+{
+	hitPipeline.Reset();
+	hitPipeline
+		.Add(TEXT("Dead"), [this](FDamageContext& context) { return StepIgnoreWhenDead(context); })
+		.Add(TEXT("SneakAttack"), [this](FDamageContext& context) { return StepSneakAttack(context); })
+		.Add(TEXT("WeakPoint"), [this](FDamageContext& context) { return StepWeakPoint(context); });
+}
+
+EDamageStepResult AEnemy::StepIgnoreWhenDead(FDamageContext& context)
+{
+	return IsDead() ? EDamageStepResult::Reject : EDamageStepResult::Continue;
+}
+
+EDamageStepResult AEnemy::StepSneakAttack(FDamageContext& context)
+{
+	const ACharacter* attackerCharacter = Cast<ACharacter>(context.hit.attacker);
+	const bool bAttackerCrouched = attackerCharacter && attackerCharacter->bIsCrouched;
+	if (!WindlessCombat::IsSneakAttack(context.hit.attackType, IsInCombat(), bAttackerCrouched))
+		return EDamageStepResult::Continue;
+
+	const float before = context.damage;
+	context.damage *= sneakAttackMultiplier;
+	UE_LOG(LogWindless, Log, TEXT("[AI] 기습 공격 %s x%.2f 대미지 %.1f -> %.1f"), *GetName(), sneakAttackMultiplier, before, context.damage);
+	return EDamageStepResult::Continue;
+}
+
+EDamageStepResult AEnemy::StepWeakPoint(FDamageContext& context)
+{
+	if (!weakPoints)
+		return EDamageStepResult::Continue;
+
+	const FWeakPointHitResult weakHit = weakPoints->EvaluateHit(context.hit);
+	if (!weakHit.bCritical)
+	{
+		UE_LOG(LogWindless, Log, TEXT("[약점] 일반 적중 %s 본=%s 부위=%s"), *GetName(),
+			*context.hit.hitBoneName.ToString(), *weakHit.regionName.ToString());
+		return EDamageStepResult::Continue;
+	}
+
+	const float beforeCritical = context.damage;
+	context.damage *= weakHit.multiplier;
+
+	UE_LOG(LogWindless, Log, TEXT("[약점] 크리티컬 %s 부위=%s 배율=x%.2f (각성 x%.2f) 대미지 %.1f -> %.1f"),
+		*GetName(), *weakHit.regionName.ToString(), weakHit.multiplier, weakHit.awakeningBonus, beforeCritical, context.damage);
+	return EDamageStepResult::Continue;
 }
 
 void AEnemy::Die_Implementation()

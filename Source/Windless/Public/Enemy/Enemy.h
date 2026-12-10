@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Characters/BaseCharacter.h"
 #include "Characters/CharacterTypes.h"
+#include "Characters/DamagePipeline.h"
 #include "Enemy/AI/EnemyAIProfile.h"
 #include "Engine/DataTable.h"
 #include "Enemy.generated.h"
@@ -81,6 +82,12 @@ protected:
 	virtual void OnStaggered(const FVector& impactPoint, AActor* hitter) override; // 경직 발동 시 실행되는 함수
 	virtual void OnEndured() override; // 경직을 버텼을 때 실행되는 함수
 	virtual bool IsKnockbackImmune() const override; // 날아감 면역 여부를 반환하는 함수
+	void BuildHitPipeline(); // 피격 단계를 등록하는 함수
+	EDamageStepResult StepIgnoreWhenDead(FDamageContext& context); // 사망으로 인해 피격을 무시하는 단계
+	EDamageStepResult StepSneakAttack(FDamageContext& context); // 기습 대미지 배율을 적용하는 단계
+	EDamageStepResult StepWeakPoint(FDamageContext& context); // 약점 크리티컬 대미지 배율을 적용하는 단계
+
+	FDamagePipeline hitPipeline; // 적 피격 파이프라인
 
 
 	/* 전투 시스템(사망) */

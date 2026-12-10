@@ -200,6 +200,11 @@ namespace WindlessCombat
 		return result;
 	}
 
+	FORCEINLINE bool IsSneakAttack(EAttackType attackType, bool bTargetInCombat, bool bAttackerCrouched) // 기습 공격인지 판정하는 함수
+	{
+		return attackType != EAttackType::EAT_Ranged && !bTargetInCombat && bAttackerCrouched;
+	}
+
 	FORCEINLINE bool ShouldStagger(float impact, float tenacity) // 경직 여부를 확인하는 함수
 	{
 		return impact > tenacity;

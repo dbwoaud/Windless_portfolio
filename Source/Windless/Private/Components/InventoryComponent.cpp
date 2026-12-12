@@ -440,16 +440,9 @@ bool UInventoryComponent::EquipItem(int64 instanceUID, EEquipSlot targetSlot)
     if (!GetItemData(items[idx].itemId, data))
         return false;
 
-    // 양손무기는 오른손 슬롯 기준으로 장착 
-    const bool bTwoHanded = IsTwoHandedWeapon(data);
-    EEquipSlot desiredSlot;
-
-    if (bTwoHanded)
-        desiredSlot = EEquipSlot::EES_RightHand;
-    else if (targetSlot == EEquipSlot::EES_None)
-        desiredSlot = ResolveAutoEquipSlot(data.equipSlot);
-    else
-        desiredSlot = targetSlot;
+	const bool bTwoHanded = WindlessEquip::IsTwoHanded(data.equipSlot, data.weaponType);
+	const EEquipSlot desiredSlot = WindlessEquip::ResolveTargetSlot(data.equipSlot, bTwoHanded, targetSlot,
+		[this](EEquipSlot checkSlot) { return IsEquipSlotEmpty(checkSlot); });
 
     if (!CanEquipToSlot(data.itemId, desiredSlot))
     {
@@ -463,7 +456,7 @@ bool UInventoryComponent::EquipItem(int64 instanceUID, EEquipSlot targetSlot)
         return false;
 
     // 양손무기 충돌 슬롯 확인 및 캐릭터 전투 중 상태 확인 
-    const EEquipSlot conflictSlot = FindTwoHandedConflictSlot(desiredSlot, bTwoHanded);
+	const EEquipSlot conflictSlot = WindlessEquip::FindTwoHandedConflict(desiredSlot, bTwoHanded,GetHandOccupant(WindlessEquip::GetPairedSlot(desiredSlot)));
     if (!IsEquipSlotChangeAllowed(desiredSlot))
         return false;
 
@@ -522,14 +515,11 @@ bool UInventoryComponent::EquipItem(int64 instanceUID, EEquipSlot targetSlot)
 
 bool UInventoryComponent::CanEquipToSlot(FName itemId, EEquipSlot targetSlot) const
 {
-    FItemData data;
-    if (!GetItemData(itemId, data) || data.category != EItemCategory::EIC_Equipment)
-        return false;
+	FItemData data;
+	if (!GetItemData(itemId, data))
+		return false;
 
-    if (data.equipSlot == EEquipSlot::EES_None || targetSlot == EEquipSlot::EES_None)
-        return false;
-
-    return GetSlotGroup(data.equipSlot) == GetSlotGroup(targetSlot);
+	return WindlessEquip::IsSlotCompatible(data.category, data.equipSlot, targetSlot);
 }
 
 bool UInventoryComponent::UnequipSlot(EEquipSlot slot)
@@ -572,29 +562,17 @@ int64 UInventoryComponent::GetEquippedInstanceUID(EEquipSlot slot) const
 
 EBodyPart UInventoryComponent::GetBodyPartForSlot(EEquipSlot slot) const
 {
-    return EquipSlotToBodyPart(slot);
+	return WindlessEquip::SlotToBodyPart(slot);
 }
 
 EEquipSlot UInventoryComponent::GetOccupyingSlot(EEquipSlot slot) const
 {
-    if (!IsHandSlot(slot) || FindEquippedIndex(slot) != INDEX_NONE)
-        return slot;
-
-    const EEquipSlot pairedSlot = GetPairedSlot(slot);
-    const int32 pairedIdx = FindEquippedIndex(pairedSlot);
-    if (pairedIdx == INDEX_NONE)
-        return slot;
-
-    FItemData pairedData;
-    if (GetItemData(items[pairedIdx].itemId, pairedData) && IsTwoHandedWeapon(pairedData))
-        return pairedSlot;
-
-    return slot;
+	return WindlessEquip::GetOccupyingSlot(slot, !IsEquipSlotEmpty(slot), GetHandOccupant(WindlessEquip::GetPairedSlot(slot)));
 }
 
 float UInventoryComponent::GetHandAttackBonus(EEquipSlot handSlot) const
 {
-    if (!IsHandSlot(handSlot))
+	if (!WindlessEquip::IsHandSlot(handSlot))
         return 0.f;
 
     const int32 idx = FindEquippedIndex(GetOccupyingSlot(handSlot));
@@ -1855,82 +1833,6 @@ int32 UInventoryComponent::FindInstanceAtCell(int32 x, int32 y) const
     return INDEX_NONE;
 }
 
-EEquipSlot UInventoryComponent::GetSlotGroup(EEquipSlot slot)
-{
-    switch (slot)
-    {
-        case EEquipSlot::EES_LeftArm:
-        case EEquipSlot::EES_RightArm:
-            return EEquipSlot::EES_RightArm;
-
-        case EEquipSlot::EES_LeftLeg:
-        case EEquipSlot::EES_RightLeg:
-            return EEquipSlot::EES_RightLeg;
-
-        case EEquipSlot::EES_LeftHand:
-        case EEquipSlot::EES_RightHand:
-            return EEquipSlot::EES_RightHand;
-
-        default:
-            return slot;
-    }
-}
-
-EEquipSlot UInventoryComponent::GetPairedSlot(EEquipSlot slot)
-{
-    switch (slot)
-    {
-        case EEquipSlot::EES_LeftArm:   return EEquipSlot::EES_RightArm;
-        case EEquipSlot::EES_RightArm:  return EEquipSlot::EES_LeftArm;
-
-        case EEquipSlot::EES_LeftLeg:   return EEquipSlot::EES_RightLeg;
-        case EEquipSlot::EES_RightLeg:  return EEquipSlot::EES_LeftLeg;
-
-        case EEquipSlot::EES_LeftHand:  return EEquipSlot::EES_RightHand;
-        case EEquipSlot::EES_RightHand: return EEquipSlot::EES_LeftHand;
-
-        default: return EEquipSlot::EES_None;
-    }
-}
-
-EEquipSlot UInventoryComponent::GetLeftSlotOfPair(EEquipSlot slot)
-{
-    switch (slot)
-    {
-        case EEquipSlot::EES_LeftArm:
-        case EEquipSlot::EES_RightArm:
-            return EEquipSlot::EES_LeftArm;
-
-        case EEquipSlot::EES_LeftLeg:
-        case EEquipSlot::EES_RightLeg:
-            return EEquipSlot::EES_LeftLeg;
-
-        case EEquipSlot::EES_LeftHand:
-        case EEquipSlot::EES_RightHand:
-            return EEquipSlot::EES_LeftHand;
-
-        default:
-            return slot;
-    }
-}
-
-EEquipSlot UInventoryComponent::ResolveAutoEquipSlot(EEquipSlot desiredSlot) const
-{
-    if (GetPairedSlot(desiredSlot) == EEquipSlot::EES_None)
-        return desiredSlot;
-
-    const EEquipSlot leftSlot = GetLeftSlotOfPair(desiredSlot);
-    const EEquipSlot rightSlot = GetPairedSlot(leftSlot);
-
-    if (FindEquippedIndex(leftSlot) == INDEX_NONE)
-        return leftSlot;
-
-    if (FindEquippedIndex(rightSlot) == INDEX_NONE)
-        return rightSlot;
-
-    return leftSlot;
-}
-
 bool UInventoryComponent::IsEquipSlotChangeAllowed(EEquipSlot slot) const
 {
     return !canChangeEquipSlot.IsBound() || canChangeEquipSlot.Execute(slot);
@@ -1954,35 +1856,22 @@ bool UInventoryComponent::ReleaseEquippedToGrid(EEquipSlot slot)
     return true;
 }
 
-EEquipSlot UInventoryComponent::FindTwoHandedConflictSlot(EEquipSlot desiredSlot, bool bTwoHanded) const
+bool UInventoryComponent::IsEquipSlotEmpty(EEquipSlot slot) const
 {
-    if (desiredSlot != EEquipSlot::EES_LeftHand && desiredSlot != EEquipSlot::EES_RightHand)
-        return EEquipSlot::EES_None;
-
-    const EEquipSlot pairedSlot = GetPairedSlot(desiredSlot);
-    const int32 pairedIdx = FindEquippedIndex(pairedSlot);
-    if (pairedIdx == INDEX_NONE)
-        return EEquipSlot::EES_None;
-
-    if (bTwoHanded)
-        return pairedSlot;
-
-    FItemData pairedData;
-    if (GetItemData(items[pairedIdx].itemId, pairedData) && IsTwoHandedWeapon(pairedData))
-        return pairedSlot;
-
-    return EEquipSlot::EES_None;
+	return FindEquippedIndex(slot) == INDEX_NONE;
 }
 
-bool UInventoryComponent::IsHandSlot(EEquipSlot slot)
+WindlessEquip::EHandOccupant UInventoryComponent::GetHandOccupant(EEquipSlot slot) const
 {
-    return slot == EEquipSlot::EES_LeftHand || slot == EEquipSlot::EES_RightHand;
-}
+	const int32 idx = FindEquippedIndex(slot);
+	if (idx == INDEX_NONE)
+		return WindlessEquip::EHandOccupant::Empty;
 
-bool UInventoryComponent::IsTwoHandedWeapon(const FItemData& data)
-{
-    const bool bHandItem = (data.equipSlot == EEquipSlot::EES_LeftHand || data.equipSlot == EEquipSlot::EES_RightHand);
-    return bHandItem && (data.weaponType == EWeaponType::EWT_TwoHanded || data.weaponType == EWeaponType::EWT_Bow);
+	FItemData data;
+	if (GetItemData(items[idx].itemId, data) && WindlessEquip::IsTwoHanded(data.equipSlot, data.weaponType))
+		return WindlessEquip::EHandOccupant::TwoHanded;
+
+	return WindlessEquip::EHandOccupant::Normal;
 }
 
 bool UInventoryComponent::ApplyConsumableEffect(const FItemData& data, EBodyPart targetPart, int64 instanceUID)
@@ -2115,11 +2004,12 @@ void UInventoryComponent::RecalculateEquipmentStats()
         if (data.maxDurability > 0.f && item.currentDurability <= 0.f)
             continue;
 
-        if (!IsHandSlot(item.equipSlot))
+		if (!WindlessEquip::IsHandSlot(item.equipSlot))
             totalAttackBonus += data.attackPowerBonus;
+
         totalLimbHPBonus += data.maxLimbHPBonus;
 
-        const EBodyPart part = EquipSlotToBodyPart(item.equipSlot);
+        const EBodyPart part = WindlessEquip::SlotToBodyPart(item.equipSlot);
         if (part != EBodyPart::EBP_None)
             partBonus.FindOrAdd(part) += data.maxLimbHPBonus;
     }
@@ -2134,27 +2024,6 @@ void UInventoryComponent::RecalculateEquipmentStats()
             const EBodyPart part = (EBodyPart)i;
             ownerBodyParts->SetEquipmentMaxHealthBonus(part, partBonus.FindRef(part));
         }
-    }
-}
-
-EBodyPart UInventoryComponent::EquipSlotToBodyPart(EEquipSlot slot)
-{
-    switch (slot)
-    {
-        case EEquipSlot::EES_Head:
-            return EBodyPart::EBP_Head;
-        case EEquipSlot::EES_Chest:
-            return EBodyPart::EBP_Chest;
-        case EEquipSlot::EES_LeftArm:
-            return EBodyPart::EBP_LeftArm;
-        case EEquipSlot::EES_RightArm:
-            return EBodyPart::EBP_RightArm;
-        case EEquipSlot::EES_LeftLeg:
-            return EBodyPart::EBP_LeftLeg;
-        case EEquipSlot::EES_RightLeg:
-            return EBodyPart::EBP_RightLeg;
-        default:
-            return EBodyPart::EBP_None;
     }
 }
 

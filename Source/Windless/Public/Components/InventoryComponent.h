@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "Items/ItemTypes.h"
 #include "Items/InventoryGrid.h"
+#include "Items/EquipSlotRules.h"
 #include "Characters/BodyPartTypes.h"
 #include "Save/WindlessSaveTypes.h"
 #include "InventoryComponent.generated.h"
@@ -345,16 +346,10 @@ private:
 
 
 	/* 슬롯 규칙 */
-	static EEquipSlot GetSlotGroup(EEquipSlot slot); // 좌우 짝 그룹의 대표값을 반환하는 함수
-	static EEquipSlot GetPairedSlot(EEquipSlot slot); // 좌우 짝 슬롯을 반환하는 함수
-	static EEquipSlot GetLeftSlotOfPair(EEquipSlot slot); // 좌우 쌍의 왼쪽 슬롯을 반환하는 함수
-	EEquipSlot ResolveAutoEquipSlot(EEquipSlot desiredSlot) const; // 자동 장착 시 비어 있는 짝 슬롯을 우선 선택하는 함수
 	bool IsEquipSlotChangeAllowed(EEquipSlot slot) const; // 캐릭터의 장비 슬롯 변경을 확인하는 함수
 	bool ReleaseEquippedToGrid(EEquipSlot slot); // 장착 아이템을 그리드로 되돌리는 함수
-	EEquipSlot FindTwoHandedConflictSlot(EEquipSlot desiredSlot, bool bTwoHanded) const; // 양손무기 장착 시 반대 손 슬롯을 반환하는 함수
-	static bool IsHandSlot(EEquipSlot slot); // 손 슬롯인지 확인하는 함수
-	static bool IsTwoHandedWeapon(const FItemData& data); // 양손무기 아이템인지 확인하는 함수
-
+	bool IsEquipSlotEmpty(EEquipSlot slot) const; // 장착 슬롯이 비어 있는지 확인하는 함수
+	WindlessEquip::EHandOccupant GetHandOccupant(EEquipSlot slot) const; // 슬롯을 차지한 장비 종류를 반환하는 함수
 
 
 	/* 효과/스탯 */
@@ -363,10 +358,6 @@ private:
 
 	float totalAttackBonus = 0.f;   // 장비 공격력 보정 합계
 	float totalLimbHPBonus = 0.f;   // 장비 부위 생명력 보정 합계
-
-	
-	/* 부위 */
-	static EBodyPart EquipSlotToBodyPart(EEquipSlot slot); // 슬롯과 신체 부위를 연결하는 함수
 
 
 	/* 소지 개수 제한 */ 

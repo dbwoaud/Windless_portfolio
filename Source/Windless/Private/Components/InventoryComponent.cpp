@@ -48,73 +48,75 @@ bool UInventoryComponent::AddItem(const FItemData& data, int32 quantity)
 
 bool UInventoryComponent::AddItemInstance(const FItemInstance& srcInstance, int32& outAddedCount)
 {
-    outAddedCount = 0;
+	outAddedCount = 0;
 
-    FItemData data;
-    if (!GetItemData(srcInstance.itemId, data))
-        return false;
+	FItemData data;
+	if (!GetItemData(srcInstance.itemId, data))
+		return false;
 
-    /* 소지 한도 연산 */
-    const int32 requested = FMath::Max(1, srcInstance.currentStackCount);
-    const int32 carrySpace = GetRemainingCarrySpace(data.itemId);
-    if (carrySpace <= 0) // 소지 아이템 한도 도달
-    {
-        NotifyCarryLimitBlocked(data, 0);
-        return false;
-    }
+	/* 채울 수 있는 기존 스택 수집 */
+	TArray<int32> stackIndices;
+	TArray<int32> stackCounts;
+	if (data.bStackable)
+	{
+		for (int32 i = 0; i < items.Num(); ++i)
+		{
+			if (!items[i].bIsEquipped && items[i].quickSlot == EQuickSlot::EQS_None && items[i].itemId == data.itemId)
+			{
+				stackIndices.Add(i);
+				stackCounts.Add(items[i].currentStackCount);
+			}
+		}
+	}
 
-    int32 remaining = FMath::Min(requested, carrySpace);
-    const bool bClampedByCarryLimit = (remaining < requested);
+	/* 획득 계획 */
+	const WindlessStack::FAcquirePlan plan = WindlessStack::PlanAcquire(
+		srcInstance.currentStackCount, GetRemainingCarrySpace(data.itemId), data.maxStack, data.bStackable, stackCounts);
 
-    const float srcDurability = (srcInstance.currentDurability < 0.f) ? data.maxDurability : srcInstance.currentDurability;
+	if (plan.accepted <= 0) // 소지 아이템 한도 도달
+	{
+		NotifyCarryLimitBlocked(data, 0);
+		return false;
+	}
 
-    /* 중첩 처리 연산 */
-    if (data.bStackable)
-    {
-        int32 stackIdx = FindStackableIndex(data.itemId, data.maxStack);
-        while (remaining > 0 && stackIdx != INDEX_NONE)
-        {
-            const int32 space = data.maxStack - items[stackIdx].currentStackCount;
-            const int32 moved = FMath::Min(space, remaining);
+	const float srcDurability = (srcInstance.currentDurability < 0.f) ? data.maxDurability : srcInstance.currentDurability;
 
-            items[stackIdx].currentStackCount += moved;
-            remaining -= moved;
-            outAddedCount += moved;
+	/* 기존 스택 채우기 */
+	for (int32 i = 0; i < plan.fillAmounts.Num(); ++i)
+	{
+		items[stackIndices[i]].currentStackCount += plan.fillAmounts[i];
+		outAddedCount += plan.fillAmounts[i];
+	}
 
-            stackIdx = (remaining > 0) ? FindStackableIndex(data.itemId, data.maxStack) : INDEX_NONE;
-        }
-    }
+	/* 새 스택 배치 */
+	for (const int32 stackSize : plan.newStacks)
+	{
+		FItemInstance inst;
+		inst.instanceUID = GenerateInstanceUID();
+		inst.itemId = data.itemId;
+		inst.currentDurability = srcDurability;
+		inst.currentStackCount = stackSize;
 
-    /* 배치 연산 */
-    while (remaining > 0)
-    {
-        FItemInstance inst;
-        inst.instanceUID = GenerateInstanceUID();
-        inst.itemId = data.itemId;
-        inst.currentDurability = srcDurability;
-        inst.currentStackCount = data.bStackable ? FMath::Min(data.maxStack, remaining) : 1;
+		if (!TryAutoPlace(inst)) // 인벤토리 공간 부족 시 부분 획득
+		{
+			if (outAddedCount > 0)
+				OnInventoryChanged.Broadcast();
+			return false;
+		}
 
-        if (!TryAutoPlace(inst)) // 인벤토리 공간 부족 시 부분 획득
-        {
-            if (outAddedCount > 0)
-                OnInventoryChanged.Broadcast();
-            return false;
-        }
+		items.Add(inst);
+		outAddedCount += stackSize;
+	}
 
-        items.Add(inst);
-        remaining -= inst.currentStackCount;
-        outAddedCount += inst.currentStackCount;
-    }
+	OnInventoryChanged.Broadcast();
 
-    OnInventoryChanged.Broadcast();
+	if (IsRecoveryData(data))
+		TryAutoEquipRecoveryItem(data.itemId);
 
-    if (IsRecoveryData(data))
-        TryAutoEquipRecoveryItem(data.itemId);
+	if (plan.bClampedByCarryLimit)
+		NotifyCarryLimitBlocked(data, outAddedCount);
 
-    if (bClampedByCarryLimit)
-        NotifyCarryLimitBlocked(data, outAddedCount);
-
-    return !bClampedByCarryLimit;
+	return !plan.bClampedByCarryLimit;
 }
 
 bool UInventoryComponent::AddStackToInstance(int64 instanceUID, int32 amount)
@@ -617,11 +619,7 @@ int32 UInventoryComponent::GetFreeCellCount() const
 
 int32 UInventoryComponent::GetRemainingCarrySpace(FName itemId) const
 {
-    const int32 limit = GetCarryLimit(itemId);
-    if (limit <= 0)
-        return MAX_int32;
-
-    return FMath::Max(0, limit - GetItemTotalCount(itemId));
+	return WindlessStack::RemainingCarrySpace(GetCarryLimit(itemId), GetItemTotalCount(itemId));
 }
 
 bool UInventoryComponent::IsCarryLimited(FName itemId) const
@@ -970,7 +968,7 @@ bool UInventoryComponent::CanSplitStack(int64 instanceUID, int32 splitAmount) co
     if (!GetItemData(items[idx].itemId, data) || !data.bStackable)
         return false;
 
-    return splitAmount >= 1 && splitAmount < items[idx].currentStackCount;
+	return WindlessStack::CanSplit(items[idx].currentStackCount, splitAmount, data.bStackable);
 }
 
 bool UInventoryComponent::CanSplitStackAt(int64 instanceUID, int32 splitAmount, int32 x, int32 y, bool bRotated) const
@@ -1006,7 +1004,7 @@ bool UInventoryComponent::IsSplittable(int64 instanceUID) const
         return false;
 
     FItemData data;
-    return GetItemData(items[idx].itemId, data) && data.bStackable;
+	return GetItemData(items[idx].itemId, data) && WindlessStack::CanSplit(items[idx].currentStackCount, 1, data.bStackable);
 }
 
 bool UInventoryComponent::RotateItem(int64 instanceUID)
@@ -1500,10 +1498,7 @@ int32 UInventoryComponent::GetMaxEquipCount(FName itemId) const
     if (!GetItemData(itemId, data) || data.category != EItemCategory::EIC_Consumable)
         return 0;
 
-    if (data.maxEquipCount > 0)
-        return data.maxEquipCount;
-
-    return data.bStackable ? FMath::Max(1, data.maxStack) : 1;
+	return WindlessStack::ResolveMaxEquipCount(data.maxEquipCount, data.maxStack, data.bStackable);
 }
 
 EBodyPart UInventoryComponent::GetAutoTargetPart(int64 instanceUID) const
@@ -1794,19 +1789,6 @@ int32 UInventoryComponent::FindEquippedIndex(EEquipSlot slot) const
     return INDEX_NONE;
 }
 
-int32 UInventoryComponent::FindStackableIndex(FName itemId, int32 maxStack) const
-{
-    for (int32 i = 0; i < items.Num(); ++i)
-    {
-        if (!items[i].bIsEquipped &&
-            items[i].quickSlot == EQuickSlot::EQS_None &&
-            items[i].itemId == itemId &&
-            items[i].currentStackCount < maxStack)
-                return i;
-    }
-    return INDEX_NONE;
-}
-
 int32 UInventoryComponent::FindInstanceAtCell(int32 x, int32 y) const
 {
 	if (!grid.IsInside(x, y))
@@ -2036,13 +2018,7 @@ bool UInventoryComponent::IsInjuryCureData(const FItemData& data)
 
 int32 UInventoryComponent::GetCarryLimitFromData(const FItemData& data) const
 {
-    if (data.carryLimit > 0)
-        return data.carryLimit;
-
-    if (IsInjuryCureData(data))
-        return FMath::Max(0, defaultInjuryCureCarryLimit);
-
-    return 0;
+	return WindlessStack::ResolveCarryLimit(data.carryLimit, IsInjuryCureData(data), defaultInjuryCureCarryLimit);
 }
 
 void UInventoryComponent::NotifyCarryLimitBlocked(const FItemData& data, int32 addedCount) const

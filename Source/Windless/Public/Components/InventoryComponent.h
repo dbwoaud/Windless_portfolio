@@ -5,6 +5,7 @@
 #include "Items/ItemTypes.h"
 #include "Items/InventoryGrid.h"
 #include "Items/EquipSlotRules.h"
+#include "Items/StackRules.h"
 #include "Characters/BodyPartTypes.h"
 #include "Save/WindlessSaveTypes.h"
 #include "InventoryComponent.generated.h"
@@ -341,7 +342,6 @@ private:
 	/* 인스턴스 탐색 */
 	int32 FindInstanceIndex(int64 instanceUID) const; // UID로 items 배열 인덱스를 찾는 함수
 	int32 FindEquippedIndex(EEquipSlot slot) const; // 특정 슬롯에 장착된 인스턴스 인덱스를 찾는 함수
-	int32 FindStackableIndex(FName itemId, int32 maxStack) const; // 중첩 여유가 있는 동일 아이템 인덱스를 찾는 함수
 	int32 FindInstanceAtCell(int32 x, int32 y) const; // 특정 셀을 점유한 인스턴스 인덱스를 찾는 함수
 
 

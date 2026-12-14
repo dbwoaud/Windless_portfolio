@@ -6,6 +6,7 @@
 #include "Items/InventoryGrid.h"
 #include "Items/EquipSlotRules.h"
 #include "Items/StackRules.h"
+#include "Items/Effects/ItemEffectRegistry.h"
 #include "Characters/BodyPartTypes.h"
 #include "Save/WindlessSaveTypes.h"
 #include "InventoryComponent.generated.h"
@@ -39,8 +40,6 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Inventory|QuickSlot")
 	FName recoveryItemId = TEXT("Cons_HPPortion01"); // 회복 슬롯에 주는 아이템 행 (이름과 수치는 [미정])
-
-	TWeakObjectPtr<AActor> shiningStone; // 놓여 있는 빛나는 돌 (한 번에 하나, D-52)
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Add")
 	bool AddItem(const FItemData& data, int32 quantity = 1); // 원본 데이터로 아이템을 추가하는 함수
@@ -356,6 +355,7 @@ private:
 	bool ApplyConsumableEffect(const FItemData& data, EBodyPart targetPart = EBodyPart::EBP_None, int64 instanceUID = 0); // 소비 아이템 효과를 적용하는 함수
 	void RecalculateEquipmentStats(); // 장착 장비의 보정치 합계를 재계산하는 함수
 
+	FItemEffectRegistry effectRegistry; // 효과 종류별 처리 객체
 	float totalAttackBonus = 0.f;   // 장비 공격력 보정 합계
 	float totalLimbHPBonus = 0.f;   // 장비 부위 생명력 보정 합계
 

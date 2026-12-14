@@ -1,8 +1,6 @@
 ﻿#include "Components/InventoryComponent.h"
 #include "Components/AttributeComponent.h"
 #include "Components/BodyPartComponent.h"
-#include "Components/RepairComponent.h"
-#include "Level/ChaosZoneVolume.h"
 #include "Items/Database/ItemDatabaseSubsystem.h"
 #include "Windless/DebugMacro.h"
 #include "GameFramework/Actor.h"
@@ -1858,113 +1856,8 @@ WindlessEquip::EHandOccupant UInventoryComponent::GetHandOccupant(EEquipSlot slo
 
 bool UInventoryComponent::ApplyConsumableEffect(const FItemData& data, EBodyPart targetPart, int64 instanceUID)
 {
-    bool bApplied = false;
-
-    switch (data.effectType)
-    {
-        case EItemEffect::EIE_HealHP:
-        {
-            if (ownerBodyParts)
-            {
-                const EBodyPart part = (targetPart != EBodyPart::EBP_None) ? targetPart : ownerBodyParts->GetLowestHealthPart();
-                if (part != EBodyPart::EBP_None)
-                    bApplied = ownerBodyParts->HealPart(part, data.effectAmount);
-            }
-            else if (ownerAttributes)
-            {
-                ownerAttributes->Heal(data.effectAmount);
-                bApplied = true;
-            }
-            break;
-        }
-
-        case EItemEffect::EIE_CureInjury:
-        {
-            if (ownerBodyParts && targetPart != EBodyPart::EBP_None)
-                bApplied = ownerBodyParts->CurePartInjury(targetPart, data.targetInjury);
-            break;
-        }
-
-        case EItemEffect::EIE_RevivePart:
-        {
-            if (ownerBodyParts && targetPart != EBodyPart::EBP_None)
-            {
-                if (ownerBodyParts->IsInSaveZone())
-                    bApplied = ownerBodyParts->RevivePart(targetPart, 0.5f);
-            }
-            break;
-        }
-
-        case EItemEffect::EIE_RecoverChaos:
-            if (ownerAttributes)
-            {
-                ownerAttributes->RecoverChaos(data.effectAmount);
-                bApplied = true;
-            }
-            break;
-
-        case EItemEffect::EIE_BodyHeat:
-            if (ownerAttributes) 
-            {
-                ownerAttributes->ApplyTimedBodyHeat(data.effectAmount, data.effectDuration);
-                bApplied = true;
-            }
-            break;
-
-        case EItemEffect::EIE_GiveMoney:
-            // AddMoney((int64)data.effectAmount);
-            bApplied = true;
-            break;
-        
-        case EItemEffect::EIE_RepairTool:
-        {
-            URepairComponent* repairComp = GetOwner() ? GetOwner()->FindComponentByClass<URepairComponent>() : nullptr;
-            if (!repairComp || instanceUID == 0)
-                break;
-
-            int64 worstUID = 0;
-            float worstRatio = 1.f;
-            for (const FRepairTargetEntry& target : repairComp->GetRepairTargets())
-            {
-                if (target.requiredCharge <= 0.f || target.maxDurability <= 0.f)
-                    continue;
-
-                const float ratio = target.currentDurability / target.maxDurability;
-                if (ratio < worstRatio)
-                {
-                    worstRatio = ratio;
-                    worstUID = target.instanceUID;
-                }
-            }
-
-            if (worstUID != 0)
-                bApplied = repairComp->RepairWithTool(instanceUID, worstUID);
-            break;
-        }
-
-        case EItemEffect::EIE_SpawnObject: // 빛나는 돌: 발밑에 빛 구역을 놓음 (D-37, D-52)
-        {
-            AActor* owner = GetOwner();
-            AChaosZoneVolume* stone = owner ? GetWorld()->SpawnActor<AChaosZoneVolume>(owner->GetActorLocation(), FRotator::ZeroRotator) : nullptr;
-            if (!stone)
-                break;
-
-            if (shiningStone.IsValid()) // 한 번에 하나
-                shiningStone->Destroy();
-
-            // ponytail: 반경 3 m를 상자(한 변 6 m)로 근사. 구가 필요하면 구 컴포넌트로 바꾼다
-            stone->InitAsLight(0.f, 300.f);
-            stone->SetLifeSpan(data.effectDuration > 0.f ? data.effectDuration : 60.f);
-            shiningStone = stone;
-            bApplied = true;
-            break;
-        }
-
-        default:
-            // TODO(후속): 투척/인챈트/탐지는 각 시스템 완성 후 effectPayload 로 라우팅 (DEV-14)
-            break;
-    }
-    return bApplied;
+	const FItemEffectContext context{ data, targetPart, instanceUID, GetOwner(), ownerAttributes.Get(), ownerBodyParts.Get() };
+	return effectRegistry.Apply(context);
 }
 
 void UInventoryComponent::RecalculateEquipmentStats()

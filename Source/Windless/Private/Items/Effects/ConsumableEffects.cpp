@@ -25,12 +25,22 @@ bool FHealHPEffect::Apply(const FItemEffectContext& context)
 	return false;
 }
 
+bool FHealHPEffect::CanApplyToPart(const FPartStatus& status) const
+{
+	return !status.bDisabled && status.health < status.maxHealth;
+}
+
 bool FCureInjuryEffect::Apply(const FItemEffectContext& context)
 {
 	if (!context.bodyParts || context.targetPart == EBodyPart::EBP_None)
 		return false;
 
 	return context.bodyParts->CurePartInjury(context.targetPart, context.data.targetInjury);
+}
+
+bool FCureInjuryEffect::CanApplyToPart(const FPartStatus& status) const
+{
+	return status.bHasItemInjury;
 }
 
 bool FRevivePartEffect::Apply(const FItemEffectContext& context)
@@ -42,6 +52,11 @@ bool FRevivePartEffect::Apply(const FItemEffectContext& context)
 		return false;
 
 	return context.bodyParts->RevivePart(context.targetPart, reviveHealthRatio);
+}
+
+bool FRevivePartEffect::CanApplyToPart(const FPartStatus& status) const
+{
+	return status.bDisabled;
 }
 
 bool FRecoverChaosEffect::Apply(const FItemEffectContext& context)

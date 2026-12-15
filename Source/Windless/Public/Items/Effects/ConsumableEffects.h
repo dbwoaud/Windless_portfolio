@@ -12,6 +12,9 @@ class FHealHPEffect final : public FItemEffect
 {
 public:
 	virtual bool Apply(const FItemEffectContext& context) override;
+	virtual bool TargetsBodyPart() const override { return true; }
+	virtual bool CanApplyToPart(const FPartStatus& status) const override;
+	virtual bool PrefersMostDamagedPart() const override { return true; }
 };
 
 /* 부상 치료 효과 */
@@ -19,6 +22,8 @@ class FCureInjuryEffect final : public FItemEffect
 {
 public:
 	virtual bool Apply(const FItemEffectContext& context) override;
+	virtual bool TargetsBodyPart() const override { return true; }
+	virtual bool CanApplyToPart(const FPartStatus& status) const override;
 };
 
 /* 부위 부활 효과 */
@@ -26,6 +31,8 @@ class FRevivePartEffect final : public FItemEffect
 {
 public:
 	virtual bool Apply(const FItemEffectContext& context) override;
+	virtual bool TargetsBodyPart() const override { return true; }
+	virtual bool CanApplyToPart(const FPartStatus& status) const override;
 
 private:
 	float reviveHealthRatio = 0.5f; // 부활 시 체력 회복 비율

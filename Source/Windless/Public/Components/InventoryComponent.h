@@ -354,7 +354,7 @@ private:
 	/* 효과/스탯 */
 	bool ApplyConsumableEffect(const FItemData& data, EBodyPart targetPart = EBodyPart::EBP_None, int64 instanceUID = 0); // 소비 아이템 효과를 적용하는 함수
 	void RecalculateEquipmentStats(); // 장착 장비의 보정치 합계를 재계산하는 함수
-
+	FPartStatus ReadPartStatus(EBodyPart part, const FItemData& data) const; // 아이템 대상의 부위 상태를 읽는 함수
 	FItemEffectRegistry effectRegistry; // 효과 종류별 처리 객체
 	float totalAttackBonus = 0.f;   // 장비 공격력 보정 합계
 	float totalLimbHPBonus = 0.f;   // 장비 부위 생명력 보정 합계

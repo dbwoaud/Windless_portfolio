@@ -288,13 +288,9 @@ bool UInventoryComponent::UseItemOnPart(int64 instanceUID, EBodyPart targetPart)
     if (!GetItemData(items[idx].itemId, data) || data.category != EItemCategory::EIC_Consumable)
         return false;
 
-    const bool bPartEffect =
-        data.effectType == EItemEffect::EIE_HealHP ||
-        data.effectType == EItemEffect::EIE_CureInjury ||
-        data.effectType == EItemEffect::EIE_RevivePart;
-
-    if (!bPartEffect)
-        return UseItem(instanceUID);
+	const FItemEffect* effect = effectRegistry.Find(data.effectType);
+	if (!effect || !effect->TargetsBodyPart())
+		return UseItem(instanceUID);
 
     if (!ApplyConsumableEffect(data, targetPart, instanceUID))
         return false;
@@ -318,47 +314,32 @@ bool UInventoryComponent::CanUseItemOnPart(int64 instanceUID, EBodyPart targetPa
 
 void UInventoryComponent::GetUsableBodyParts(int64 instanceUID, TArray<EBodyPart>& outParts) const
 {
-    outParts.Reset();
+	outParts.Reset();
 
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE || !ownerBodyParts)
-        return;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE || !ownerBodyParts)
+		return;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || data.category != EItemCategory::EIC_Consumable)
-        return;
+	FItemData data;
+	if (!GetItemData(items[idx].itemId, data) || data.category != EItemCategory::EIC_Consumable)
+		return;
 
-    static const EBodyPart allParts[] = 
-    {
-        EBodyPart::EBP_Head,    EBodyPart::EBP_Chest,
-        EBodyPart::EBP_LeftArm, EBodyPart::EBP_RightArm,
-        EBodyPart::EBP_LeftLeg, EBodyPart::EBP_RightLeg 
-    };
+	const FItemEffect* effect = effectRegistry.Find(data.effectType);
+	if (!effect || !effect->TargetsBodyPart())
+		return;
 
-    for (const EBodyPart part : allParts)
-    {
-        switch (data.effectType)
-        {
-            case EItemEffect::EIE_CureInjury:
-                if (ownerBodyParts->IsPartInjured(part, data.targetInjury))
-                    outParts.Add(part);
-                break;
+	static const EBodyPart allParts[] =
+	{
+		EBodyPart::EBP_Head,    EBodyPart::EBP_Chest,
+		EBodyPart::EBP_LeftArm, EBodyPart::EBP_RightArm,
+		EBodyPart::EBP_LeftLeg, EBodyPart::EBP_RightLeg
+	};
 
-            case EItemEffect::EIE_RevivePart:
-                if (ownerBodyParts->IsPartDisabled(part))
-                    outParts.Add(part);
-                break;
-
-            case EItemEffect::EIE_HealHP:
-                if (!ownerBodyParts->IsPartDisabled(part) &&
-                    ownerBodyParts->GetPartHealth(part) < ownerBodyParts->GetPartMaxHealth(part))
-                    outParts.Add(part);
-                break;
-
-            default:
-                break;
-        }
-    }
+	for (const EBodyPart part : allParts)
+	{
+		if (effect->CanApplyToPart(ReadPartStatus(part, data)))
+			outParts.Add(part);
+	}
 }
 
 bool UInventoryComponent::RequiresBodyPartSelection(int64 instanceUID) const
@@ -1509,8 +1490,9 @@ EBodyPart UInventoryComponent::GetAutoTargetPart(int64 instanceUID) const
     if (!GetItemData(items[idx].itemId, data))
         return EBodyPart::EBP_None;
 
-    if (data.effectType == EItemEffect::EIE_HealHP)
-        return ownerBodyParts ? ownerBodyParts->GetLowestHealthPart() : EBodyPart::EBP_None;
+	const FItemEffect* effect = effectRegistry.Find(data.effectType);
+	if (effect && effect->PrefersMostDamagedPart())
+		return ownerBodyParts ? ownerBodyParts->GetLowestHealthPart() : EBodyPart::EBP_None;
 
     if (!data.bRequiresBodyPart)
         return EBodyPart::EBP_None;
@@ -1900,6 +1882,19 @@ void UInventoryComponent::RecalculateEquipmentStats()
             ownerBodyParts->SetEquipmentMaxHealthBonus(part, partBonus.FindRef(part));
         }
     }
+}
+
+FPartStatus UInventoryComponent::ReadPartStatus(EBodyPart part, const FItemData& data) const
+{
+	FPartStatus status;
+	if (!ownerBodyParts)
+		return status;
+
+	status.bDisabled = ownerBodyParts->IsPartDisabled(part);
+	status.bHasItemInjury = ownerBodyParts->IsPartInjured(part, data.targetInjury);
+	status.health = ownerBodyParts->GetPartHealth(part);
+	status.maxHealth = ownerBodyParts->GetPartMaxHealth(part);
+	return status;
 }
 
 bool UInventoryComponent::IsInjuryCureData(const FItemData& data)

@@ -36,8 +36,8 @@ class WINDLESS_API UAttributeComponent : public UActorComponent
 
 public:	
 	UAttributeComponent();
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	
+
 	/* 생명력 */
 	void InitializeHealth(float newMaxHealth); // 생명력을 초기화하는 함수
 	void ReceiveDamage(float damage); // 대미지를 입어 생명력을 소모하는 함수

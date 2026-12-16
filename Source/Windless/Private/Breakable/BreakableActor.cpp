@@ -25,11 +25,6 @@ void ABreakableActor::BeginPlay()
 	Super::BeginPlay();
 }
 
-void ABreakableActor::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
-}
-
 void ABreakableActor::GetHit_Implementation(const FVector& impactPoint, AActor* hitter)
 {
 	if (bBroken) // 이미 파괴되었으면 무시

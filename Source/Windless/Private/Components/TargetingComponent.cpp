@@ -13,7 +13,7 @@
 UTargetingComponent::UTargetingComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
-	PrimaryComponentTick.TickInterval = 0.f;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 
 	TargetObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
 	VisibilityTraceChannel = UEngineTypes::ConvertToTraceType(ECC_Visibility);
@@ -22,9 +22,6 @@ UTargetingComponent::UTargetingComponent()
 void UTargetingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (!PlayerController && WindlessCharacter)
-		PlayerController = Cast<APlayerController>(WindlessCharacter->GetController());
-
 	if (!bLockActive)
 		return;
 
@@ -101,6 +98,9 @@ void UTargetingComponent::BeginPlay()
 
 void UTargetingComponent::FindAndLockTarget()
 {
+	if (!PlayerController && WindlessCharacter)
+		PlayerController = Cast<APlayerController>(WindlessCharacter->GetController());
+
 	if (!WindlessCharacter || !PlayerController)
 		return;
 
@@ -125,6 +125,7 @@ void UTargetingComponent::SetLockTarget(AActor* newTarget)
 	lostSightTime = 0.f;
 	ShowLockOnMarker(newTarget);
 	OnTargetChanged.Broadcast(CurrentTarget);
+	SetComponentTickEnabled(true);
 }
 
 void UTargetingComponent::BreakLock(const TCHAR* reason)
@@ -139,6 +140,7 @@ void UTargetingComponent::BreakLock(const TCHAR* reason)
 
 	UE_LOG(LogWindless, Log, TEXT("[락온] 해제 (%s)"), reason);
 	OnTargetChanged.Broadcast(nullptr);
+	SetComponentTickEnabled(false);
 }
 
 void UTargetingComponent::CollectCandidates(TArray<AActor*>& OutCandidates) const

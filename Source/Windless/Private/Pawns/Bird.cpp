@@ -9,7 +9,7 @@
 
 ABird::ABird()
 {
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
 	capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
 	capsule->SetCapsuleHalfHeight(20.f);
 	capsule->SetCapsuleRadius(15.f);
@@ -26,11 +26,6 @@ ABird::ABird()
 	viewCamera->SetupAttachment(springArm);
 
 	AutoPossessPlayer = EAutoReceiveInput::Player0;
-}
-
-void ABird::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
 }
 
 void ABird::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)

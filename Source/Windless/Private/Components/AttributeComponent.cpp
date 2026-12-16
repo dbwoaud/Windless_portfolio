@@ -8,11 +8,6 @@ UAttributeComponent::UAttributeComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
-void UAttributeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
-{
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-}
-
 void UAttributeComponent::InitializeHealth(float newMaxHealth)
 {
 	if (newMaxHealth <= 0.f)

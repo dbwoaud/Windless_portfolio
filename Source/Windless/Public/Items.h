@@ -44,6 +44,7 @@ protected:
 
 	/* 상태 */
 	EItemState itemState = EItemState::EIS_Hovering; // 아이템 상태
+	void SetItemState(EItemState newState); // 아이템 상태를 설정하는 함수
 
 
 	/* 연출 */

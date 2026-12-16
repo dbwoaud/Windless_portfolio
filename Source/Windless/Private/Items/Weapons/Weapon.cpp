@@ -34,7 +34,7 @@ AWeapon::AWeapon()
 
 void AWeapon::Equip(USceneComponent* inParent, FName inSocketName, AActor* newOwner, APawn* newInstigator)
 {
-	itemState = EItemState::EIS_Equipped;
+	SetItemState(EItemState::EIS_Equipped);
 	SetOwner(newOwner); // 무기의 소유자를 설정하는 함수
 	SetInstigator(newInstigator); // 무기 데미지와 이벤트의 책임자를 설정하는 함수
 	AttachMeshToSocket(inParent, inSocketName);

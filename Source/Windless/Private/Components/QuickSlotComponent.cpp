@@ -14,14 +14,17 @@
 UQuickSlotComponent::UQuickSlotComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
-	PrimaryComponentTick.bStartWithTickEnabled = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
 void UQuickSlotComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (activeQuickSlot == EQuickSlot::EQS_None)
+	{
+		SetComponentTickEnabled(false);
 		return;
+	}
 
 	holdTime += DeltaTime;
 
@@ -90,6 +93,7 @@ void UQuickSlotComponent::HandleSlotPressed(EQuickSlot quickSlot)
 
 	activeQuickSlot = quickSlot;
 	holdTime = 0.f;
+	SetComponentTickEnabled(true);
 }
 
 void UQuickSlotComponent::HandleSlotReleased(EQuickSlot quickSlot)
@@ -303,6 +307,7 @@ void UQuickSlotComponent::SwapPendingItem(EQuickSlot quickSlot)
 		return;
 
 	activeQuickSlot = quickSlot;
+	SetComponentTickEnabled(true);
 
 	TArray<EBodyPart> usableParts;
 	inventory->GetUsableBodyParts(uid, usableParts);

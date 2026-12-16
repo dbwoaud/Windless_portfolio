@@ -15,7 +15,6 @@ class WINDLESS_API ABreakableActor : public AActor, public IHitInterface
 	
 public:	
 	ABreakableActor();
-	virtual void Tick(float DeltaTime) override; 
 	virtual void GetHit_Implementation(const FVector& impactPoint, AActor* hitter) override; // 피격 시 실행되는 함수(IHitInterface 오버라이드)
 	void SpawnTreasureItem(UWorld* world); // 파괴 시 보물 아이템을 생성하는 함수
 

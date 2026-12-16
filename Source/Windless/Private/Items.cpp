@@ -36,6 +36,8 @@ void AItems::BeginPlay()
 	Super::BeginPlay();
 	sphere->OnComponentBeginOverlap.AddDynamic(this, &AItems::OnSphereBeginOverlap);
 	sphere->OnComponentEndOverlap.AddDynamic(this, &AItems::OnSphereEndOverlap);
+
+	SetActorTickEnabled(itemState == EItemState::EIS_Hovering);
 }
 
 void AItems::OnSphereBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
@@ -50,6 +52,12 @@ void AItems::OnSphereEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor
 	IPickupInterface* pickupInterface = Cast<IPickupInterface>(OtherActor);
 	if (pickupInterface)
 		pickupInterface->SetOverlappingItem(nullptr);
+}
+
+void AItems::SetItemState(EItemState newState)
+{
+	itemState = newState;
+	SetActorTickEnabled(itemState == EItemState::EIS_Hovering);
 }
 
 void AItems::SpawnPickupEffect()

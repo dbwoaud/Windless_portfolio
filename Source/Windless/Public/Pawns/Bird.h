@@ -19,7 +19,6 @@ class WINDLESS_API ABird : public APawn
 
 public:
 	ABird();
-	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override; // 향상된 입력 기능을 사용하기 위한 함수
 
 protected:

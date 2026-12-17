@@ -5,6 +5,7 @@
 #include "Enemy/AI/EnemyAISettings.h"
 #include "Enemy/AI/EnemyAttackHit.h"
 #include "Enemy/AI/EnemyReach.h"
+#include "Enemy/AI/EnemyStateRules.h" 
 #include "AIController.h"
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
@@ -200,18 +201,7 @@ bool AEnemy::IsDead() const
 
 bool AEnemy::IsInCombat() const
 {
-	switch (enemyState)
-	{
-	case EEnemyState::EES_Chasing:
-	case EEnemyState::EES_Attacking:
-	case EEnemyState::EES_Engaged:
-	case EEnemyState::EES_Staggered:
-		return true;
-	case EEnemyState::EES_Searching:
-		return bHesitating;
-	default:
-		return false;
-	}
+	return EnemyStateRules::IsCombatState(enemyState, bHesitating);
 }
 
 void AEnemy::UpdateIdle(float DeltaTime)
@@ -392,7 +382,7 @@ void AEnemy::EngageTarget(AActor* target, bool bRollEncounter)
 
 	if (bRollEncounter)
 	{
-		if (FMath::FRand() > encounterImmediateChance)
+		if (EnemyStateRules::ShouldHesitateOnEncounter(FMath::FRand(), encounterImmediateChance))
 		{
 			const float waitTime = FMath::RandRange(encounterHesitateMin, encounterHesitateMax);
 			UE_LOG(LogWindless, Log, TEXT("[AI] %s 조우 반응: 관망 후 접근 (%.1f초)"), *GetName(), waitTime);
@@ -510,12 +500,10 @@ bool AEnemy::ShouldGiveUpChase() const
 	if (!combatTarget)
 		return true;
 
-	if (bForcedChase)
-		return false;
-
-	const bool bTooFarFromTarget = FVector::Dist(GetActorLocation(), combatTarget->GetActorLocation()) > chaseGiveUpDistance;
-	const bool bTooFarFromHome = FVector::Dist(GetActorLocation(), homeLocation) > leashDistance;
-	return bTooFarFromTarget || bTooFarFromHome;
+	return EnemyStateRules::ShouldGiveUpChase(
+		FVector::Dist(GetActorLocation(), combatTarget->GetActorLocation()),
+		FVector::Dist(GetActorLocation(), homeLocation),
+		chaseGiveUpDistance, leashDistance, bForcedChase);
 }
 
 bool AEnemy::CanReengageWhileReturning() const
@@ -524,8 +512,10 @@ bool AEnemy::CanReengageWhileReturning() const
 	if (!target)
 		return false;
 
-	return FVector::Dist(GetActorLocation(), homeLocation) <= leashDistance
-		&& FVector::Dist(target->GetActorLocation(), homeLocation) <= leashDistance;
+	return EnemyStateRules::CanReengageWhileReturning(
+		FVector::Dist(GetActorLocation(), homeLocation),
+		FVector::Dist(target->GetActorLocation(), homeLocation),
+		leashDistance);
 }
 
 bool AEnemy::IsWithin(const AActor* target, float radius) const
@@ -657,11 +647,8 @@ bool AEnemy::ChooseWanderLocation(FVector& outLocation) const
 
 AActor* AEnemy::ChooseNextPatrolTarget()
 {
-	if (patrolTargets.Num() == 0)
-		return nullptr;
-
-	patrolIndex = (patrolIndex + 1) % patrolTargets.Num(); // 정해진 경로를 순서대로 순찰
-	return patrolTargets[patrolIndex];
+	patrolIndex = EnemyStateRules::NextPatrolIndex(patrolIndex, patrolTargets.Num());
+	return patrolTargets.IsValidIndex(patrolIndex) ? patrolTargets[patrolIndex] : nullptr;
 }
 
 bool AEnemy::CanAttack()
@@ -1260,28 +1247,12 @@ UPlayerAISignal* AEnemy::GetTargetSignals() const
 	return combatTarget ? combatTarget->FindComponentByClass<UPlayerAISignal>() : nullptr;
 }
 
-bool AEnemy::ShouldAlwaysRefreshPose() const
-{
-	switch (enemyState)
-	{
-	case EEnemyState::EES_NoState:
-	case EEnemyState::EES_Idle:
-	case EEnemyState::EES_Patrolling:
-	case EEnemyState::EES_Returning:
-	case EEnemyState::EES_Dead:
-		return false; // 비전투(몽타주만 갱신)
-
-	default:
-		return true;  // 전투(몽타주와 뼈를 함께 갱신)
-	}
-}
-
 void AEnemy::UpdateAnimTickMode()
 {
 	if (!GetMesh())
 		return;
 
-	GetMesh()->VisibilityBasedAnimTickOption = ShouldAlwaysRefreshPose()
+	GetMesh()->VisibilityBasedAnimTickOption = EnemyStateRules::ShouldAlwaysRefreshPose(enemyState)
 		? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones
 		: EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
 }

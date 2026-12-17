@@ -103,28 +103,28 @@ protected:
 private:
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere)
-	UHealthBarComponent* healthBarWidget; // 체력바 컴포넌트
+	TObjectPtr<UHealthBarComponent> healthBarWidget; // 체력바 컴포넌트
 
 	UPROPERTY(VisibleAnywhere)
-	UEnemyPerceptionComponent* perception; // 감지 컴포넌트
+	TObjectPtr<UEnemyPerceptionComponent> perception; // 감지 컴포넌트
 
 	UPROPERTY(VisibleAnywhere)
-	UWeakPointComponent* weakPoints; // 약점 부위 컴포넌트
+	TObjectPtr<UWeakPointComponent> weakPoints; // 약점 부위 컴포넌트
 
 	UPROPERTY(VisibleAnywhere)
-	UEnemyAttackRunner* attackRunner; // 공격 실행기 컴포넌트
+	TObjectPtr<UEnemyAttackRunner> attackRunner; // 공격 실행기 컴포넌트
 
 	UPROPERTY(VisibleAnywhere)
-	UEnemyActionSelector* actionSelector; // 행동 선택기 컴포넌트
+	TObjectPtr<UEnemyActionSelector> actionSelector; // 행동 선택기 컴포넌트
 
 	UPROPERTY(VisibleAnywhere)
-	UEnemyInterruptComponent* interrupt; // 끼어들기 컴포넌트
+	TObjectPtr<UEnemyInterruptComponent> interrupt; // 끼어들기 컴포넌트
 
 	UPROPERTY(VisibleAnywhere)
-	UEnemyCardMover* cardMover; // 비공격 카드 실행기 컴포넌트
+	TObjectPtr<UEnemyCardMover> cardMover; // 비공격 카드 실행기 컴포넌트
 
 	UPROPERTY()
-	AAIController* enemyController; // 적 AI 컨트롤러
+	TObjectPtr<AAIController> enemyController; // 적 AI 컨트롤러
 
 
 	/* 초기화 */
@@ -350,7 +350,6 @@ private:
 
 
 	/* 애니메이션 갱신 최적화 */
-	bool ShouldAlwaysRefreshPose() const; // 화면 밖에서도 뼈를 갱신해야 하는 상태인지 확인하는 함수
 	void UpdateAnimTickMode(); // 상태에 따라 화면 밖 애니메이션 갱신 방식을 바꾸는 함수
 
 

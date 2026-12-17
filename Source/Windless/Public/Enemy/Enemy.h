@@ -349,6 +349,11 @@ private:
 	bool bFellToDeath = false; // 낙사 여부
 
 
+	/* 애니메이션 갱신 최적화 */
+	bool ShouldAlwaysRefreshPose() const; // 화면 밖에서도 뼈를 갱신해야 하는 상태인지 확인하는 함수
+	void UpdateAnimTickMode(); // 상태에 따라 화면 밖 애니메이션 갱신 방식을 바꾸는 함수
+
+
 	/* 디버그용 */
 	UPROPERTY(EditInstanceOnly, Category = "AI|Debug")
 	FName debugForcedAttackId = NAME_None; // 실행할 공격

@@ -86,6 +86,7 @@ void AEnemy::DebugForceNextCard(EEnemyCard card)
 void AEnemy::BeginPlay()
 {
 	BuildHitPipeline();
+	UpdateAnimTickMode();
 	ResolveArchetypeData();
 	if (attributes && archetypeData)
 		attributes->InitializeHealth(archetypeData->maxHP);
@@ -187,6 +188,7 @@ void AEnemy::SetEnemyState(EEnemyState newState)
 	}
 
 	enemyState = newState;
+	UpdateAnimTickMode();
 }
 
 bool AEnemy::IsDead() const
@@ -1254,6 +1256,32 @@ void AEnemy::RecordAttackResult()
 UPlayerAISignal* AEnemy::GetTargetSignals() const
 {
 	return combatTarget ? combatTarget->FindComponentByClass<UPlayerAISignal>() : nullptr;
+}
+
+bool AEnemy::ShouldAlwaysRefreshPose() const
+{
+	switch (enemyState)
+	{
+	case EEnemyState::EES_NoState:
+	case EEnemyState::EES_Idle:
+	case EEnemyState::EES_Patrolling:
+	case EEnemyState::EES_Returning:
+	case EEnemyState::EES_Dead:
+		return false; // 비전투(몽타주만 갱신)
+
+	default:
+		return true;  // 전투(몽타주와 뼈를 함께 갱신)
+	}
+}
+
+void AEnemy::UpdateAnimTickMode()
+{
+	if (!GetMesh())
+		return;
+
+	GetMesh()->VisibilityBasedAnimTickOption = ShouldAlwaysRefreshPose()
+		? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones
+		: EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
 }
 
 void AEnemy::OnEndured()

@@ -751,8 +751,8 @@ bool AEnemy::UsesDataAttacks() const
 
 void AEnemy::StartDataAttack()
 {
-	int32 index = attackData.IsValidIndex(pendingAttackIndex) ? pendingAttackIndex : FMath::RandRange(0, attackData.Num() - 1);
-	pendingAttackIndex = INDEX_NONE;
+	int32 index = attackData.IsValidIndex(cardState.pendingAttackIndex) ? cardState.pendingAttackIndex : FMath::RandRange(0, attackData.Num() - 1);
+	cardState.pendingAttackIndex = INDEX_NONE;
 	if (!debugForcedAttackId.IsNone())
 	{
 		const int32 forcedIndex = attackDataIds.IndexOfByKey(debugForcedAttackId);
@@ -762,9 +762,7 @@ void AEnemy::StartDataAttack()
 			UE_LOG(LogWindless, Warning, TEXT("[AI] %s 시험용 고정 공격 %s가 원형 공격 목록에 없음(무작위로 실행)"), *GetName(), *debugForcedAttackId.ToString());
 	}
 
-	bAttackTouched = false;
-	bAttackLanded = false;
-	bCurrentAttackHeavy = attackData[index]->attackClass == EEnemyAttackClass::EATC_Heavy;
+	lastAttack.Begin(attackData[index]->attackClass == EEnemyAttackClass::EATC_Heavy);
 
 	if (!attackRunner->StartAttack(*attackData[index], attackDataIds[index], combatTarget, GetCombatTurnRate()))
 		FinishAttackSequence();
@@ -907,13 +905,13 @@ void AEnemy::GetHit_Implementation(const FVector& impactPoint, AActor* hitter)
 void AEnemy::OnDealtWeaponHit()
 {
 	Super::OnDealtWeaponHit();
-	bAttackTouched = true;
+	lastAttack.bTouched = true;
 }
 
 void AEnemy::OnWeaponHitLanded()
 {
 	Super::OnWeaponHitLanded();
-	bAttackLanded = true;
+	lastAttack.bLanded = true;
 }
 
 void AEnemy::HandleDamage(float damageAmount)
@@ -1017,22 +1015,22 @@ bool AEnemy::UsesCardSelection() const
 
 void AEnemy::UpdateCardCombat(float DeltaTime)
 {
-	if (!bCardRunning)
+	if (!cardState.bRunning)
 	{
 		SelectNextCard();
 		return;
 	}
 
-	if (!bGlaring && CheckPlayerSignals())
+	if (!cardState.bGlaring && CheckPlayerSignals())
 		return;
 
 	/* 노려보기 중 경로가 다시 생기면 바로 재교전 */
-	if (bGlaring)
+	if (cardState.bGlaring)
 	{
-		glareRecheckTimer -= DeltaTime;
-		if (glareRecheckTimer <= 0.f)
+		cardState.glareRecheckTimer -= DeltaTime;
+		if (cardState.glareRecheckTimer <= 0.f)
 		{
-			glareRecheckTimer = 0.5f;
+			cardState.glareRecheckTimer = 0.5f;
 			UNavigationPath* path = nullptr;
 			if (combatTarget && !IsTargetFalling() && JudgeTargetReach(BuildCardContext(), path) == EEnemyReach::EER_Reachable)
 			{
@@ -1046,10 +1044,10 @@ void AEnemy::UpdateCardCombat(float DeltaTime)
 	if (cardMover->UpdateCard(DeltaTime))
 		return;
 
-	bCardRunning = false;
-	if (bGlaring)
+	cardState.bRunning = false;
+	if (cardState.bGlaring)
 	{
-		bGlaring = false;
+		cardState.bGlaring = false;
 		StartReturn(TEXT("노려보기 끝"));
 	}
 }
@@ -1064,7 +1062,7 @@ void AEnemy::SelectNextCard()
 	}
 
 	if (UPlayerAISignal* signals = GetTargetSignals())
-		seenSignalSerial = signals->GetEventSerial();
+		cardState.seenSignalSerial = signals->GetEventSerial();
 
 	const FEnemyCardContext context = BuildCardContext();
 	if (TryStartGlare(context))
@@ -1075,11 +1073,11 @@ void AEnemy::SelectNextCard()
 
 void AEnemy::EndCurrentCard()
 {
-	bGlaring = false;
-	if (!bCardRunning)
+	cardState.bGlaring = false;
+	if (!cardState.bRunning)
 		return;
 
-	bCardRunning = false;
+	cardState.bRunning = false;
 	if (cardMover)
 		cardMover->StopCard();
 }
@@ -1108,9 +1106,9 @@ bool AEnemy::TryStartGlare(const FEnemyCardContext& context)
 	const float glareTime = settings ? settings->glareTime : 4.f;
 	cardMover->StartGlare(combatTarget, bMoveFirst ? path->PathPoints.Last() : start, bMoveFirst, glareTime);
 
-	currentCard = EEnemyCard::EC_Rest;
-	bCardRunning = true;
-	bGlaring = true;
+	cardState.card = EEnemyCard::EC_Rest;
+	cardState.bRunning = true;
+	cardState.bGlaring = true;
 	UE_LOG(LogWindless, Log, TEXT("[AI] %s 도달 불가(%s, 직선 %.1fm, 경로 %.1fm)(%s %.0f초 노려보기)"), *GetName(),
 		EnemyReach::GetReachName(reach), straight, pathLength, bMoveFirst ? TEXT("가장 가까운 지점에서") : TEXT("제자리에서"), glareTime);
 	return true;
@@ -1175,7 +1173,7 @@ void AEnemy::ExecuteCardChoice(const FEnemyCardChoice& choice)
 	if (attackData.IsValidIndex(choice.attackIndex))
 	{
 		StopMovement();
-		pendingAttackIndex = choice.attackIndex;
+		cardState.pendingAttackIndex = choice.attackIndex;
 		BeginAttackSequence();
 		return;
 	}
@@ -1188,18 +1186,18 @@ void AEnemy::ExecuteCardChoice(const FEnemyCardChoice& choice)
 		cardMover->StartCard(card, combatTarget);
 	}
 
-	currentCard = card;
-	bCardRunning = true;
+	cardState.card = card;
+	cardState.bRunning = true;
 	actionSelector->NotifyCardStarted(card);
 }
 
 bool AEnemy::CheckPlayerSignals()
 {
 	UPlayerAISignal* signals = GetTargetSignals();
-	if (!signals || signals->GetEventSerial() == seenSignalSerial)
+	if (!signals || signals->GetEventSerial() == cardState.seenSignalSerial)
 		return false;
 
-	seenSignalSerial = signals->GetEventSerial();
+	cardState.seenSignalSerial = signals->GetEventSerial();
 	const EPlayerAIState signal = signals->GetLastEvent();
 
 	const FEnemyCardContext context = BuildCardContext();
@@ -1209,16 +1207,16 @@ bool AEnemy::CheckPlayerSignals()
 	const UEnemyAISettings* settings = UEnemyAISettings::Get();
 	const float interval = settings ? settings->signalReselectInterval : 0.5f;
 	const uint8 key = static_cast<uint8>(signal);
-	const float* lastTime = signalReselectTime.Find(key);
+	const float* lastTime = cardState.signalReselectTime.Find(key);
 	if (lastTime && GetNow() - *lastTime < interval)
 		return false;
 
-	signalReselectTime.Add(key, GetNow());
+	cardState.signalReselectTime.Add(key, GetNow());
 
-	UE_LOG(LogWindless, Log, TEXT("[AI] %s 즉시 다시 고르기(%s, %s 하던 중)"), *GetName(), EnemyCardScore::GetPlayerStateName(signal), EnemyCardScore::GetCardName(currentCard));
+	UE_LOG(LogWindless, Log, TEXT("[AI] %s 즉시 다시 고르기(%s, %s 하던 중)"), *GetName(), EnemyCardScore::GetPlayerStateName(signal), EnemyCardScore::GetCardName(cardState.card));
 	const FEnemyCardChoice choice = actionSelector->Select(context);
 
-	if (!attackData.IsValidIndex(choice.attackIndex) && choice.card == currentCard)
+	if (!attackData.IsValidIndex(choice.attackIndex) && choice.card == cardState.card)
 	{
 		UE_LOG(LogWindless, Log, TEXT("[AI] %s 같은 카드라 하던 행동 유지"), *GetName());
 		return false;
@@ -1234,10 +1232,9 @@ void AEnemy::RecordAttackResult()
 	if (!UsesCardSelection())
 		return;
 
-	if (bAttackLanded)
-		actionSelector->RecordLastAct(bCurrentAttackHeavy ? EEnemyLastAct::ELA_HeavyHit : EEnemyLastAct::ELA_LightHit);
-	else if (!bAttackTouched)
-		actionSelector->RecordLastAct(EEnemyLastAct::ELA_Whiff); // 아무것도 닿지 않음 = 플레이어가 범위를 벗어남
+	EEnemyLastAct lastAct;
+	if (lastAttack.TryGetLastAct(lastAct))
+		actionSelector->RecordLastAct(lastAct);
 	else
 		UE_LOG(LogWindless, Log, TEXT("[카드] %s 공격이 가드나 무적에 막힘"), *GetName());
 }

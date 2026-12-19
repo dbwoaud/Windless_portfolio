@@ -5,6 +5,7 @@
 #include "Characters/CharacterTypes.h"
 #include "Characters/DamagePipeline.h"
 #include "Enemy/AI/EnemyAIProfile.h"
+#include "Enemy/AI/EnemyCombatRuntime.h"
 #include "Engine/DataTable.h"
 #include "Enemy.generated.h"
 
@@ -296,18 +297,10 @@ private:
 	void EndCurrentCard(); // 공격이 아닌 카드를 끝내는 함수
 	bool TryStartGlare(const FEnemyCardContext& context); // 노려보기를 시작하는 함수
 	bool IsTargetFalling() const; // 대상이 공중에 있는지 확인하는 함수
-
-	EEnemyCard currentCard = EEnemyCard::EC_Rest; // 실행 중인 카드
-	bool bCardRunning = false; // 공격이 아닌 카드 실행 여부
 	EEnemyReach JudgeTargetReach(const FEnemyCardContext& context, UNavigationPath*& outPath); // 대상까지 도달 가능한지 판정하는 함수
-	float glareRecheckTimer = 0.f; // 노려보기 중 경로 재확인 타이머
-	bool bGlaring = false; // 노려보기 여부
-	int32 pendingAttackIndex = INDEX_NONE; // 선택기가 고른 공격 인덱스
-	int32 seenSignalSerial = 0; // 마지막으로 확인한 플레이어 신호 번호
-	bool bAttackTouched = false; // 공격이 닿았는지 여부
-	bool bAttackLanded = false; // 공격에 대미지를 입었는지 여부
-	bool bCurrentAttackHeavy = false; // 강공격 여부
-	TMap<uint8, float> signalReselectTime; // 신호별 마지막 즉시 다시 고르기 시각
+
+	FEnemyCardRuntime cardState; // 카드 진행 상태
+	FEnemyAttackOutcome lastAttack; // 공격 1회 결과
 
 	
 	/* AI 설정(신호) */

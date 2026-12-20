@@ -6,6 +6,7 @@
 #include "Characters/DamagePipeline.h"
 #include "Enemy/AI/EnemyAIProfile.h"
 #include "Enemy/AI/EnemyCombatRuntime.h"
+#include "Enemy/AI/EnemyAttackRules.h"
 #include "Engine/DataTable.h"
 #include "Enemy.generated.h"
 
@@ -189,6 +190,7 @@ private:
 	void ApplyAttackHitData(); // 무기에 공격 데이터를 적용하는 함수
 	float GetAttackRadius() const; // 공격 사거리를 반환하는 함수
 	float GetCombatTurnRate() const; // 전투 회전 속도를 반환하는 함수
+	EEnemyAttackMode attackMode = EEnemyAttackMode::MontageCombo; // 공격 방식
 
 
 	/* 경직 */

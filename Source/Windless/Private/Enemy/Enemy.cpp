@@ -5,7 +5,8 @@
 #include "Enemy/AI/EnemyAISettings.h"
 #include "Enemy/AI/EnemyAttackHit.h"
 #include "Enemy/AI/EnemyReach.h"
-#include "Enemy/AI/EnemyStateRules.h" 
+#include "Enemy/AI/EnemyStateRules.h"
+#include "Enemy/AI/EnemyAttackRules.h"
 #include "AIController.h"
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
@@ -102,6 +103,12 @@ void AEnemy::BeginPlay()
 
 void AEnemy::InitializeEnemy()
 {
+	const bool bHasDataAttacks = attackRunner && attackData.Num() > 0;
+	if (actionSelector && archetypeData && bHasDataAttacks)
+		actionSelector->Setup(*archetypeData, profile, attackData, attackDataIds);
+
+	attackMode = EnemyAttackRules::ResolveAttackMode(bHasDataAttacks, actionSelector && actionSelector->IsReady());
+
 	enemyController = Cast<AAIController>(GetController());
 	homeLocation = GetActorLocation();
 	homeRotation = GetActorRotation();
@@ -118,9 +125,6 @@ void AEnemy::InitializeEnemy()
 		attackRunner->onHitboxChanged.BindUObject(this, &AEnemy::SetAttackHitbox);
 		attackRunner->onAttackFinished.BindUObject(this, &AEnemy::OnDataAttackFinished);
 	}
-
-	if (actionSelector && archetypeData && UsesDataAttacks())
-		actionSelector->Setup(*archetypeData, profile, attackData, attackDataIds);
 
 	if (cardMover && archetypeData)
 	{
@@ -681,13 +685,10 @@ void AEnemy::BeginAttackSequence()
 	if (interrupt && interrupt->ConsumeStaggerRecovered())
 		UE_LOG(LogWindless, Log, TEXT("[AI] %s 경직 회복 직후 보정 1회 사용(뒤로 빠지기 x2, 공격 묶음 x0.5)"), *GetName());
 
-	if (UsesDataAttacks())
-		comboHitsRemaining = 1;
-	else
-		comboHitsRemaining = FMath::RandRange(FMath::Min(minComboHits, maxComboHits), maxComboHits);
-
+	comboHitsRemaining = EnemyAttackRules::ResolveComboHits(UsesDataAttacks(), minComboHits, maxComboHits, FMath::FRand());
 	UE_LOG(LogWindless, Log, TEXT("[AI] %s 공격 개시 (%s)"), *GetName(),
 		UsesDataAttacks() ? TEXT("데이터 공격") : *FString::Printf(TEXT("콤보 %d타"), comboHitsRemaining));
+	
 	Attack();
 }
 
@@ -735,7 +736,9 @@ void AEnemy::FinishAttackSequence()
 {
 	comboHitsRemaining = 0;
 
-	const float restTime = (UsesDataAttacks() && archetypeData) ? archetypeData->minAttackInterval : attackCooldown;
+	const float restTime = EnemyAttackRules::ResolveRestTime(UsesDataAttacks(), archetypeData != nullptr,
+		archetypeData ? archetypeData->minAttackInterval : 0.f, attackCooldown);
+
 	nextAttackTime = GetNow() + restTime;
 	if (actionSelector)
 		actionSelector->NotifyAttackCompleted();
@@ -746,7 +749,7 @@ void AEnemy::FinishAttackSequence()
 
 bool AEnemy::UsesDataAttacks() const
 {
-	return attackRunner && attackData.Num() > 0;
+	return attackMode != EEnemyAttackMode::MontageCombo;
 }
 
 void AEnemy::StartDataAttack()
@@ -818,18 +821,12 @@ void AEnemy::ApplyAttackHitData()
 
 float AEnemy::GetAttackRadius() const
 {
-	if (!UsesDataAttacks())
-		return attackRadius;
-
 	float maxRange = 0.f;
 	for (const FEnemyAttackRow* attack : attackData)
 		maxRange = FMath::Max(maxRange, attack->GetRange());
 
-	if (maxRange <= 0.f)
-		return attackRadius;
-
-	const float engageRange = (archetypeData && archetypeData->preferredRange > 0.f) ? FMath::Min(archetypeData->preferredRange, maxRange) : maxRange;
-	return engageRange * 100.f;
+	return EnemyAttackRules::ComputeEngageRange(UsesDataAttacks(), maxRange,
+		archetypeData ? archetypeData->preferredRange : 0.f, attackRadius);
 }
 
 float AEnemy::GetCombatTurnRate() const
@@ -1010,7 +1007,7 @@ void AEnemy::ApplyArchetypeWeakPoints()
 
 bool AEnemy::UsesCardSelection() const
 {
-	return actionSelector && actionSelector->IsReady() && UsesDataAttacks();
+	return attackMode == EEnemyAttackMode::CardSelection;
 }
 
 void AEnemy::UpdateCardCombat(float DeltaTime)

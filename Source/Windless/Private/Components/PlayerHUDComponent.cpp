@@ -5,9 +5,10 @@
 #include "Components/QuickSlotComponent.h"
 #include "Components/MaintenanceComponent.h"
 #include "Components/PlayerSaveComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "HUD/WindlessHUD.h"
 #include "HUD/WindlessOverlay.h"
-#include "GameFramework/PlayerController.h"
+#include "UI/ViewModel/PlayerStatusViewModel.h"
 
 UPlayerHUDComponent::UPlayerHUDComponent()
 {
@@ -27,15 +28,11 @@ void UPlayerHUDComponent::Initialize(APlayerController* playerController)
 	if (!overlay)
 		return;
 
+	RefreshStatus();
+	overlay->BindStatusViewModel(statusViewModel);
+
 	if (bodyParts)
 		bodyParts->BroadcastAllParts();
-
-	if (attributes)
-	{
-		overlay->SetStaminaBarPercent(1.f);
-		overlay->SetChaosBarPercent(attributes->GetChaosPercent());
-		overlay->SetMoltStones(attributes->GetMoltStones());
-	}
 
 	RefreshQuickSlots();
 }
@@ -79,6 +76,8 @@ void UPlayerHUDComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
+	statusViewModel = NewObject<UPlayerStatusViewModel>(this);
+
 	AActor* owner = GetOwner();
 	if (!owner)
 		return;
@@ -114,24 +113,23 @@ void UPlayerHUDComponent::BeginPlay()
 
 void UPlayerHUDComponent::HandleBodyPartChanged(EBodyPart part, float healthPercent, bool bInjured, bool bDisabled)
 {
-	if (!overlay)
-		return;
+	if (statusViewModel && bodyParts)
+		statusViewModel->SetHealthPercent(bodyParts->GetTotalHealthPercent());
 
-	overlay->UpdateBodyPart(part, healthPercent, bInjured, bDisabled);
-	if (bodyParts)
-		overlay->SetHealthBarPercent(bodyParts->GetTotalHealthPercent());
+	if (overlay)
+		overlay->UpdateBodyPart(part, healthPercent, bInjured, bDisabled);
 }
 
 void UPlayerHUDComponent::HandleChaosStateChanged(EChaosState newState)
 {
-	if (overlay)
-		overlay->SetChaosBarColor(newState);
+	if (statusViewModel)
+		statusViewModel->SetChaosState(newState);
 }
 
 void UPlayerHUDComponent::HandleMoltingChanged(int32 newLevel, float expPercent)
 {
-	if (overlay && attributes)
-		overlay->SetMoltStones(attributes->GetMoltStones());
+	if (statusViewModel && attributes)
+		statusViewModel->SetMoltStones(attributes->GetMoltStones());
 }
 
 void UPlayerHUDComponent::HandleQuickSlotChanged(EQuickSlot quickSlot)
@@ -151,19 +149,34 @@ void UPlayerHUDComponent::HandleMaintenanceStateChanged(bool bInMaintenance)
 		overlay->SetRenderOpacity(bInMaintenance ? 0.f : 1.f);
 }
 
-void UPlayerHUDComponent::RefreshGauges()
+void UPlayerHUDComponent::RefreshStatus()
 {
-	if (!overlay)
+	if (!statusViewModel)
 		return;
 
 	if (attributes)
 	{
-		overlay->SetStaminaBarPercent(attributes->GetStaminaPercent());
-		overlay->SetChaosBarPercent(attributes->GetChaosPercent());
-		overlay->SetStaminaLockRatio(attributes->GetStaminaLockRatio());
+		statusViewModel->SetStaminaPercent(attributes->GetStaminaPercent());
+		statusViewModel->SetStaminaLockRatio(attributes->GetStaminaLockRatio());
+		statusViewModel->SetChaosPercent(attributes->GetChaosPercent());
+		statusViewModel->SetChaosState(attributes->GetChaosState());
+		statusViewModel->SetMoltStones(attributes->GetMoltStones());
 	}
 
-	if (quickSlots)
+	if (bodyParts)
+		statusViewModel->SetHealthPercent(bodyParts->GetTotalHealthPercent());
+}
+
+void UPlayerHUDComponent::RefreshGauges()
+{
+	if (statusViewModel && attributes)
+	{
+		statusViewModel->SetStaminaPercent(attributes->GetStaminaPercent());
+		statusViewModel->SetChaosPercent(attributes->GetChaosPercent());
+		statusViewModel->SetStaminaLockRatio(attributes->GetStaminaLockRatio());
+	}
+
+	if (overlay && quickSlots)
 	{
 		for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
 		{

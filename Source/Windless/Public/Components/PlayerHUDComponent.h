@@ -8,15 +8,13 @@
 
 class APlayerController;
 class UWindlessOverlay;
+class UPlayerStatusViewModel;
 class UAttributeComponent;
 class UBodyPartComponent;
 class UInventoryComponent;
 class UQuickSlotComponent;
 enum class EChaosState : uint8;
 
-/*
- * 플레이어 HUD 갱신 컴포넌트
- */
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class WINDLESS_API UPlayerHUDComponent : public UActorComponent
 {
@@ -58,6 +56,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UQuickSlotComponent> quickSlots = nullptr; // 퀵슬롯 컴포넌트
 
+	UPROPERTY()
+	TObjectPtr<UPlayerStatusViewModel> statusViewModel = nullptr; // 플레이어 상태 뷰모델
+
 
 	/* 이벤트 핸들러 */
 	UFUNCTION()
@@ -79,6 +80,7 @@ private:
 	void HandleMaintenanceStateChanged(bool bInMaintenance); // 정비 상태를 갱신하는 함수
 
 
-	/* 게이지 */
+	/* UI 갱신 */
+	void RefreshStatus(); // 현재 플레이어의 모든 상태를 갱신하는 함수
 	void RefreshGauges(); // 스태미나, 혼돈, 퀵슬롯 쿨타임 게이지를 갱신하는 함수
 };

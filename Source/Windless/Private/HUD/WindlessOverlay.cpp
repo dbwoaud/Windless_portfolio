@@ -1,76 +1,23 @@
 ﻿#include "HUD/WindlessOverlay.h"
-#include "HUD/BossHealthBarWidget.h"
-#include "UI/QuickSlot/QuickSlotBarWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/Widget.h"
-#include "Components/AttributeComponent.h"
+#include "HUD/BossHealthBarWidget.h"
+#include "UI/QuickSlot/QuickSlotBarWidget.h"
+#include "UI/ViewModel/PlayerStatusViewModel.h"
 
-void UWindlessOverlay::SetHealthBarPercent(float percent)
+void UWindlessOverlay::BindStatusViewModel(UPlayerStatusViewModel* viewModel)
 {
-	if (healthProgressBar)
-		healthProgressBar->SetPercent(percent);
-}
+	if (statusViewModel)
+		statusViewModel->onFieldChanged.Remove(statusChangedHandle);
 
-void UWindlessOverlay::SetStaminaBarPercent(float percent)
-{
-	if (staminaProgressBar)
-		staminaProgressBar->SetPercent(percent);
-}
-
-void UWindlessOverlay::SetStaminaLockRatio(float ratio)
-{
-	if (staminaLockBar)
-		staminaLockBar->SetPercent(ratio);
-}
-
-void UWindlessOverlay::SetMoltStones(int32 moltStone)
-{
-	if (moltStoneCountText)
-	{
-		const FString moltStoneString = FString::Printf(TEXT("%d"), moltStone);
-		const FText moltStoneText = FText::FromString(moltStoneString);
-		moltStoneCountText->SetText(moltStoneText);
-	}
-}
-
-void UWindlessOverlay::SetChaosBarPercent(float percent)
-{
-	if (chaosProgressBar)
-		chaosProgressBar->SetPercent(percent);
-}
-
-void UWindlessOverlay::SetChaosBarColor(EChaosState state)
-{
-	if (!chaosProgressBar)
+	statusViewModel = viewModel;
+	statusChangedHandle.Reset();
+	if (!statusViewModel)
 		return;
 
-	FLinearColor color;
-	switch (state)
-	{
-		case EChaosState::ECS_Collapse1: 
-			color = FLinearColor(0.9f, 0.5f, 0.1f, 1.f); // 주황
-			break;
-		case EChaosState::ECS_Collapse2: 
-			color = FLinearColor(0.9f, 0.2f, 0.1f, 1.f); // 적주황
-			break; 
-		case EChaosState::ECS_Collapse3: 
-			color = FLinearColor(0.7f, 0.0f, 0.0f, 1.f); // 진홍
-			break;
-		case EChaosState::ECS_Awakening1: 
-			color = FLinearColor(0.2f, 0.6f, 0.9f, 1.f); // 하늘
-			break;
-		case EChaosState::ECS_Awakening2: 
-			color = FLinearColor(0.1f, 0.4f, 0.9f, 1.f); // 청
-			break;
-		case EChaosState::ECS_Awakening3: 
-			color = FLinearColor(0.2f, 0.1f, 0.8f, 1.f); // 남보라
-			break;
-		default:
-			color = FLinearColor(0.6f, 0.6f, 0.6f, 1.f); // 회색
-			break;
-	}
-	chaosProgressBar->SetFillColorAndOpacity(color);
+	statusChangedHandle = statusViewModel->onFieldChanged.AddUObject(this, &UWindlessOverlay::HandleStatusChanged);
+	statusViewModel->BroadcastAll();
 }
 
 void UWindlessOverlay::UpdateBodyPart(EBodyPart part, float percent, bool bInjured, bool bDisabled)
@@ -100,7 +47,7 @@ void UWindlessOverlay::UpdateBodyPart(EBodyPart part, float percent, bool bInjur
 			return;
 	}
 
-	if (!bar) // 해당되는 부위 체력 바가 없으면 무시
+	if (!bar)
 		return;
 
 	bar->SetPercent(percent);
@@ -165,6 +112,48 @@ void UWindlessOverlay::ClearQuickSlots()
 		quickSlotBar->ClearAllSlots();
 }
 
+void UWindlessOverlay::HandleStatusChanged(uint8 field)
+{
+	if (!statusViewModel)
+		return;
+
+	switch (static_cast<EPlayerStatusField>(field))
+	{
+	case EPlayerStatusField::Health:
+		if (healthProgressBar)
+			healthProgressBar->SetPercent(statusViewModel->GetHealthPercent());
+		break;
+
+	case EPlayerStatusField::Stamina:
+		if (staminaProgressBar)
+			staminaProgressBar->SetPercent(statusViewModel->GetStaminaPercent());
+		break;
+
+	case EPlayerStatusField::StaminaLock:
+		if (staminaLockBar)
+			staminaLockBar->SetPercent(statusViewModel->GetStaminaLockRatio());
+		break;
+
+	case EPlayerStatusField::Chaos:
+		if (chaosProgressBar)
+			chaosProgressBar->SetPercent(statusViewModel->GetChaosPercent());
+		break;
+
+	case EPlayerStatusField::ChaosState:
+		if (chaosProgressBar)
+			chaosProgressBar->SetFillColorAndOpacity(statusViewModel->GetChaosColor());
+		break;
+
+	case EPlayerStatusField::MoltStones:
+		if (moltStoneCountText)
+			moltStoneCountText->SetText(statusViewModel->GetMoltStonesText());
+		break;
+
+	default:
+		break;
+	}
+}
+
 void UWindlessOverlay::SetHealthBarColor(bool bDisabled, bool bInjured, UProgressBar* bar)
 {
 	FLinearColor color;
@@ -173,7 +162,7 @@ void UWindlessOverlay::SetHealthBarColor(bool bDisabled, bool bInjured, UProgres
 	else if (bInjured)
 		color = FLinearColor(1.f, 0.85f, 0.1f, 1.f); // 부상: 노랑
 	else
-		color = FLinearColor(0.f, 1.f, 0.f, 1.f); // 정상 :초록
+		color = FLinearColor(0.f, 1.f, 0.f, 1.f); // 정상: 초록
 
 	bar->SetFillColorAndOpacity(color);
 }

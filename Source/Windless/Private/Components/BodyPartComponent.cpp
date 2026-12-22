@@ -531,6 +531,8 @@ void UBodyPartComponent::SetEquipmentMaxHealthBonus(EBodyPart part, float bonus)
 
     UE_LOG(LogWindless, Log, TEXT("[부위체력] %d : 최대 %.0f (장비 +%.0f), 현재 %.0f"),
         (int32)part, state->maxHealth, bonus, state->health);
+
+	BroadcastPart(part);
 }
 
 void UBodyPartComponent::ApplyLevelToParts(int32 level)

@@ -14,7 +14,7 @@ class UPlayerActionStateComponent;
 class UPlayerInventoryUIComponent;
 class UInventoryComponent;
 class UItemCastComponent;
-class UBodyPartComponent;
+class UPlayerHUDComponent;
 class UBodyPartRadialWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnQuickSlotHighlightChanged, EQuickSlot, quickSlot);
@@ -73,7 +73,6 @@ private:
 	void OpenRadial(EQuickSlot quickSlot); // 방사형 부위 선택 UI를 출력하는 함수
 	void CloseRadial(); // 방사형 UI를 제거하고 입력을 게임플레이로 반환하는 함수
 	void SwapPendingItem(EQuickSlot quickSlot); // 라디얼 유지 상태에서 사용 대상 아이템만 교체하는 함수
-	void RefreshSectorStatus(); // 모든 섹터의 체력/부상 표시를 갱신하는 함수
 
 
 	/* 부위 선택 연산 */
@@ -101,7 +100,7 @@ private:
 	TObjectPtr<UInventoryComponent> inventory = nullptr; // 소유 인벤토리 컴포넌트
 
 	UPROPERTY()
-	TObjectPtr<UBodyPartComponent> bodyParts = nullptr; // 소유 부위 컴포넌트
+	TObjectPtr<UPlayerHUDComponent> playerHUD = nullptr; // 플레이어 HUD 컴포넌트
 
 	UPROPERTY()
 	TObjectPtr<UItemCastComponent> itemCast = nullptr; // 소유 아이템 시전 컴포넌트

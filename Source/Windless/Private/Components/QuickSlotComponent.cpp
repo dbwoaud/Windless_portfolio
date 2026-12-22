@@ -2,7 +2,7 @@
 #include "Components/PlayerActionStateComponent.h"
 #include "Components/PlayerInventoryUIComponent.h"
 #include "Components/InventoryComponent.h"
-#include "Components/BodyPartComponent.h"
+#include "Components/PlayerHUDComponent.h"
 #include "Components/ItemCastComponent.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/Character.h"
@@ -197,7 +197,7 @@ void UQuickSlotComponent::BeginPlay()
 	if (character)
 	{
 		inventory = character->FindComponentByClass<UInventoryComponent>();
-		bodyParts = character->FindComponentByClass<UBodyPartComponent>();
+		playerHUD = character->FindComponentByClass<UPlayerHUDComponent>();
 		itemCast = character->FindComponentByClass<UItemCastComponent>();
 		actionStates = character->FindComponentByClass<UPlayerActionStateComponent>();
 		inventoryUI = character->FindComponentByClass<UPlayerInventoryUIComponent>();
@@ -267,7 +267,8 @@ void UQuickSlotComponent::OpenRadial(EQuickSlot quickSlot)
 
 	radialWidget->AddToViewport(50);
 	radialWidget->InitializeRadial(usableParts);
-	RefreshSectorStatus();
+	if (playerHUD)
+		radialWidget->BindBodyStatusViewModel(playerHUD->GetBodyStatusViewModel());
 
 	selectionVector = FVector2D::ZeroVector;
 	bSelectionStarted = false;
@@ -313,37 +314,12 @@ void UQuickSlotComponent::SwapPendingItem(EQuickSlot quickSlot)
 	inventory->GetUsableBodyParts(uid, usableParts);
 
 	if (radialWidget)
-	{
 		radialWidget->InitializeRadial(usableParts);
-		RefreshSectorStatus();
-	}
 
 	OnHighlightChanged.Broadcast(quickSlot);
 	currentPart = EBodyPart::EBP_None;
 	if (radialWidget)
 		radialWidget->UpdateSelection(selectionVector, ResolvePartFromVector());
-}
-
-void UQuickSlotComponent::RefreshSectorStatus()
-{
-	if (!radialWidget || !bodyParts)
-		return;
-
-	static const EBodyPart allParts[] =
-	{
-		EBodyPart::EBP_Head,    EBodyPart::EBP_Chest,
-		EBodyPart::EBP_LeftArm, EBodyPart::EBP_RightArm,
-		EBodyPart::EBP_LeftLeg, EBodyPart::EBP_RightLeg
-	};
-
-	for (const EBodyPart part : allParts)
-	{
-		radialWidget->UpdatePartStatus(
-			part,
-			bodyParts->GetPartHealth(part),
-			bodyParts->GetPartMaxHealth(part),
-			bodyParts->IsPartInjuredAny(part));
-	}
 }
 
 void UQuickSlotComponent::UpdateSelection(float deltaTime)
@@ -387,7 +363,6 @@ void UQuickSlotComponent::UpdateSelection(float deltaTime)
 
 	/* 7) 실시간 UI 갱신 */
 	radialWidget->UpdateSelection(selectionVector, hoveredPart);
-	RefreshSectorStatus();
 }
 
 EBodyPart UQuickSlotComponent::ResolvePartFromVector() const

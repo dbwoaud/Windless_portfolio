@@ -39,10 +39,10 @@ protected:
 	float angularBreakThreshold = 50000.f; // 각 파괴 임계값
 
 	UPROPERTY(EditAnywhere, Category = "Bridge|Settings")
-	int32 breakStartIndex = -1; // ★수정: 붕괴 구간 시작 세그먼트 인덱스
+	int32 breakStartIndex = -1; // 붕괴 구간 시작 세그먼트 인덱스
 
 	UPROPERTY(EditAnywhere, Category = "Bridge|Settings")
-	int32 breakEndIndex = -1;   // ★수정: 붕괴 구간 끝 세그먼트 인덱스
+	int32 breakEndIndex = -1; // 붕괴 구간 끝 세그먼트 인덱스
 
 private:
 	/* 붕괴 설정 */

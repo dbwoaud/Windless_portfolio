@@ -30,6 +30,11 @@ void UPlayerStatusViewModel::SetMoltStones(int32 count)
 	SetField(moltStones, count, EPlayerStatusField::MoltStones);
 }
 
+void UPlayerStatusViewModel::SetHudVisible(bool bVisible)
+{
+	SetField(bHudVisible, bVisible, EPlayerStatusField::HudVisible);
+}
+
 FLinearColor UPlayerStatusViewModel::GetChaosColor() const
 {
 	switch (chaosState)
@@ -54,4 +59,9 @@ FLinearColor UPlayerStatusViewModel::GetChaosColor() const
 FText UPlayerStatusViewModel::GetMoltStonesText() const
 {
 	return FText::FromString(FString::Printf(TEXT("%d"), moltStones));
+}
+
+float UPlayerStatusViewModel::GetHudOpacity() const
+{
+	return bHudVisible ? 1.f : 0.f;
 }

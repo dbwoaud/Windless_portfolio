@@ -9,6 +9,7 @@
 #include "HUD/WindlessHUD.h"
 #include "HUD/WindlessOverlay.h"
 #include "UI/ViewModel/PlayerStatusViewModel.h"
+#include "UI/ViewModel/BodyStatusViewModel.h"
 
 UPlayerHUDComponent::UPlayerHUDComponent()
 {
@@ -23,28 +24,25 @@ void UPlayerHUDComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 void UPlayerHUDComponent::Initialize(APlayerController* playerController)
 {
+	RefreshStatus();
+	if (bodyParts)
+		bodyParts->BroadcastAllParts();
+
 	AWindlessHUD* windlessHUD = playerController ? Cast<AWindlessHUD>(playerController->GetHUD()) : nullptr;
 	overlay = windlessHUD ? windlessHUD->GetWindlessOverlay() : nullptr;
 	if (!overlay)
 		return;
 
-	RefreshStatus();
 	overlay->BindStatusViewModel(statusViewModel);
-
-	if (bodyParts)
-		bodyParts->BroadcastAllParts();
+	overlay->BindBodyStatusViewModel(bodyStatusViewModel);
 
 	RefreshQuickSlots();
 }
 
 void UPlayerHUDComponent::ToggleBodyStatus()
 {
-	if (!overlay)
-		return;
-
-	overlay->ToggleBodyStatus();
-	if (overlay->IsBodyStatusVisible() && bodyParts)
-		bodyParts->BroadcastAllParts();
+	if (bodyStatusViewModel)
+		bodyStatusViewModel->SetPanelVisible(!bodyStatusViewModel->IsPanelVisible());
 }
 
 void UPlayerHUDComponent::RefreshQuickSlots()
@@ -77,6 +75,7 @@ void UPlayerHUDComponent::BeginPlay()
 	Super::BeginPlay();
 
 	statusViewModel = NewObject<UPlayerStatusViewModel>(this);
+	bodyStatusViewModel = NewObject<UBodyStatusViewModel>(this);
 
 	AActor* owner = GetOwner();
 	if (!owner)
@@ -113,11 +112,21 @@ void UPlayerHUDComponent::BeginPlay()
 
 void UPlayerHUDComponent::HandleBodyPartChanged(EBodyPart part, float healthPercent, bool bInjured, bool bDisabled)
 {
-	if (statusViewModel && bodyParts)
-		statusViewModel->SetHealthPercent(bodyParts->GetTotalHealthPercent());
+	if (!bodyParts)
+		return;
 
-	if (overlay)
-		overlay->UpdateBodyPart(part, healthPercent, bInjured, bDisabled);
+	if (bodyStatusViewModel)
+	{
+		FBodyPartView view;
+		view.health = bodyParts->GetPartHealth(part);
+		view.maxHealth = bodyParts->GetPartMaxHealth(part);
+		view.bInjured = bInjured;
+		view.bDisabled = bDisabled;
+		bodyStatusViewModel->SetPart(part, view);
+	}
+
+	if (statusViewModel)
+		statusViewModel->SetHealthPercent(bodyParts->GetTotalHealthPercent());
 }
 
 void UPlayerHUDComponent::HandleChaosStateChanged(EChaosState newState)
@@ -145,8 +154,8 @@ void UPlayerHUDComponent::HandleQuickSlotHighlightChanged(EQuickSlot quickSlot)
 
 void UPlayerHUDComponent::HandleMaintenanceStateChanged(bool bInMaintenance)
 {
-	if (overlay)
-		overlay->SetRenderOpacity(bInMaintenance ? 0.f : 1.f);
+	if (statusViewModel)
+		statusViewModel->SetHudVisible(!bInMaintenance);
 }
 
 void UPlayerHUDComponent::RefreshStatus()

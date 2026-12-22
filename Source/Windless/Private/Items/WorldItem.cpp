@@ -109,7 +109,7 @@ void AWorldItem::Interact_Implementation(AActor* interactor)
 	UE_LOG(LogWindless, Log, TEXT("[월드 아이템] 획득 완료: %s x%d"), *itemId.ToString(), addedCount);
 
 	OnPickedUpBP();
-	if (UPlayerInteractionComponent* interaction = interactor->FindComponentByClass<UPlayerInteractionComponent>()) // ★수정
+	if (UPlayerInteractionComponent* interaction = interactor->FindComponentByClass<UPlayerInteractionComponent>())
 		interaction->UnregisterCandidate(this);
 
 	Destroy();

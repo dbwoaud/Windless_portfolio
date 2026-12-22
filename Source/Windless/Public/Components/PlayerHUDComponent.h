@@ -9,6 +9,7 @@
 class APlayerController;
 class UWindlessOverlay;
 class UPlayerStatusViewModel;
+class UBodyStatusViewModel;
 class UAttributeComponent;
 class UBodyPartComponent;
 class UInventoryComponent;
@@ -59,6 +60,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UPlayerStatusViewModel> statusViewModel = nullptr; // 플레이어 상태 뷰모델
 
+	UPROPERTY()
+	TObjectPtr<UBodyStatusViewModel> bodyStatusViewModel = nullptr; // 부위 상태 뷰모델
+
 
 	/* 이벤트 핸들러 */
 	UFUNCTION()
@@ -83,4 +87,9 @@ private:
 	/* UI 갱신 */
 	void RefreshStatus(); // 현재 플레이어의 모든 상태를 갱신하는 함수
 	void RefreshGauges(); // 스태미나, 혼돈, 퀵슬롯 쿨타임 게이지를 갱신하는 함수
+
+	
+public:
+	/* 변수 Getter 함수 */
+	FORCEINLINE UBodyStatusViewModel* GetBodyStatusViewModel() const { return bodyStatusViewModel; }
 };

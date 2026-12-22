@@ -5,6 +5,7 @@
 #include "HUD/BossHealthBarWidget.h"
 #include "UI/QuickSlot/QuickSlotBarWidget.h"
 #include "UI/ViewModel/PlayerStatusViewModel.h"
+#include "UI/ViewModel/BodyStatusViewModel.h"
 
 void UWindlessOverlay::BindStatusViewModel(UPlayerStatusViewModel* viewModel)
 {
@@ -20,54 +21,18 @@ void UWindlessOverlay::BindStatusViewModel(UPlayerStatusViewModel* viewModel)
 	statusViewModel->BroadcastAll();
 }
 
-void UWindlessOverlay::UpdateBodyPart(EBodyPart part, float percent, bool bInjured, bool bDisabled)
+void UWindlessOverlay::BindBodyStatusViewModel(UBodyStatusViewModel* viewModel)
 {
-	UProgressBar* bar = nullptr;
-	switch (part)
-	{
-		case EBodyPart::EBP_Head:
-			bar = headBar;
-			break;
-		case EBodyPart::EBP_Chest:
-			bar = chestBar;
-			break;
-		case EBodyPart::EBP_LeftArm:
-			bar = leftArmBar;
-			break;
-		case EBodyPart::EBP_RightArm:
-			bar = rightArmBar;
-			break;
-		case EBodyPart::EBP_LeftLeg:
-			bar = leftLegBar;
-			break;
-		case EBodyPart::EBP_RightLeg:
-			bar = rightLegBar;
-			break;
-		default: 
-			return;
-	}
+	if (bodyStatusViewModel)
+		bodyStatusViewModel->onFieldChanged.Remove(bodyStatusChangedHandle);
 
-	if (!bar)
+	bodyStatusViewModel = viewModel;
+	bodyStatusChangedHandle.Reset();
+	if (!bodyStatusViewModel)
 		return;
 
-	bar->SetPercent(percent);
-	SetHealthBarColor(bDisabled, bInjured, bar);
-}
-
-void UWindlessOverlay::ToggleBodyStatus()
-{
-	SetBodyStatusVisible(!IsBodyStatusVisible());
-}
-
-void UWindlessOverlay::SetBodyStatusVisible(bool bVisible)
-{
-	if (bodyStatusPanel)
-		bodyStatusPanel->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-}
-
-bool UWindlessOverlay::IsBodyStatusVisible() const
-{
-	return bodyStatusPanel && bodyStatusPanel->GetVisibility() != ESlateVisibility::Collapsed;
+	bodyStatusChangedHandle = bodyStatusViewModel->onFieldChanged.AddUObject(this, &UWindlessOverlay::HandleBodyStatusChanged);
+	bodyStatusViewModel->BroadcastAll();
 }
 
 void UWindlessOverlay::ShowBossHealthBar(const FText& bossName, float percent)
@@ -154,15 +119,41 @@ void UWindlessOverlay::HandleStatusChanged(uint8 field)
 	}
 }
 
-void UWindlessOverlay::SetHealthBarColor(bool bDisabled, bool bInjured, UProgressBar* bar)
+void UWindlessOverlay::HandleBodyStatusChanged(uint8 field)
 {
-	FLinearColor color;
-	if (bDisabled)
-		color = FLinearColor(0.25f, 0.f, 0.f, 1.f); // 파괴: 빨강
-	else if (bInjured)
-		color = FLinearColor(1.f, 0.85f, 0.1f, 1.f); // 부상: 노랑
-	else
-		color = FLinearColor(0.f, 1.f, 0.f, 1.f); // 정상: 초록
+	if (!bodyStatusViewModel)
+		return;
 
-	bar->SetFillColorAndOpacity(color);
+	// 가시성 변경
+	const EBodyStatusField bodyField = static_cast<EBodyStatusField>(field);
+	if (bodyField == EBodyStatusField::PanelVisible)
+	{
+		if (bodyStatusPanel)
+			bodyStatusPanel->SetVisibility(bodyStatusViewModel->IsPanelVisible() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		return;
+	}
+
+	// 값, 색상, 불투명도 변경
+	const EBodyPart part = UBodyStatusViewModel::GetFieldPart(bodyField);
+	UProgressBar* bar = GetPartBar(part);
+	if (!bar)
+		return;
+
+	const FBodyPartView& view = bodyStatusViewModel->GetPart(part);
+	bar->SetPercent(UBodyStatusViewModel::GetHealthPercent(view));
+	bar->SetFillColorAndOpacity(UBodyStatusViewModel::GetHealthBarColor(view));
+}
+
+UProgressBar* UWindlessOverlay::GetPartBar(EBodyPart part) const
+{
+	switch (part)
+	{
+	case EBodyPart::EBP_Head:     return headBar;
+	case EBodyPart::EBP_Chest:    return chestBar;
+	case EBodyPart::EBP_LeftArm:  return leftArmBar;
+	case EBodyPart::EBP_RightArm: return rightArmBar;
+	case EBodyPart::EBP_LeftLeg:  return leftLegBar;
+	case EBodyPart::EBP_RightLeg: return rightLegBar;
+	default:                      return nullptr;
+	}
 }

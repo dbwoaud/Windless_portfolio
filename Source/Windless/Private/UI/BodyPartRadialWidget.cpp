@@ -1,9 +1,10 @@
 ﻿#include "UI/BodyPartRadialWidget.h"
-#include "UI/QuickSlot/BodyPartSectorWidget.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
-#include "Blueprint/WidgetLayoutLibrary.h"
+#include "UI/QuickSlot/BodyPartSectorWidget.h"
+#include "UI/ViewModel/BodyStatusViewModel.h"
 
 void UBodyPartRadialWidget::InitializeRadial(const TArray<EBodyPart>& usableParts)
 {
@@ -28,6 +29,20 @@ void UBodyPartRadialWidget::InitializeRadial(const TArray<EBodyPart>& usablePart
 	}
 }
 
+void UBodyPartRadialWidget::BindBodyStatusViewModel(UBodyStatusViewModel* viewModel)
+{
+	if (bodyStatusViewModel)
+		bodyStatusViewModel->onFieldChanged.Remove(bodyStatusChangedHandle);
+
+	bodyStatusViewModel = viewModel;
+	bodyStatusChangedHandle.Reset();
+	if (!bodyStatusViewModel)
+		return;
+
+	bodyStatusChangedHandle = bodyStatusViewModel->onFieldChanged.AddUObject(this, &UBodyPartRadialWidget::HandleBodyStatusChanged);
+	bodyStatusViewModel->BroadcastAll();
+}
+
 void UBodyPartRadialWidget::UpdateSelection(const FVector2D& selectionVector, EBodyPart hoveredPart)
 {
 	if (selectionIndicator)
@@ -48,12 +63,6 @@ void UBodyPartRadialWidget::UpdateSelection(const FVector2D& selectionVector, EB
 	lastHoveredPart = hoveredPart;
 }
 
-void UBodyPartRadialWidget::UpdatePartStatus(EBodyPart part, float health, float maxHealth, bool bInjured)
-{
-	if (UBodyPartSectorWidget* sector = GetSectorWidget(part))
-		sector->SetPartStatus(health, maxHealth, bInjured);
-}
-
 bool UBodyPartRadialWidget::IsPartSelectable(EBodyPart part) const
 {
 	return selectableParts.Contains(part);
@@ -63,6 +72,26 @@ void UBodyPartRadialWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	SetIsFocusable(false);
+}
+
+void UBodyPartRadialWidget::NativeDestruct()
+{
+	BindBodyStatusViewModel(nullptr);
+	Super::NativeDestruct();
+}
+
+void UBodyPartRadialWidget::HandleBodyStatusChanged(uint8 field)
+{
+	if (!bodyStatusViewModel)
+		return;
+
+	const EBodyPart part = UBodyStatusViewModel::GetFieldPart(static_cast<EBodyStatusField>(field));
+	UBodyPartSectorWidget* sector = GetSectorWidget(part);
+	if (!sector)
+		return;
+
+	const FBodyPartView& view = bodyStatusViewModel->GetPart(part);
+	sector->SetPartStatus(UBodyStatusViewModel::GetHealthPercent(view), UBodyStatusViewModel::GetHealthText(view), view.bInjured);
 }
 
 UBodyPartSectorWidget* UBodyPartRadialWidget::GetSectorWidget(EBodyPart part) const

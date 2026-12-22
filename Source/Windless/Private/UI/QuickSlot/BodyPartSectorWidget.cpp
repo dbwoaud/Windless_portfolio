@@ -15,15 +15,13 @@ void UBodyPartSectorWidget::SetHighlighted(bool bInHighlighted)
 	RefreshColor();
 }
 
-void UBodyPartSectorWidget::SetPartStatus(float health, float maxHealth, bool bInjured)
+void UBodyPartSectorWidget::SetPartStatus(float percent, const FText& healthText, bool bInjured)
 {
-	const float percent = (maxHealth > 0.f) ? FMath::Clamp(health / maxHealth, 0.f, 1.f) : 0.f;
-
 	if (partHealthBar)
 		partHealthBar->SetPercent(percent);
 
 	if (partHealthText)
-		partHealthText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), FMath::RoundToInt(health), FMath::RoundToInt(maxHealth))));
+		partHealthText->SetText(healthText);
 
 	if (injuryIcon)
 		injuryIcon->SetVisibility(bInjured ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);

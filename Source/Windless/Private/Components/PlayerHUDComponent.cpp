@@ -10,6 +10,7 @@
 #include "HUD/WindlessOverlay.h"
 #include "UI/ViewModel/PlayerStatusViewModel.h"
 #include "UI/ViewModel/BodyStatusViewModel.h"
+#include "UI/ViewModel/QuickSlotViewModel.h"
 
 UPlayerHUDComponent::UPlayerHUDComponent()
 {
@@ -25,18 +26,18 @@ void UPlayerHUDComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 void UPlayerHUDComponent::Initialize(APlayerController* playerController)
 {
 	RefreshStatus();
+	RefreshQuickSlots();
 	if (bodyParts)
 		bodyParts->BroadcastAllParts();
 
-	AWindlessHUD* windlessHUD = playerController ? Cast<AWindlessHUD>(playerController->GetHUD()) : nullptr;
-	overlay = windlessHUD ? windlessHUD->GetWindlessOverlay() : nullptr;
+	const AWindlessHUD* windlessHUD = playerController ? Cast<AWindlessHUD>(playerController->GetHUD()) : nullptr;
+	UWindlessOverlay* overlay = windlessHUD ? windlessHUD->GetWindlessOverlay() : nullptr;
 	if (!overlay)
 		return;
 
 	overlay->BindStatusViewModel(statusViewModel);
 	overlay->BindBodyStatusViewModel(bodyStatusViewModel);
-
-	RefreshQuickSlots();
+	overlay->BindQuickSlotViewModel(quickSlotViewModel);
 }
 
 void UPlayerHUDComponent::ToggleBodyStatus()
@@ -45,37 +46,13 @@ void UPlayerHUDComponent::ToggleBodyStatus()
 		bodyStatusViewModel->SetPanelVisible(!bodyStatusViewModel->IsPanelVisible());
 }
 
-void UPlayerHUDComponent::RefreshQuickSlots()
-{
-	if (!overlay || !inventory)
-		return;
-
-	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
-	{
-		const EQuickSlot quickSlot = (EQuickSlot)i;
-		const int64 uid = inventory->GetQuickSlotInstanceUID(quickSlot);
-
-		if (uid == 0)
-		{
-			overlay->UpdateQuickSlot(quickSlot, nullptr, 0);
-			continue;
-		}
-
-		const FItemInstance inst = inventory->FindInstance(uid);
-		FItemData data;
-		if (!inventory->GetItemData(inst.itemId, data))
-			continue;
-
-		overlay->UpdateQuickSlot(quickSlot, data.icon, inst.currentStackCount);
-	}
-}
-
 void UPlayerHUDComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
 	statusViewModel = NewObject<UPlayerStatusViewModel>(this);
 	bodyStatusViewModel = NewObject<UBodyStatusViewModel>(this);
+	quickSlotViewModel = NewObject<UQuickSlotViewModel>(this);
 
 	AActor* owner = GetOwner();
 	if (!owner)
@@ -148,8 +125,8 @@ void UPlayerHUDComponent::HandleQuickSlotChanged(EQuickSlot quickSlot)
 
 void UPlayerHUDComponent::HandleQuickSlotHighlightChanged(EQuickSlot quickSlot)
 {
-	if (overlay)
-		overlay->SetSelectedQuickSlot(quickSlot);
+	if (quickSlotViewModel)
+		quickSlotViewModel->SetSelectedSlot(quickSlot);
 }
 
 void UPlayerHUDComponent::HandleMaintenanceStateChanged(bool bInMaintenance)
@@ -185,12 +162,37 @@ void UPlayerHUDComponent::RefreshGauges()
 		statusViewModel->SetStaminaLockRatio(attributes->GetStaminaLockRatio());
 	}
 
-	if (overlay && quickSlots)
+	if (quickSlotViewModel && quickSlots)
 	{
 		for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
 		{
 			const EQuickSlot quickSlot = (EQuickSlot)i;
-			overlay->SetQuickSlotCooldown(quickSlot, quickSlots->GetSlotCooldownRatio(quickSlot));
+			quickSlotViewModel->SetCooldownRatio(quickSlot, quickSlots->GetSlotCooldownRatio(quickSlot));
 		}
+	}
+}
+
+void UPlayerHUDComponent::RefreshQuickSlots()
+{
+	if (!quickSlotViewModel || !inventory)
+		return;
+
+	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
+	{
+		const EQuickSlot quickSlot = (EQuickSlot)i;
+		const int64 uid = inventory->GetQuickSlotInstanceUID(quickSlot);
+
+		if (uid == 0)
+		{
+			quickSlotViewModel->SetContent(quickSlot, nullptr, 0);
+			continue;
+		}
+
+		const FItemInstance inst = inventory->FindInstance(uid);
+		FItemData data;
+		if (!inventory->GetItemData(inst.itemId, data))
+			continue;
+
+		quickSlotViewModel->SetContent(quickSlot, data.icon, inst.currentStackCount);
 	}
 }

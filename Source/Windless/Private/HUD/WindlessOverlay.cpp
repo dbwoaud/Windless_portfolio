@@ -9,30 +9,18 @@
 
 void UWindlessOverlay::BindStatusViewModel(UPlayerStatusViewModel* viewModel)
 {
-	if (statusViewModel)
-		statusViewModel->onFieldChanged.Remove(statusChangedHandle);
-
-	statusViewModel = viewModel;
-	statusChangedHandle.Reset();
-	if (!statusViewModel)
-		return;
-
-	statusChangedHandle = statusViewModel->onFieldChanged.AddUObject(this, &UWindlessOverlay::HandleStatusChanged);
-	statusViewModel->BroadcastAll();
+	UWindlessViewModel::Rebind(statusViewModel, viewModel, statusChangedHandle, this, &UWindlessOverlay::HandleStatusChanged);
 }
 
 void UWindlessOverlay::BindBodyStatusViewModel(UBodyStatusViewModel* viewModel)
 {
-	if (bodyStatusViewModel)
-		bodyStatusViewModel->onFieldChanged.Remove(bodyStatusChangedHandle);
+	UWindlessViewModel::Rebind(bodyStatusViewModel, viewModel, bodyStatusChangedHandle, this, &UWindlessOverlay::HandleBodyStatusChanged);
+}
 
-	bodyStatusViewModel = viewModel;
-	bodyStatusChangedHandle.Reset();
-	if (!bodyStatusViewModel)
-		return;
-
-	bodyStatusChangedHandle = bodyStatusViewModel->onFieldChanged.AddUObject(this, &UWindlessOverlay::HandleBodyStatusChanged);
-	bodyStatusViewModel->BroadcastAll();
+void UWindlessOverlay::BindQuickSlotViewModel(UQuickSlotViewModel* viewModel)
+{
+	if (quickSlotBar)
+		quickSlotBar->BindQuickSlotViewModel(viewModel);
 }
 
 void UWindlessOverlay::ShowBossHealthBar(const FText& bossName, float percent)
@@ -51,30 +39,6 @@ void UWindlessOverlay::SetBossHealthPercent(float percent)
 {
 	if (bossHealthBarWidget)
 		bossHealthBarWidget->SetHealthPercent(percent);
-}
-
-void UWindlessOverlay::UpdateQuickSlot(EQuickSlot quickSlot, UTexture2D* icon, int32 count)
-{
-	if (quickSlotBar)
-		quickSlotBar->SetSlotDisplay(quickSlot, icon, FText::GetEmpty(), count);
-}
-
-void UWindlessOverlay::SetQuickSlotCooldown(EQuickSlot quickSlot, float ratio)
-{
-	if (quickSlotBar)
-		quickSlotBar->SetSlotCooldown(quickSlot, ratio);
-}
-
-void UWindlessOverlay::SetSelectedQuickSlot(EQuickSlot quickSlot)
-{
-	if (quickSlotBar)
-		quickSlotBar->SetSelectedSlot(quickSlot);
-}
-
-void UWindlessOverlay::ClearQuickSlots()
-{
-	if (quickSlotBar)
-		quickSlotBar->ClearAllSlots();
 }
 
 void UWindlessOverlay::HandleStatusChanged(uint8 field)
@@ -112,6 +76,10 @@ void UWindlessOverlay::HandleStatusChanged(uint8 field)
 	case EPlayerStatusField::MoltStones:
 		if (moltStoneCountText)
 			moltStoneCountText->SetText(statusViewModel->GetMoltStonesText());
+		break;
+
+	case EPlayerStatusField::HudVisible:
+		SetVisibility(statusViewModel->IsHudVisible() ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 		break;
 
 	default:

@@ -6,31 +6,24 @@
 #include "QuickSlotBarWidget.generated.h"
 
 class UQuickSlotWidget;
+class UQuickSlotViewModel;
 
 UCLASS()
-
 class WINDLESS_API UQuickSlotBarWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
 public:
-	/* 표시 설정 */
-	UFUNCTION(BlueprintCallable, Category = "QuickSlot")
-	void SetSlotDisplay(EQuickSlot quickSlot, UTexture2D* icon, const FText& label, int32 count); // 특정 슬롯의 표시 내용을 설정하는 함수
-
-	UFUNCTION(BlueprintCallable, Category = "QuickSlot")
-	void SetSlotCooldown(EQuickSlot quickSlot, float ratio); // 특정 슬롯의 재사용 대기 표시를 설정하는 함수
-
-	UFUNCTION(BlueprintCallable, Category = "QuickSlot")
-	void SetSelectedSlot(EQuickSlot quickSlot); // 현재 선택 슬롯을 설정하는 함수
-
-	UFUNCTION(BlueprintCallable, Category = "QuickSlot")
-	void ClearAllSlots(); // 모든 슬롯을 비우는 함수
+	/* 뷰모델 */
+	void BindQuickSlotViewModel(UQuickSlotViewModel* viewModel); // 퀵슬롯 뷰모델을 할당하는 함수
 
 protected:
 	virtual void NativeConstruct() override;
+	
 
-	UQuickSlotWidget* GetSlotWidget(EQuickSlot slot) const; // 슬롯 종류에 대응하는 위젯을 반환하는 함수
+	/* 캐시 변수 */
+	UPROPERTY()
+	TObjectPtr<UQuickSlotViewModel> quickSlotViewModel = nullptr; // 퀵슬롯 뷰모델
 
 
 	/* 바인딩 위젯 */
@@ -50,6 +43,14 @@ protected:
 	TObjectPtr<UQuickSlotWidget> consumeSlot4; // 소모품 슬롯 4
 
 
-	/* 캐시 */
-	EQuickSlot selectedSlot = EQuickSlot::EQS_None; // 현재 선택된 슬롯
+	/* 뷰모델 */
+	void HandleQuickSlotFieldChanged(uint8 field); // 퀵슬롯 필드 변경을 처리하는 함수
+
+
+	/* 위젯 */
+	UQuickSlotWidget* GetSlotWidget(EQuickSlot slot) const; // 슬롯 종류에 대응하는 위젯을 반환하는 함수
+
+	
+	/* 델리게이트 */
+	FDelegateHandle quickSlotChangedHandle; // 퀵슬롯 필드 변경 시 실행되는 델리게이트
 };

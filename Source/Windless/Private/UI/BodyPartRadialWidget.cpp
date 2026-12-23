@@ -31,16 +31,7 @@ void UBodyPartRadialWidget::InitializeRadial(const TArray<EBodyPart>& usablePart
 
 void UBodyPartRadialWidget::BindBodyStatusViewModel(UBodyStatusViewModel* viewModel)
 {
-	if (bodyStatusViewModel)
-		bodyStatusViewModel->onFieldChanged.Remove(bodyStatusChangedHandle);
-
-	bodyStatusViewModel = viewModel;
-	bodyStatusChangedHandle.Reset();
-	if (!bodyStatusViewModel)
-		return;
-
-	bodyStatusChangedHandle = bodyStatusViewModel->onFieldChanged.AddUObject(this, &UBodyPartRadialWidget::HandleBodyStatusChanged);
-	bodyStatusViewModel->BroadcastAll();
+	UWindlessViewModel::Rebind(bodyStatusViewModel, viewModel, bodyStatusChangedHandle, this, &UBodyPartRadialWidget::HandleBodyStatusChanged);
 }
 
 void UBodyPartRadialWidget::UpdateSelection(const FVector2D& selectionVector, EBodyPart hoveredPart)

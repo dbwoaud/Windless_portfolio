@@ -72,7 +72,7 @@ void AEnemySpawner::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		if (IsValid(spawnedEnemy))
 		{
-			spawnedEnemy->OnDestroyed.RemoveDynamic(this, &AEnemySpawner::HandleEnemyDeath); // ★추가
+			spawnedEnemy->OnDestroyed.RemoveDynamic(this, &AEnemySpawner::HandleEnemyDeath);
 			spawnedEnemy->Destroy();
 		}
 		spawnedEnemy = nullptr;

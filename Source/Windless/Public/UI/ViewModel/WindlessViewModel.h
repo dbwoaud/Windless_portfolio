@@ -16,6 +16,24 @@ public:
 	void BroadcastAll() const; // 모든 필드 변경을 알리는 함수
 
 
+	/* 구독 */
+	template<typename TViewModel, typename TView>
+	static void Rebind(TObjectPtr<TViewModel>& current, TViewModel* next, FDelegateHandle& handle,
+		TView* view, void (TView::* handler)(uint8)) // 이전 구독을 해제하고 새 뷰모델을 구독하는 함수
+	{
+		if (current)
+			current->onFieldChanged.Remove(handle);
+
+		current = next;
+		handle.Reset();
+		if (!current)
+			return;
+
+		handle = current->onFieldChanged.AddUObject(view, handler);
+		current->BroadcastAll();
+	}
+
+
 	/* 델리게이트 */
 	FOnViewModelFieldChanged onFieldChanged; // 필드 값 변경 시 실행되는 델리게이트
 

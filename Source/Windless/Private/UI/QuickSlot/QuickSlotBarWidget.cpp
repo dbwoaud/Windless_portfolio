@@ -1,43 +1,50 @@
 ﻿#include "UI/QuickSlot/QuickSlotBarWidget.h"
+#include "Engine/Texture2D.h"
 #include "UI/QuickSlot/QuickSlotWidget.h"
+#include "UI/ViewModel/QuickSlotViewModel.h"
 
-void UQuickSlotBarWidget::SetSlotDisplay(EQuickSlot quickSlot, UTexture2D* icon, const FText& label, int32 count)
+void UQuickSlotBarWidget::BindQuickSlotViewModel(UQuickSlotViewModel* viewModel)
 {
-	if (UQuickSlotWidget* widget = GetSlotWidget(quickSlot))
-		widget->SetSlotDisplay(icon, label, count);
-}
-
-void UQuickSlotBarWidget::SetSlotCooldown(EQuickSlot quickSlot, float ratio)
-{
-	if (UQuickSlotWidget* widget = GetSlotWidget(quickSlot))
-		widget->SetCooldownRatio(ratio);
-}
-
-void UQuickSlotBarWidget::SetSelectedSlot(EQuickSlot quickSlot)
-{
-	selectedSlot = quickSlot;
-
-	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
-	{
-		const EQuickSlot current = (EQuickSlot)i;
-		if (UQuickSlotWidget* widget = GetSlotWidget(current))
-			widget->SetSelected(current == quickSlot);
-	}
-}
-
-void UQuickSlotBarWidget::ClearAllSlots()
-{
-	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
-	{
-		if (UQuickSlotWidget* widget = GetSlotWidget((EQuickSlot)i))
-			widget->ClearSlot();
-	}
+	UWindlessViewModel::Rebind(quickSlotViewModel, viewModel, quickSlotChangedHandle, this, &UQuickSlotBarWidget::HandleQuickSlotFieldChanged);
 }
 
 void UQuickSlotBarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	SetSelectedSlot(selectedSlot);
+	if (quickSlotViewModel)
+		quickSlotViewModel->BroadcastAll();
+}
+
+void UQuickSlotBarWidget::HandleQuickSlotFieldChanged(uint8 field)
+{
+	if (!quickSlotViewModel)
+		return;
+
+	const EQuickSlot quickSlot = UQuickSlotViewModel::GetFieldSlot(field);
+	UQuickSlotWidget* widget = GetSlotWidget(quickSlot);
+	if (!widget)
+		return;
+
+	switch (UQuickSlotViewModel::GetFieldKind(field))
+	{
+	case EQuickSlotFieldKind::Content:
+	{
+		const FQuickSlotContent& content = quickSlotViewModel->GetContent(quickSlot);
+		widget->SetSlotDisplay(content.icon, FText::GetEmpty(), content.count);
+		break;
+	}
+
+	case EQuickSlotFieldKind::Cooldown:
+		widget->SetCooldownRatio(quickSlotViewModel->GetCooldownRatio(quickSlot));
+		break;
+
+	case EQuickSlotFieldKind::Selected:
+		widget->SetSelected(quickSlotViewModel->IsSelected(quickSlot));
+		break;
+
+	default:
+		break;
+	}
 }
 
 UQuickSlotWidget* UQuickSlotBarWidget::GetSlotWidget(EQuickSlot slot) const

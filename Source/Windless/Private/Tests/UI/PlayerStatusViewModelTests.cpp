@@ -105,14 +105,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerStatusHudVisibleTest, "Windless.UI.Statu
 	FStatusFieldRecorder recorder;
 	recorder.Watch(viewModel);
 
-	TestEqual(TEXT("기본은 보임"), viewModel->GetHudOpacity(), 1.f);
+	TestTrue(TEXT("기본은 보임"), viewModel->IsHudVisible());
 
 	viewModel->SetHudVisible(true);
 	TestEqual(TEXT("같은 값은 무시"), recorder.fields.Num(), 0);
 
 	viewModel->SetHudVisible(false);
 	TestEqual(TEXT("숨김 알림"), recorder.CountOf(EPlayerStatusField::HudVisible), 1);
-	TestEqual(TEXT("숨김 불투명도"), viewModel->GetHudOpacity(), 0.f);
+	TestFalse(TEXT("숨김 상태"), viewModel->IsHudVisible());
 	return true;
 }
 

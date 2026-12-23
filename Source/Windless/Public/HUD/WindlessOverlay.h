@@ -1,9 +1,8 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "Characters/BodyPartTypes.h"
-#include "Items/QuickSlotTypes.h"
 #include "Blueprint/UserWidget.h"
+#include "Characters/BodyPartTypes.h"
 #include "WindlessOverlay.generated.h"
 
 class UProgressBar;
@@ -13,6 +12,7 @@ class UBossHealthBarWidget;
 class UQuickSlotBarWidget;
 class UPlayerStatusViewModel;
 class UBodyStatusViewModel;
+class UQuickSlotViewModel;
 
 UCLASS()
 class WINDLESS_API UWindlessOverlay : public UUserWidget
@@ -23,19 +23,13 @@ public:
 	/* 뷰모델 */
 	void BindStatusViewModel(UPlayerStatusViewModel* viewModel); // 플레이어 상태 뷰모델을 할당하는 함수
 	void BindBodyStatusViewModel(UBodyStatusViewModel* viewModel); // 부위 상태 뷰모델을 할당하는 함수
+	void BindQuickSlotViewModel(UQuickSlotViewModel* viewModel); // 퀵슬롯 뷰모델을 할당하는 함수
 
 
 	/* 보스 */
 	void ShowBossHealthBar(const FText& bossName, float percent); // 보스 체력 바를 표시하는 함수
 	void HideBossHealthBar(); // 보스 체력 바를 숨기는 함수
 	void SetBossHealthPercent(float percent); // 보스 체력 비율을 설정하는 함수
-
-
-	/* 퀵슬롯 */
-	void UpdateQuickSlot(EQuickSlot quickSlot, UTexture2D* icon, int32 count); // 퀵슬롯 표시 내용을 갱신하는 함수
-	void SetQuickSlotCooldown(EQuickSlot quickSlot, float ratio); // 퀵슬롯의 재사용 대기 표시를 갱신하는 함수
-	void SetSelectedQuickSlot(EQuickSlot quickSlot); // 현재 선택된 퀵슬롯을 표시하는 함수
-	void ClearQuickSlots(); // 모든 퀵슬롯 표시를 비우는 함수
 
 private:
 	/* 뷰모델 */

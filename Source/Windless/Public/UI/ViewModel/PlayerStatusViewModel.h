@@ -37,7 +37,6 @@ public:
 	/* 표시용 변환 */
 	FLinearColor GetChaosColor() const; // 혼돈 단계에 따른 게이지 색을 반환하는 함수
 	FText GetMoltStonesText() const; // 탈피석 개수 텍스트를 반환하는 함수
-	float GetHudOpacity() const; // HUD 불투명도를 반환하는 함수
 
 protected:
 	virtual uint8 GetFieldCount() const override { return static_cast<uint8>(EPlayerStatusField::Count); }

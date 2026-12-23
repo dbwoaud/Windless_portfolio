@@ -7,9 +7,9 @@
 #include "PlayerHUDComponent.generated.h"
 
 class APlayerController;
-class UWindlessOverlay;
 class UPlayerStatusViewModel;
 class UBodyStatusViewModel;
+class UQuickSlotViewModel;
 class UAttributeComponent;
 class UBodyPartComponent;
 class UInventoryComponent;
@@ -33,18 +33,11 @@ public:
 	/* 부위 시스템 */
 	void ToggleBodyStatus(); // 부위 상태창을 토글하는 함수
 
-
-	/* 퀵슬롯 */
-	void RefreshQuickSlots(); // 퀵슬롯 HUD 전체를 갱신하는 함수
-
 protected:
 	virtual void BeginPlay() override;
 
 private:
 	/* 캐시 변수 */
-	UPROPERTY()
-	TObjectPtr<UWindlessOverlay> overlay = nullptr; // 오버레이
-
 	UPROPERTY()
 	TObjectPtr<UAttributeComponent> attributes = nullptr; // 속성 컴포넌트
 
@@ -63,6 +56,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<UBodyStatusViewModel> bodyStatusViewModel = nullptr; // 부위 상태 뷰모델
 
+	UPROPERTY()
+	TObjectPtr<UQuickSlotViewModel> quickSlotViewModel = nullptr; // 퀵슬롯 뷰모델
 
 	/* 이벤트 핸들러 */
 	UFUNCTION()
@@ -87,7 +82,7 @@ private:
 	/* UI 갱신 */
 	void RefreshStatus(); // 현재 플레이어의 모든 상태를 갱신하는 함수
 	void RefreshGauges(); // 스태미나, 혼돈, 퀵슬롯 쿨타임 게이지를 갱신하는 함수
-
+	void RefreshQuickSlots(); // 퀵슬롯 HUD 전체를 갱신하는 함수
 	
 public:
 	/* 변수 Getter 함수 */

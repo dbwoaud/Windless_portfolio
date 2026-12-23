@@ -24,9 +24,6 @@ public:
 	void SetSelected(bool bSelected); // 현재 선택 상태를 설정하는 함수
 
 	UFUNCTION(BlueprintCallable, Category = "QuickSlot")
-	void ClearSlot(); // 슬롯을 빈 상태로 되돌리는 함수
-
-	UFUNCTION(BlueprintCallable, Category = "QuickSlot")
 	void SetCooldownRatio(float ratio); // 재사용 대기 진행 비율을 표시하는 함수
 
 protected:

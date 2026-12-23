@@ -60,8 +60,3 @@ FText UPlayerStatusViewModel::GetMoltStonesText() const
 {
 	return FText::FromString(FString::Printf(TEXT("%d"), moltStones));
 }
-
-float UPlayerStatusViewModel::GetHudOpacity() const
-{
-	return bHudVisible ? 1.f : 0.f;
-}

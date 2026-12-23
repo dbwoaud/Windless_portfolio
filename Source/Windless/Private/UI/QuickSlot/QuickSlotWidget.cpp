@@ -58,12 +58,6 @@ void UQuickSlotWidget::SetSelected(bool bSelected)
 		countText->SetColorAndOpacity(FSlateColor(bSelected ? selectedTextColor : normalTextColor));
 }
 
-void UQuickSlotWidget::ClearSlot()
-{
-	SetSlotDisplay(nullptr, FText::GetEmpty(), 0);
-	SetSelected(false);
-}
-
 void UQuickSlotWidget::SetCooldownRatio(float ratio)
 {
 	if (!cooldownOverlay)

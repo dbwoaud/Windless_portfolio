@@ -1,48 +1,36 @@
 ﻿#include "Enemy/Boss.h"
-#include "HUD/WindlessHUD.h"
-#include "HUD/WindlessOverlay.h"
 #include "Components/AttributeComponent.h"
-#include "Windless/DebugMacro.h"
-#include "Kismet/GameplayStatics.h"
+#include "Enemy/BossEncounterSubsystem.h"
 #include "Engine/Engine.h"
+#include "Kismet/GameplayStatics.h"
+#include "Windless/DebugMacro.h"
 
 float ABoss::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	const float applied = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 
-	if (!bBossHealthBarVisible)
-		return applied;
-
-	if (UWindlessOverlay* overlay = ResolveOverlay())
-		overlay->SetBossHealthPercent(attributes ? attributes->GetHealthPercent() : 0.f);
+	if (UBossEncounterSubsystem* encounters = GetEncounters())
+		encounters->NotifyHealthChanged(this);
 
 	return applied;
 }
 
-void ABoss::ShowBossHealthBar()
+void ABoss::BeginEncounter()
 {
-	if (bBossHealthBarVisible)
-		return;
-
-	UWindlessOverlay* overlay = ResolveOverlay();
-	if (!overlay)
-		return;
-
-	bBossHealthBarVisible = true;
-	overlay->ShowBossHealthBar(bossName, attributes ? attributes->GetHealthPercent() : 1.f);
-
-	UE_LOG(LogWindless, Log, TEXT("[보스] 조우: %s"), *bossName.ToString());
+	UBossEncounterSubsystem* encounters = GetEncounters();
+	if (encounters && encounters->BeginEncounter(this))
+		UE_LOG(LogWindless, Log, TEXT("[보스] 조우: %s"), *bossName.ToString());
 }
 
-void ABoss::HideBossHealthBar()
+void ABoss::EndEncounter()
 {
-	if (!bBossHealthBarVisible)
-		return;
+	if (UBossEncounterSubsystem* encounters = GetEncounters())
+		encounters->EndEncounter(this);
+}
 
-	bBossHealthBarVisible = false;
-
-	if (UWindlessOverlay* overlay = ResolveOverlay())
-		overlay->HideBossHealthBar();
+float ABoss::GetBossHealthPercent() const
+{
+	return attributes ? attributes->GetHealthPercent() : 0.f;
 }
 
 void ABoss::BeginPlay()
@@ -53,7 +41,6 @@ void ABoss::BeginPlay()
 
 void ABoss::ShowHealthBar()
 {
-
 }
 
 void ABoss::Die_Implementation()
@@ -64,19 +51,15 @@ void ABoss::Die_Implementation()
 	if (bAlreadyDead)
 		return;
 
-	HideBossHealthBar();
+	EndEncounter();
 	UE_LOG(LogWindless, Warning, TEXT("%s 보스 사망"), *GetName());
 
 	OnBossDeathBP();
 	onBossDeath.Broadcast(this);
 }
 
-UWindlessOverlay* ABoss::ResolveOverlay() const
+UBossEncounterSubsystem* ABoss::GetEncounters() const
 {
-	APlayerController* controller = UGameplayStatics::GetPlayerController(this, 0);
-	if (!controller)
-		return nullptr;
-
-	AWindlessHUD* hud = Cast<AWindlessHUD>(controller->GetHUD());
-	return hud ? hud->GetWindlessOverlay() : nullptr;
+	const UWorld* world = GetWorld();
+	return world ? world->GetSubsystem<UBossEncounterSubsystem>() : nullptr;
 }

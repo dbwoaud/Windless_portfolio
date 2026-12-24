@@ -23,22 +23,10 @@ void UWindlessOverlay::BindQuickSlotViewModel(UQuickSlotViewModel* viewModel)
 		quickSlotBar->BindQuickSlotViewModel(viewModel);
 }
 
-void UWindlessOverlay::ShowBossHealthBar(const FText& bossName, float percent)
+void UWindlessOverlay::BindBossStatusViewModel(UBossStatusViewModel* viewModel)
 {
 	if (bossHealthBarWidget)
-		bossHealthBarWidget->ShowBar(bossName, percent);
-}
-
-void UWindlessOverlay::HideBossHealthBar()
-{
-	if (bossHealthBarWidget)
-		bossHealthBarWidget->HideBar();
-}
-
-void UWindlessOverlay::SetBossHealthPercent(float percent)
-{
-	if (bossHealthBarWidget)
-		bossHealthBarWidget->SetHealthPercent(percent);
+		bossHealthBarWidget->BindBossStatusViewModel(viewModel);
 }
 
 void UWindlessOverlay::HandleStatusChanged(uint8 field)

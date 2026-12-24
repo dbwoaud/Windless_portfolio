@@ -58,7 +58,7 @@ void ABossRoom::HandleEntryTriggerEnter(AActor* activator)
 	cachedPlayer = (activator && activator->Implements<UWindlessPlayerInterface>()) ? activator : nullptr;
 	SealRoom();
 	if (boss)
-		boss->ShowBossHealthBar();
+		boss->BeginEncounter();
 }
 
 void ABossRoom::HandleBossDeath(ABoss* deadBoss)
@@ -66,14 +66,14 @@ void ABossRoom::HandleBossDeath(ABoss* deadBoss)
 	bBossDefeated = true;
 	UnsealRoom();
 	if (deadBoss)
-		deadBoss->HideBossHealthBar();
+		deadBoss->EndEncounter();
 }
 
 void ABossRoom::HandlePlayerDeath()
 {
 	UnsealRoom();
 	if (boss)
-		boss->HideBossHealthBar();
+		boss->EndEncounter();
 }
 
 void ABossRoom::SetBarriersActive(bool bActive)

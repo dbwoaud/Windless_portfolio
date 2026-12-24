@@ -1,29 +1,45 @@
 ﻿#include "HUD/BossHealthBarWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
+#include "UI/ViewModel/BossStatusViewModel.h"
 
-void UBossHealthBarWidget::ShowBar(const FText& bossName, float percent)
+void UBossHealthBarWidget::BindBossStatusViewModel(UBossStatusViewModel* viewModel)
 {
-	if (bossNameText)
-		bossNameText->SetText(bossName);
-
-	SetHealthPercent(percent);
-	SetVisibility(ESlateVisibility::HitTestInvisible);
-}
-
-void UBossHealthBarWidget::HideBar()
-{
-	SetVisibility(ESlateVisibility::Collapsed);
-}
-
-void UBossHealthBarWidget::SetHealthPercent(float percent)
-{
-	if (bossHealthBar)
-		bossHealthBar->SetPercent(FMath::Clamp(percent, 0.f, 1.f));
+	UWindlessViewModel::Rebind(bossStatusViewModel, viewModel, bossStatusChangedHandle, this, &UBossHealthBarWidget::HandleBossStatusChanged);
 }
 
 void UBossHealthBarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	SetVisibility(ESlateVisibility::Collapsed);
+
+	if (bossStatusViewModel)
+		bossStatusViewModel->BroadcastAll();
+	else
+		SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UBossHealthBarWidget::HandleBossStatusChanged(uint8 field)
+{
+	if (!bossStatusViewModel)
+		return;
+
+	switch (static_cast<EBossStatusField>(field))
+	{
+	case EBossStatusField::Name:
+		if (bossNameText)
+			bossNameText->SetText(bossStatusViewModel->GetBossName());
+		break;
+
+	case EBossStatusField::Health:
+		if (bossHealthBar)
+			bossHealthBar->SetPercent(bossStatusViewModel->GetHealthPercent());
+		break;
+
+	case EBossStatusField::Visible:
+		SetVisibility(bossStatusViewModel->IsVisible() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		break;
+
+	default:
+		break;
+	}
 }

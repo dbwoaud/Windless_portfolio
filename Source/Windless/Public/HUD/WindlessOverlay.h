@@ -13,6 +13,7 @@ class UQuickSlotBarWidget;
 class UPlayerStatusViewModel;
 class UBodyStatusViewModel;
 class UQuickSlotViewModel;
+class UBossStatusViewModel;
 
 UCLASS()
 class WINDLESS_API UWindlessOverlay : public UUserWidget
@@ -24,12 +25,7 @@ public:
 	void BindStatusViewModel(UPlayerStatusViewModel* viewModel); // 플레이어 상태 뷰모델을 할당하는 함수
 	void BindBodyStatusViewModel(UBodyStatusViewModel* viewModel); // 부위 상태 뷰모델을 할당하는 함수
 	void BindQuickSlotViewModel(UQuickSlotViewModel* viewModel); // 퀵슬롯 뷰모델을 할당하는 함수
-
-
-	/* 보스 */
-	void ShowBossHealthBar(const FText& bossName, float percent); // 보스 체력 바를 표시하는 함수
-	void HideBossHealthBar(); // 보스 체력 바를 숨기는 함수
-	void SetBossHealthPercent(float percent); // 보스 체력 비율을 설정하는 함수
+	void BindBossStatusViewModel(UBossStatusViewModel* viewModel); // 보스 상태 뷰모델을 할당하는 함수
 
 private:
 	/* 뷰모델 */

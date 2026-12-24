@@ -6,6 +6,7 @@
 
 class UProgressBar;
 class UTextBlock;
+class UBossStatusViewModel;
 
 UCLASS()
 class WINDLESS_API UBossHealthBarWidget : public UUserWidget
@@ -13,13 +14,17 @@ class WINDLESS_API UBossHealthBarWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/* 표시 제어 */
-	void ShowBar(const FText& bossName, float percent); // 보스 조우 시 체력 바를 표시하는 함수
-	void HideBar(); // 체력 바를 숨기는 함수
-	void SetHealthPercent(float percent); // 퍼센트 단위 보스 체력을 설정하는 함수
+	/* 뷰모델 */
+	void BindBossStatusViewModel(UBossStatusViewModel* viewModel); // 보스 상태 뷰모델을 할당하는 함수
 
 protected:
 	virtual void NativeConstruct() override;
+
+
+	/* 캐시 변수 */
+	UPROPERTY()
+	TObjectPtr<UBossStatusViewModel> bossStatusViewModel = nullptr; // 보스 상태 뷰모델
+
 
 	/* 바인딩 위젯 */
 	UPROPERTY(meta = (BindWidget))
@@ -27,4 +32,12 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> bossNameText; // 보스 이름
+
+
+	/* 뷰모델 */
+	void HandleBossStatusChanged(uint8 field); // 보스 상태 필드 변경을 처리하는 함수
+
+
+	/* 델리게이트 */
+	FDelegateHandle bossStatusChangedHandle; // 보스 상태 변경 시 실행되는 델리게이트
 };

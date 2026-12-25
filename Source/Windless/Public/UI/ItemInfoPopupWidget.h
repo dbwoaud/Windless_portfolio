@@ -15,7 +15,7 @@ class WINDLESS_API UItemInfoPopupWidget : public UItemInfoWidgetBase
 
 public:
 	/* 초기화 함수 */
-	virtual void SetupInfo(UInventoryWidget* inOwnerWidget, UInventoryComponent* inInventory, int64 uid); // 대상 아이템 정보를 표시하는 함수
+	virtual void SetupInfo(UInventoryWidget* inOwnerWidget, UInventoryComponent* inInventory, int64 uid) override; // 대상 아이템 정보를 표시하는 함수
 
 
 	/* 닫기 */
@@ -27,7 +27,8 @@ protected:
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override; // 마우스 클릭 시 실행되는 함수
 
 
-	virtual void ApplyItemInfo(const FItemInstance& inst, const FItemData& data) override; // 공통 정보를 위젯에 적용하는 함수
+	/* 아이템 */
+	virtual void ApplyItemInfo(const WindlessItemInfo::FItemInfoView& view) override; // 표시할 정보를 위젯에 적용하는 함수
 	virtual void HandleInvalidTarget() override; // 대상 아이템이 유효하지 않을 때 실행되는 함수
 
 

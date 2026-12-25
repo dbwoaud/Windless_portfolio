@@ -1,11 +1,10 @@
 ﻿#include "UI/ItemInfoPopupWidget.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/InventoryWidget.h"
-#include "Components/InventoryComponent.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "UI/WindlessUIStyle.h"
+#include "UI/InventoryWidget.h"
 
 void UItemInfoPopupWidget::SetupInfo(UInventoryWidget* inOwnerWidget, UInventoryComponent* inInventory, int64 uid)
 {
@@ -51,16 +50,16 @@ FReply UItemInfoPopupWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry
 	return FReply::Handled();
 }
 
-void UItemInfoPopupWidget::ApplyItemInfo(const FItemInstance& inst, const FItemData& data)
+void UItemInfoPopupWidget::ApplyItemInfo(const WindlessItemInfo::FItemInfoView& view)
 {
-	Super::ApplyItemInfo(inst, data); // 이름 / 분류 / 스테이터스
+	Super::ApplyItemInfo(view); // 이름 / 분류 / 스테이터스
 
 	/* 아이템 아이콘 */
 	if (iconImage)
 	{
-		if (data.icon)
+		if (view.icon)
 		{
-			iconImage->SetBrushFromTexture(data.icon);
+			iconImage->SetBrushFromTexture(view.icon);
 			iconImage->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 		else
@@ -70,16 +69,15 @@ void UItemInfoPopupWidget::ApplyItemInfo(const FItemInstance& inst, const FItemD
 	/* 아이콘 등급 테두리 */
 	if (iconFrame)
 	{
-		iconFrame->SetColorAndOpacity(FLinearColor(owningInventory->GetGradeColor(data.grade)));
-		iconFrame->SetVisibility(data.icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		iconFrame->SetColorAndOpacity(view.gradeColor);
+		iconFrame->SetVisibility(view.icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 
 	/* 설명문 */
 	if (descriptionText)
 	{
-		descriptionText->SetText(data.itemDescription);
-		descriptionText->SetVisibility(data.itemDescription.IsEmpty()
-			? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		descriptionText->SetText(view.description);
+		descriptionText->SetVisibility(view.description.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 }
 

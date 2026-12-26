@@ -1,4 +1,24 @@
 ﻿#include "UI/InventoryWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/InventoryComponent.h"
+#include "Components/Image.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/UniformGridPanel.h"
+#include "Components/UniformGridSlot.h"
+#include "Components/BodyPartComponent.h"
+#include "Components/PlayerInventoryUIComponent.h"
+#include "Components/SizeBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/Border.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/VerticalBox.h"
+#include "Components/AttributeComponent.h"
+#include "Components/TextBlock.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "TimerManager.h"
 #include "UI/ItemSlotWidget.h"
 #include "UI/ItemDragDrop.h"
 #include "UI/EquipmentSlotWidget.h"
@@ -9,27 +29,8 @@
 #include "UI/QuickSlot/ConsumableSlotWidget.h"
 #include "UI/ItemGridWidget.h"
 #include "UI/BodyPart/BodyPartSlotWidget.h"
-#include "TimerManager.h"
-#include "Engine/World.h"
-#include "Components/InventoryComponent.h"
-#include "Components/Image.h"
-#include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
-#include "Components/UniformGridPanel.h"
-#include "Components/UniformGridSlot.h"
-#include "Components/BodyPartComponent.h"
-#include "Components/PlayerInventoryUIComponent.h" 
-#include "Blueprint/WidgetTree.h"
-#include "GameFramework/Pawn.h"
+#include "UI/ViewModel/InventoryViewModel.h"
 #include "UI/WindlessUIStyle.h"
-#include "Components/SizeBox.h"
-#include "Components/VerticalBoxSlot.h"
-#include "Components/Border.h"
-#include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
-#include "Components/VerticalBox.h"
-#include "Components/AttributeComponent.h"
-#include "Components/TextBlock.h"
 
 namespace BagLayout
 {
@@ -346,22 +347,8 @@ void UInventoryWidget::CancelHoverInfo()
 
 void UInventoryWidget::SetStorageInventory(UInventoryComponent* storage)
 {
-	if (storageInventory && storageInventory != storage)
-		storageInventory->OnInventoryChanged.RemoveDynamic(this, &UInventoryWidget::HandleInventoryChanged);
-
-	storageInventory = storage;
-
-	if (storagePanel)
-		storagePanel->SetVisibility(storage ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-
-	if (storageGrid)
-		storageGrid->InitializeGrid(storage, this);
-
-	if (storage)
-	{
-		storage->OnInventoryChanged.RemoveDynamic(this, &UInventoryWidget::HandleInventoryChanged);
-		storage->OnInventoryChanged.AddDynamic(this, &UInventoryWidget::HandleInventoryChanged);
-	}
+	if (inventoryViewModel)
+		inventoryViewModel->SetStorageInventory(storage);
 }
 
 void UInventoryWidget::RefreshAllGrids()
@@ -369,7 +356,7 @@ void UInventoryWidget::RefreshAllGrids()
 	if (playerGrid)
 		playerGrid->RefreshGrid();
 
-	if (storageGrid && storageInventory)
+	if (storageGrid && inventoryViewModel && inventoryViewModel->GetStorageInventory())
 		storageGrid->RefreshGrid();
 }
 
@@ -399,16 +386,7 @@ bool UInventoryWidget::RequestQuickTransfer(UInventoryComponent* source, int64 i
 
 UInventoryComponent* UInventoryWidget::GetQuickTransferTarget(UInventoryComponent* source) const
 {
-	if (!source || !storageInventory)
-		return nullptr;
-
-	if (source == owningInventory)
-		return storageInventory;
-
-	if (source == storageInventory)
-		return owningInventory;
-
-	return nullptr;
+	return inventoryViewModel ? inventoryViewModel->GetTransferTarget(source) : nullptr;
 }
 
 void UInventoryWidget::BeginConsumableDrag(UItemDragDrop* op)
@@ -453,7 +431,11 @@ void UInventoryWidget::SetBodyPartModeActive(bool bActive)
 void UInventoryWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	StyleInventory(this); // 화면이 만들어지기 전에 한 번. 여기서 넣은 위젯은 순서대로 그려진다
+	StyleInventory(this);
+
+	inventoryViewModel = NewObject<UInventoryViewModel>(this);
+	inventoryViewModel->onFieldChanged.AddUObject(this, &UInventoryWidget::HandleInventoryFieldChanged);
+	inventoryViewModel->onPendingAdded.BindUObject(this, &UInventoryWidget::ScheduleInventoryRefresh);
 }
 
 void UInventoryWidget::NativeConstruct()
@@ -482,35 +464,25 @@ void UInventoryWidget::NativeConstruct()
 	if (APawn* pawn = GetOwningPlayerPawn())
 		owningInventory = pawn->FindComponentByClass<UInventoryComponent>();
 
-	if (!owningInventory)
+	if (!owningInventory || !inventoryViewModel)
 		return;
+
+	inventoryViewModel->SetPlayerInventory(owningInventory);
 
 	if (playerGrid)
 		playerGrid->InitializeGrid(owningInventory, this);
 
+	UInventoryComponent* storage = inventoryViewModel->GetStorageInventory();
 	if (storagePanel)
-		storagePanel->SetVisibility(storageInventory ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		storagePanel->SetVisibility(storage ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 
-	if (storageGrid && storageInventory)
-		storageGrid->InitializeGrid(storageInventory, this);
+	if (storageGrid && storage)
+		storageGrid->InitializeGrid(storage, this);
 
 	CollectEquipmentSlots();
 	CollectConsumableSlots();
 	CollectBodyPartSlots();
 	SetBodyPartModeActive(false);
-
-	owningInventory->OnInventoryChanged.RemoveDynamic(this, &UInventoryWidget::HandleInventoryChanged);
-	owningInventory->OnInventoryChanged.AddDynamic(this, &UInventoryWidget::HandleInventoryChanged);
-	owningInventory->OnEquipmentChanged.RemoveDynamic(this, &UInventoryWidget::HandleEquipmentChanged);
-	owningInventory->OnEquipmentChanged.AddDynamic(this, &UInventoryWidget::HandleEquipmentChanged);
-	owningInventory->OnQuickSlotChanged.RemoveDynamic(this, &UInventoryWidget::HandleQuickSlotChanged);
-	owningInventory->OnQuickSlotChanged.AddDynamic(this, &UInventoryWidget::HandleQuickSlotChanged);
-
-	if (storageInventory)
-	{
-		storageInventory->OnInventoryChanged.RemoveDynamic(this, &UInventoryWidget::HandleInventoryChanged);
-		storageInventory->OnInventoryChanged.AddDynamic(this, &UInventoryWidget::HandleInventoryChanged);
-	}
 }
 
 void UInventoryWidget::NativeDestruct()
@@ -519,12 +491,8 @@ void UInventoryWidget::NativeDestruct()
 	CloseAllPopups();
 	SetBodyPartModeActive(false);
 
-	if (owningInventory)
-	{
-		owningInventory->OnInventoryChanged.RemoveDynamic(this, &UInventoryWidget::HandleInventoryChanged);
-		owningInventory->OnEquipmentChanged.RemoveDynamic(this, &UInventoryWidget::HandleEquipmentChanged);
-		owningInventory->OnQuickSlotChanged.RemoveDynamic(this, &UInventoryWidget::HandleQuickSlotChanged);
-	}
+	if (inventoryViewModel)
+		inventoryViewModel->Disconnect();
 
 	Super::NativeDestruct();
 }
@@ -560,12 +528,13 @@ FReply UInventoryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 		return FReply::Handled();
 	}
 
-	if (!owningInventory || hoveredUID == 0)
+	if (!owningInventory || !hoveredInventory || hoveredUID == 0)
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 
 	const FKey key = InKeyEvent.GetKey();
+	const bool bPlayerItem = (hoveredInventory == owningInventory);
 
-	if (key == EKeys::F) // 장착
+	if (key == EKeys::F && bPlayerItem) // 장착
 	{
 		FItemData data;
 		const FItemInstance inst = owningInventory->FindInstance(hoveredUID);
@@ -584,40 +553,67 @@ FReply UInventoryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 		}
 	}
 
-	if (key == EKeys::Q) // 버리기
+	if (key == EKeys::Q && bPlayerItem) // 버리기
 	{
 		owningInventory->DropItem(hoveredUID);
 		return FReply::Handled();
 	}
 
-	if (key == EKeys::R) // 회전 
+	if (key == EKeys::R) // 회전
 	{
-		owningInventory->RotateItem(hoveredUID);
+		hoveredInventory->RotateItem(hoveredUID);
 		return FReply::Handled();
 	}
 
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+
 }
 
-void UInventoryWidget::HandleInventoryChanged()
+void UInventoryWidget::HandleInventoryFieldChanged(uint8 field)
 {
+	switch (static_cast<EInventoryField>(field))
+	{
+	case EInventoryField::PlayerItems:
+		if (playerGrid)
+			playerGrid->RefreshGrid();
+		break;
+
+	case EInventoryField::StorageItems:
+		if (storageGrid)
+			storageGrid->RefreshGrid();
+		break;
+
+	case EInventoryField::Equipment:
+		RefreshEquipmentSlots();
+		break;
+
+	case EInventoryField::QuickSlots:
+		RefreshConsumableSlots();
+		break;
+
+	case EInventoryField::Storage:
+		RefreshStoragePanel();
+		break;
+
+	default:
+		break;
+	}
+}
+
+void UInventoryWidget::ScheduleInventoryRefresh()
+{
+	if (UWorld* world = GetWorld())
+		world->GetTimerManager().SetTimerForNextTick(this, &UInventoryWidget::RefreshPendingFields);
+}
+
+void UInventoryWidget::RefreshPendingFields()
+{
+	if (!inventoryViewModel || !inventoryViewModel->HasPendingFields())
+		return;
+
 	CancelHoverInfo();
-	RefreshAllGrids();
-	RefreshEquipmentSlots();
-	RefreshConsumableSlots();
+	inventoryViewModel->FlushPendingFields();
 	ValidatePopupTargets();
-}
-
-void UInventoryWidget::HandleEquipmentChanged()
-{
-	RefreshEquipmentSlots();
-	RefreshAllGrids();
-}
-
-void UInventoryWidget::HandleQuickSlotChanged(EQuickSlot quickSlot)
-{
-	RefreshConsumableSlots();
-	RefreshAllGrids();
 }
 
 void UInventoryWidget::HandleConsumableDragEnded(UDragDropOperation* operation)
@@ -717,15 +713,6 @@ void UInventoryWidget::ValidatePopupTargets()
 		if (infoPopup && !popupInventory->FindInstance(infoPopup->GetTargetUID()).IsValid())
 			CloseInfoPopup();
 	}
-
-	/* 호버 팝업은 자체 인벤토리를 사용 */
-	if (hoverInfo)
-	{
-		if (!pendingHoverInventory || !pendingHoverInventory->FindInstance(hoverInfo->GetTargetUID()).IsValid())
-			CancelHoverInfo();
-		else
-			hoverInfo->RefreshInfo();
-	}
 }
 
 void UInventoryWidget::ShowHoverInfo()
@@ -777,6 +764,17 @@ void UInventoryWidget::CloseHoverInfo()
 		detailIcon->SetVisibility(ESlateVisibility::Collapsed);
 	if (UWidget* hint = GetWidgetFromName(TEXT("WI_DetailHint")))
 		hint->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UInventoryWidget::RefreshStoragePanel()
+{
+	UInventoryComponent* storage = inventoryViewModel ? inventoryViewModel->GetStorageInventory() : nullptr;
+
+	if (storagePanel)
+		storagePanel->SetVisibility(storage ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+
+	if (storageGrid)
+		storageGrid->InitializeGrid(storage, this);
 }
 
 

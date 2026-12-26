@@ -20,6 +20,7 @@ class UConsumableSlotWidget;
 class UBodyPartSlotWidget;
 class UDragDropOperation;
 class UItemDragDrop;
+class UInventoryViewModel;
 
 UCLASS()
 class WINDLESS_API UInventoryWidget : public UUserWidget
@@ -63,6 +64,7 @@ public:
 	bool RequestQuickTransfer(UInventoryComponent* source, int64 instanceUID); // 빠른 보관을 수행하는 함수
 	UInventoryComponent* GetQuickTransferTarget(UInventoryComponent* source) const; // 빠른 보관 대상 컨테이너를 반환하는 함수
 
+
 	/* 부위 사용 시스템 */
 	void BeginConsumableDrag(UItemDragDrop* op); // 소모품 드래그 시작 시 부위 사용 모드로 전환하는 함수
 	void SetBodyPartModeActive(bool bActive); // 부위 사용 모드를 켜고 끄는 함수
@@ -77,14 +79,10 @@ protected:
 
 
 	/* 인벤토리 */
-	UFUNCTION()
-	void HandleInventoryChanged(); // 인벤토리 상태 변경 시 실행되는 함수
+	void HandleInventoryFieldChanged(uint8 field); // 인벤토리 영역 변경을 처리하는 함수
+	void ScheduleInventoryRefresh(); // 인벤토리 화면 갱신을 예약하는 함수
+	void RefreshPendingFields(); // 인벤토리 영역 변경을 화면에 갱신하는 함수
 
-	UFUNCTION()
-	void HandleEquipmentChanged(); // 장착 상태 변경 시 실행되는 함수
-
-	UFUNCTION()
-	void HandleQuickSlotChanged(EQuickSlot quickSlot); // 퀵슬롯 변경 시 실행되는 함수
 
 	/* 부위 사용 시스템 */
 	UFUNCTION()
@@ -102,6 +100,9 @@ private:
 
 	/* 캐싱 변수 */
 	UPROPERTY()
+	TObjectPtr<UInventoryViewModel> inventoryViewModel = nullptr; // 가방 창 뷰모델
+
+	UPROPERTY()
 	TObjectPtr<UInventoryComponent> owningInventory = nullptr; // 소유한 인벤토리 
 
 	UPROPERTY()
@@ -109,6 +110,7 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UConsumableSlotWidget>> consumableSlots; // 수집된 소모품 슬롯 위젯 배열
+
 
 
 	/* 그리드 */
@@ -166,14 +168,13 @@ private:
 
 
 	/* 창고 시스템 */
+	void RefreshStoragePanel(); // 창고 패널을 갱신하는 함수
+
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UItemGridWidget> storageGrid; // 창고 그리드
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> storagePanel; // 창고 패널
-
-	UPROPERTY()
-	TObjectPtr<UInventoryComponent> storageInventory = nullptr; // 창고 인벤토리 컴포넌트
 
 
 	/* 부위 사용 시스템 */

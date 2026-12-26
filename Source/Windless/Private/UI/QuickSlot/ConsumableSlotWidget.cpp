@@ -1,19 +1,19 @@
 ﻿#include "UI/QuickSlot/ConsumableSlotWidget.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/InventoryWidget.h"
-#include "UI/ItemDragDrop.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/InventoryComponent.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/SizeBox.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
-#include "Windless/DebugMacro.h"
+#include "UI/WindlessUIStyle.h"
+#include "UI/ItemSlotView.h"
+#include "UI/InventoryWidget.h"
+#include "UI/ItemDragDrop.h"
 
 void UConsumableSlotWidget::InitializeSlot(UInventoryComponent* inventory, UInventoryWidget* ownerWidget)
 {
 	owningInventory = inventory;
 	owningInventoryWidget = ownerWidget;
-	ClearSlotHighlight(); // 기본 칸 모양(공용 스타일)을 입힌다
+	ClearSlotHighlight();
 
 	if (keyText)
 	{
@@ -39,38 +39,18 @@ void UConsumableSlotWidget::RefreshSlot()
 	if (!owningInventory)
 		return;
 
-	const int64 uid = owningInventory->GetQuickSlotInstanceUID(slotType);
-	const bool bHasItem = (uid != 0);
+	const WindlessItemSlot::FItemSlotView view = WindlessItemSlot::ReadView(owningInventory, owningInventory->GetQuickSlotInstanceUID(slotType));
 
-	if (bHasItem)
-	{
-		const FItemInstance inst = owningInventory->FindInstance(uid);
-		FItemData data;
-		owningInventory->GetItemData(inst.itemId, data);
+	/* 아이콘 */
+	WindlessItemSlot::ApplyIcon(this, icon, view);
+	if (emptyIcon)
+		emptyIcon->SetVisibility(view.bHasItem ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 
-		if (icon)
-		{
-			icon->SetBrushFromTexture(data.icon);
-			icon->SetVisibility(data.icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-		}
-		if (countText)
-		{
-			countText->SetText(FText::AsNumber(inst.currentStackCount));
-			countText->SetVisibility(ESlateVisibility::HitTestInvisible);
-		}
-		if (emptyIcon)
-			emptyIcon->SetVisibility(ESlateVisibility::Collapsed);
-		WindlessUI::NameLabel(this, icon, data.icon ? FText::GetEmpty() : data.itemName);
-	}
-	else
+	/* 수량 */
+	if (countText)
 	{
-		WindlessUI::NameLabel(this, icon, FText::GetEmpty());
-		if (icon)
-			icon->SetVisibility(ESlateVisibility::Collapsed);
-		if (countText)
-			countText->SetVisibility(ESlateVisibility::Collapsed);
-		if (emptyIcon)
-			emptyIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+		countText->SetText(FText::AsNumber(view.stackCount));
+		countText->SetVisibility(view.bHasItem ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 }
 

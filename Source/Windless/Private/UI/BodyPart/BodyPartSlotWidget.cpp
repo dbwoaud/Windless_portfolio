@@ -1,12 +1,13 @@
 ﻿#include "UI/BodyPart/BodyPartSlotWidget.h"
-#include "UI/InventoryWidget.h"
-#include "UI/ItemDragDrop.h"
 #include "Components/InventoryComponent.h"
 #include "Components/BodyPartComponent.h"
 #include "Components/ItemCastComponent.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
+#include "UI/InventoryWidget.h"
+#include "UI/ItemDragDrop.h"
+#include "UI/ViewModel/BodyStatusViewModel.h"
 
 void UBodyPartSlotWidget::InitializeSlot(UInventoryComponent* inventory, UBodyPartComponent* bodyParts, UInventoryWidget* ownerWidget)
 {
@@ -23,17 +24,15 @@ void UBodyPartSlotWidget::RefreshSlot()
 	if (!owningBodyParts)
 		return;
 
-	const float percent = owningBodyParts->GetPartHealthPercent(partType);
+	FBodyPartView view;
+	view.health = owningBodyParts->GetPartHealth(partType);
+	view.maxHealth = owningBodyParts->GetPartMaxHealth(partType);
 
 	if (hpBar)
-		hpBar->SetPercent(percent);
+		hpBar->SetPercent(UBodyStatusViewModel::GetHealthPercent(view));
 
 	if (hpText)
-	{
-		hpText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"),
-			FMath::RoundToInt(owningBodyParts->GetPartHealth(partType)),
-			FMath::RoundToInt(owningBodyParts->GetPartMaxHealth(partType)))));
-	}
+		hpText->SetText(UBodyStatusViewModel::GetHealthText(view));
 }
 
 void UBodyPartSlotWidget::ClearHighlight()

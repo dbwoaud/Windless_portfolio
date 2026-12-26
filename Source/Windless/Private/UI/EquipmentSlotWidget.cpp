@@ -1,15 +1,15 @@
 ﻿#include "UI/EquipmentSlotWidget.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/InventoryWidget.h"
-#include "UI/ItemDragDrop.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ItemCastComponent.h" 
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
-#include "Windless/DebugMacro.h"
+#include "UI/WindlessUIStyle.h"
+#include "UI/ItemSlotView.h"
+#include "UI/InventoryWidget.h"
+#include "UI/ItemDragDrop.h"
 
 void UEquipmentSlotWidget::InitializeSlot(UInventoryComponent* inventory, UInventoryWidget* ownerWidget)
 {
@@ -26,54 +26,29 @@ void UEquipmentSlotWidget::RefreshSlot()
 
 	const EEquipSlot sourceSlot = GetSourceSlot();
 	const bool bMirrored = (sourceSlot != slotType);
-	const int64 uid = owningInventory->GetEquippedInstanceUID(sourceSlot);
-	const bool bHasItem = (uid != 0);
 	const float displayOpacity = bMirrored ? 0.4f : 1.f;
 
-	if (bHasItem)
-	{
-		const FItemInstance inst = owningInventory->FindInstance(uid);
-		FItemData data;
-		owningInventory->GetItemData(inst.itemId, data);
+	WindlessItemSlot::FItemSlotView view = WindlessItemSlot::ReadView(owningInventory, owningInventory->GetEquippedInstanceUID(sourceSlot));
+	if (bMirrored)
+		view.bHasDurability = false;
 
-		if (icon)
-		{
-			icon->SetBrushFromTexture(data.icon);
-			icon->SetRenderOpacity(displayOpacity);
-			icon->SetVisibility(data.icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-		}
-		if (gradeBorder)
-		{
-			gradeBorder->SetVisibility(ESlateVisibility::HitTestInvisible);
-			gradeBorder->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.5f));
-			gradeBorder->SetRenderOpacity(displayOpacity);
-		}
-		if (durabilityBar)
-		{
-			if (data.maxDurability > 0.f && !bMirrored)
-			{
-				durabilityBar->SetPercent(inst.currentDurability / data.maxDurability);
-				durabilityBar->SetVisibility(ESlateVisibility::HitTestInvisible);
-			}
-			else
-				durabilityBar->SetVisibility(ESlateVisibility::Collapsed);
-		}
-		if (emptyIcon)
-			emptyIcon->SetVisibility(ESlateVisibility::Collapsed);
-		WindlessUI::NameLabel(this, icon, data.icon ? FText::GetEmpty() : data.itemName);
-	}
-	else
+	/* 아이콘 */
+	WindlessItemSlot::ApplyIcon(this, icon, view);
+	if (icon)
+		icon->SetRenderOpacity(displayOpacity);
+
+	/* 바탕 */
+	if (gradeBorder)
 	{
-		WindlessUI::NameLabel(this, icon, FText::GetEmpty());
-		if (icon)
-			icon->SetVisibility(ESlateVisibility::Collapsed);
-		if (gradeBorder)
-			gradeBorder->SetVisibility(ESlateVisibility::Collapsed);
-		if (durabilityBar)
-			durabilityBar->SetVisibility(ESlateVisibility::Collapsed);
-		if (emptyIcon)
-			emptyIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+		gradeBorder->SetVisibility(view.bHasItem ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		gradeBorder->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.5f));
+		gradeBorder->SetRenderOpacity(displayOpacity);
 	}
+	if (emptyIcon)
+		emptyIcon->SetVisibility(view.bHasItem ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+
+	/* 내구도 */
+	WindlessItemSlot::ApplyDurability(durabilityBar, view);
 }
 
 FReply UEquipmentSlotWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)

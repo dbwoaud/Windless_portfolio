@@ -1,32 +1,32 @@
 ﻿#include "UI/SavePoint/LevelUpWidget.h"
 #include "Components/PlayerProgressionComponent.h"
-#include "Characters/LevelUpTypes.h"
 #include "Components/AttributeComponent.h"
 #include "Components/BodyPartComponent.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
 #include "GameFramework/Pawn.h"
+#include "UI/SavePoint/LevelUpText.h"
 
 void ULevelUpWidget::RefreshDisplay()
 {
-	APawn* player = GetPlayer();
-	UAttributeComponent* attributes = player ? player->FindComponentByClass<UAttributeComponent>() : nullptr;
+	const APawn* player = GetPlayer();
+	const UAttributeComponent* attributes = player ? player->FindComponentByClass<UAttributeComponent>() : nullptr;
 	if (!attributes)
 		return;
 
 	const int32 level = attributes->GetCurrentLevel();
-	const int32 stones = attributes->GetMoltStones();
-	const int32 cost = attributes->GetMoltCost();
 
+	/* 허물 */
 	if (levelText)
 		levelText->SetText(FText::AsNumber(level));
 
 	if (nextLevelText)
 		nextLevelText->SetText(FText::AsNumber(level + 1));
 
+	/* 탈피석 */
 	if (stoneText)
-		stoneText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), stones, cost)));
+		stoneText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), attributes->GetMoltStones(), attributes->GetMoltCost())));
 
 	if (stoneBar)
 		stoneBar->SetPercent(attributes->GetMoltingExpPercent());
@@ -34,56 +34,30 @@ void ULevelUpWidget::RefreshDisplay()
 	if (moltButton)
 		moltButton->SetIsEnabled(attributes->CanMolt());
 
+	/* 스탯 변화 */
 	if (statPreviewText)
 	{
-		const float stamina = attributes->GetMaxStamina();
-		const float attack = attributes->GetBaseAttackPower();
-		const float will = attributes->GetWillPower();
+		WindlessLevelUpText::FLevelUpSource source;
+		source.stamina = attributes->GetMaxStamina();
+		source.attackPower = attributes->GetBaseAttackPower();
+		source.willPower = attributes->GetWillPower();
 
-		const UBodyPartComponent* bodyParts = player->FindComponentByClass<UBodyPartComponent>();
-		auto partMax = [bodyParts](EBodyPart part) -> float
-			{
-				return bodyParts ? bodyParts->GetPartMaxHealth(part) : 0.f;
-			};
+		if (const UBodyPartComponent* bodyParts = player->FindComponentByClass<UBodyPartComponent>())
+		{
+			source.headHealth = bodyParts->GetPartMaxHealth(EBodyPart::EBP_Head);
+			source.chestHealth = bodyParts->GetPartMaxHealth(EBodyPart::EBP_Chest);
+			source.leftArmHealth = bodyParts->GetPartMaxHealth(EBodyPart::EBP_LeftArm);
+			source.rightArmHealth = bodyParts->GetPartMaxHealth(EBodyPart::EBP_RightArm);
+			source.leftLegHealth = bodyParts->GetPartMaxHealth(EBodyPart::EBP_LeftLeg);
+			source.rightLegHealth = bodyParts->GetPartMaxHealth(EBodyPart::EBP_RightLeg);
+		}
 
-		const float head = partMax(EBodyPart::EBP_Head);
-		const float chest = partMax(EBodyPart::EBP_Chest);
-		const float leftArm = partMax(EBodyPart::EBP_LeftArm);
-		const float rightArm = partMax(EBodyPart::EBP_RightArm);
-		const float leftLeg = partMax(EBodyPart::EBP_LeftLeg);
-		const float rightLeg = partMax(EBodyPart::EBP_RightLeg);
-
-		statPreviewText->SetText(FText::FromString(FString::Printf(
-			TEXT("머리 체력\t%.0f -> %.0f\n")
-			TEXT("가슴 체력\t%.0f -> %.0f\n")
-			TEXT("왼팔 체력\t%.0f -> %.0f\n")
-			TEXT("오른팔 체력\t%.0f -> %.0f\n")
-			TEXT("왼다리 체력\t%.0f -> %.0f\n")
-			TEXT("오른다리 체력\t%.0f -> %.0f\n")
-			TEXT("스태미나\t%.0f -> %.0f\n")
-			TEXT("공격력\t%.0f -> %.0f\n")
-			TEXT("정신력\t%.0f -> %.0f"),
-			head, head + WindlessLevelUp::HeadHealthPerLevel,
-			chest, chest + WindlessLevelUp::ChestHealthPerLevel,
-			leftArm, leftArm + WindlessLevelUp::LimbHealthPerLevel,
-			rightArm, rightArm + WindlessLevelUp::LimbHealthPerLevel,
-			leftLeg, leftLeg + WindlessLevelUp::LimbHealthPerLevel,
-			rightLeg, rightLeg + WindlessLevelUp::LimbHealthPerLevel,
-			stamina, stamina + WindlessLevelUp::StaminaPerLevel,
-			attack, attack + WindlessLevelUp::AttackPowerPerLevel,
-			will, will + WindlessLevelUp::WillPowerPerLevel)));
+		statPreviewText->SetText(FText::FromString(FString::Join(WindlessLevelUpText::MakeStatLines(source), TEXT("\n"))));
 	}
 
+	/* 소지품 확장 */
 	if (inventoryPreviewText)
-	{
-		int32 curW = 0, curH = 0, nextW = 0, nextH = 0;
-		WindlessLevelUp::GetInventorySizeForLevel(level, curW, curH);
-		WindlessLevelUp::GetInventorySizeForLevel(level + 1, nextW, nextH);
-
-		inventoryPreviewText->SetText((nextW != curW || nextH != curH)
-			? FText::FromString(FString::Printf(TEXT("소지품 %dx%d -> %dx%d"), curW, curH, nextW, nextH))
-			: FText::GetEmpty());
-	}
+		inventoryPreviewText->SetText(FText::FromString(WindlessLevelUpText::MakeInventoryLine(level)));
 }
 
 void ULevelUpWidget::NativeOnInitialized()

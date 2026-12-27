@@ -1,38 +1,25 @@
 ﻿#include "UI/SavePoint/SavePointMenuWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
+#include "Components/PlayerHUDComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "Items/Storage/SharedStorageSubsystem.h" 
+#include "TimerManager.h"
 #include "UI/SavePoint/SavePointNavButtonWidget.h"
 #include "UI/SavePoint/LevelUpWidget.h"
 #include "UI/SavePoint/RepairWidget.h"
 #include "UI/SavePoint/CraftWidget.h"
 #include "UI/SavePoint/FastTravelWidget.h"
 #include "UI/InventoryWidget.h"
-#include "Blueprint/WidgetTree.h"
-#include "Components/Button.h"
-#include "Components/TextBlock.h"
-#include "Components/WidgetSwitcher.h"
-#include "Components/AttributeComponent.h"  
-#include "Components/RefineComponent.h"
+#include "UI/ViewModel/PlayerStatusViewModel.h"
 #include "Windless/DebugMacro.h"
-#include "TimerManager.h"
-#include "Engine/World.h"
-#include "Items/Storage/SharedStorageSubsystem.h" 
-#include "GameFramework/Pawn.h"
 
-void USavePointMenuWidget::InitializeMenu(const FText& savePointName, int32 currencyAmount)
+void USavePointMenuWidget::InitializeMenu(const FText& savePointName)
 {
 	savePointTitle = savePointName.IsEmpty() ? defaultSavePointName : savePointName;
-
-	if (currencyText)
-		currencyText->SetText(FText::AsNumber(currencyAmount));
-
-	if (APawn* pawn = GetOwningPlayerPawn())
-	{
-		if (UAttributeComponent* attributes = pawn->FindComponentByClass<UAttributeComponent>())
-		{
-			attributes->onMoltingChanged.RemoveDynamic(this, &USavePointMenuWidget::HandleMoltingChanged);
-			attributes->onMoltingChanged.AddDynamic(this, &USavePointMenuWidget::HandleMoltingChanged);
-		}
-	}
-
 	OpenPage(ESavePointMenuPage::ESMP_None);
 }
 
@@ -67,8 +54,6 @@ void USavePointMenuWidget::OpenPage(ESavePointMenuPage newPage)
 
 		if (newPage == ESavePointMenuPage::ESMP_Travel && fastTravelWidget)
 			fastTravelWidget->RefreshDisplay();
-
-		RefreshCurrency();
 	}
 
 	RefreshHeader();
@@ -123,6 +108,21 @@ void USavePointMenuWidget::NativeOnInitialized()
 #endif
 }
 
+void USavePointMenuWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	const APawn* pawn = GetOwningPlayerPawn();
+	if (const UPlayerHUDComponent* playerHUD = pawn ? pawn->FindComponentByClass<UPlayerHUDComponent>() : nullptr)
+		BindStatusViewModel(playerHUD->GetStatusViewModel());
+}
+
+void USavePointMenuWidget::NativeDestruct()
+{
+	BindStatusViewModel(nullptr);
+	Super::NativeDestruct();
+}
+
 FReply USavePointMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (backKeys.Contains(InKeyEvent.GetKey()))
@@ -137,6 +137,11 @@ FReply USavePointMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry
 {
 	FocusCurrentNav();
 	return FReply::Handled();
+}
+
+void USavePointMenuWidget::BindStatusViewModel(UPlayerStatusViewModel* viewModel)
+{
+	UWindlessViewModel::Rebind(statusViewModel, viewModel, statusChangedHandle, this, &USavePointMenuWidget::HandleStatusChanged);
 }
 
 void USavePointMenuWidget::RefreshHeader()
@@ -187,13 +192,13 @@ void USavePointMenuWidget::SetupStoragePage()
 	storageInventoryWidget->RefreshAllGrids();
 }
 
-void USavePointMenuWidget::RefreshCurrency()
+void USavePointMenuWidget::HandleStatusChanged(uint8 field)
 {
-	APawn* pawn = GetOwningPlayerPawn();
-	UAttributeComponent* attributes = pawn ? pawn->FindComponentByClass<UAttributeComponent>() : nullptr;
+	if (!statusViewModel || !currencyText)
+		return;
 
-	if (currencyText && attributes)
-		currencyText->SetText(FText::AsNumber(attributes->GetMoltStones()));
+	if (static_cast<EPlayerStatusField>(field) == EPlayerStatusField::MoltStones)
+		currencyText->SetText(FText::AsNumber(statusViewModel->GetMoltStones()));
 }
 
 void USavePointMenuWidget::HandleNavClicked(ESavePointMenuPage page)
@@ -209,9 +214,4 @@ USavePointNavButtonWidget* USavePointMenuWidget::FindNavButton(ESavePointMenuPag
 			return nav;
 	}
 	return nullptr;
-}
-
-void USavePointMenuWidget::HandleMoltingChanged(int32 newLevel, float expPercent)
-{
-	RefreshCurrency();
 }

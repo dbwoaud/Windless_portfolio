@@ -91,7 +91,6 @@ private:
 	ACharacter* GetOwnerCharacter() const;
 	APlayerController* GetOwnerController() const;
 	UAnimInstance* GetOwnerAnimInstance() const;
-	int32 GetCurrencyAmount() const;
 
 	UPROPERTY()
 	TObjectPtr<USavePointMenuWidget> menuWidget = nullptr; // 메뉴 위젯 인스턴스

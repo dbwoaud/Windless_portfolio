@@ -14,6 +14,7 @@ class URefineComponent;
 class URepairWidget;
 class UCraftWidget;
 class UFastTravelWidget;
+class UPlayerStatusViewModel;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSavePointMenuCloseRequested);
 
@@ -24,7 +25,7 @@ class WINDLESS_API USavePointMenuWidget : public UUserWidget
 
 public:
 	/* 초기화 함수 */
-	void InitializeMenu(const FText& savePointName, int32 currencyAmount); // 메뉴를 열 때 초기화하는 함수
+	void InitializeMenu(const FText& savePointName); // 메뉴를 열 때 초기화하는 함수
 
 
 	/* 페이지 이동 */
@@ -45,6 +46,8 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
@@ -100,34 +103,43 @@ protected:
 	void OnPageChangedBP(ESavePointMenuPage newPage, bool bFullscreen); // 페이지 전환 시 실행되는 블루프린트용 함수
 
 private:
+	/* 캐시 변수 */
+	UPROPERTY()
+	TObjectPtr<UPlayerStatusViewModel> statusViewModel = nullptr; // 플레이어 상태 뷰모델
+
+	ESavePointMenuPage currentPage = ESavePointMenuPage::ESMP_None; // 현재 메뉴 페이지
+	ESavePointMenuPage lastOpenedPage = ESavePointMenuPage::ESMP_Storage; // 마지막 메뉴 페이지
+
+	UPROPERTY()
+	TArray<TObjectPtr<USavePointNavButtonWidget>> navButtons; // 기능 버튼 배열
+
+	FText savePointTitle; // 세이브포인트 이름
+
+
+	/* 뷰모델 */
+	void BindStatusViewModel(UPlayerStatusViewModel* viewModel); // 플레이어 상태 뷰모델을 할당하는 함수
+
+
 	/* UI 설정 */
 	void RefreshHeader(); // 머리말을 갱신하는 함수
 	void RefreshNavSelection(); // 버튼 선택 표시를 갱신하는 함수
 	void FocusCurrentNavDeferred(); // 다음 프레임에 포커스를 지정하는 함수
 	void SetupStoragePage(); // 창고 페이지에 통합 창고를 연결하는 함수
-	void RefreshCurrency(); // 우상단 탈피석 표시를 갱신하는 함수
-
-	UFUNCTION()
-	void HandleNavClicked(ESavePointMenuPage page); // 기능 버튼 클릭 시 실행되는 함수
-
-	ESavePointMenuPage currentPage = ESavePointMenuPage::ESMP_None;       // 현재 페이지
-	ESavePointMenuPage lastOpenedPage = ESavePointMenuPage::ESMP_Storage; // 마지막 페이지
 
 
 	/* 버튼 */
 	USavePointNavButtonWidget* FindNavButton(ESavePointMenuPage page) const; // 페이지에 해당하는 버튼을 찾는 함수
 
-	UPROPERTY()
-	TArray<TObjectPtr<USavePointNavButtonWidget>> navButtons; // 기능 버튼 배열
 
+	/* 콜백 함수 */
+	void HandleStatusChanged(uint8 field); // 상태 필드 변경을 처리하는 함수
 
-	/* 세이브포인트 */
-	FText savePointTitle; // 세이브포인트 이름
-
-
-	/* 탈피(레벨업) */
 	UFUNCTION()
-	void HandleMoltingChanged(int32 newLevel, float expPercent); // 탈피석/허물 변경을 처리하는 함수
+	void HandleNavClicked(ESavePointMenuPage page); // 기능 버튼 클릭 시 실행되는 함수
+
+
+	/* 델리게이트 */
+	FDelegateHandle statusChangedHandle; // 상태 변경 시 실행되는 델리게이트
 
 public:
 	/* 변수 Getter 함수 */

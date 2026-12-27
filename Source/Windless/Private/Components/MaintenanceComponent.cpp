@@ -1,15 +1,14 @@
 ﻿#include "Components/MaintenanceComponent.h"
-#include "Components/AttributeComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/FastTravelComponent.h"
-#include "Level/SavePoint.h"
-#include "UI/SavePoint/SavePointMenuWidget.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
-#include "Components/SkeletalMeshComponent.h"
 #include "Interfaces/WindlessPlayerInterface.h"
-#include "Animation/AnimInstance.h"
-#include "Animation/AnimMontage.h"
+#include "Level/SavePoint.h"
+#include "UI/SavePoint/SavePointMenuWidget.h"
 #include "Windless/DebugMacro.h"
 
 UMaintenanceComponent::UMaintenanceComponent()
@@ -107,7 +106,7 @@ void UMaintenanceComponent::OpenMenu()
 		return;
 
 	menuWidget->AddToViewport(menuZOrder);
-	menuWidget->InitializeMenu(currentSavePoint ? currentSavePoint->GetDisplayName() : FText::GetEmpty(), GetCurrencyAmount());
+	menuWidget->InitializeMenu(currentSavePoint ? currentSavePoint->GetDisplayName() : FText::GetEmpty());
 	SetMenuInputMode(true);
 }
 
@@ -240,10 +239,4 @@ UAnimInstance* UMaintenanceComponent::GetOwnerAnimInstance() const
 {
 	const ACharacter* character = GetOwnerCharacter();
 	return (character && character->GetMesh()) ? character->GetMesh()->GetAnimInstance() : nullptr;
-}
-
-int32 UMaintenanceComponent::GetCurrencyAmount() const
-{
-	const UAttributeComponent* attributes = GetOwner() ? GetOwner()->FindComponentByClass<UAttributeComponent>() : nullptr;
-	return attributes ? attributes->GetMoltStones() : 0;
 }

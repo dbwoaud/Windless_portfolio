@@ -145,31 +145,8 @@ void UConsumableSlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, co
 	op->bRotated = false;
 	op->bUseOnly = (slotType == EQuickSlot::EQS_Recovery);
 	op->Pivot = EDragPivot::MouseDown;
-
 	const float cellSize = owningInventoryWidget ? owningInventoryWidget->GetCellSize() : 48.f;
-
-	int32 fw = 1, fh = 1;
-	owningInventory->GetInstanceFootprint(uid, false, fw, fh);
-
-	if (UImage* ghost = NewObject<UImage>(this))
-	{
-		const FItemInstance inst = owningInventory->FindInstance(uid);
-		FItemData data;
-		if (owningInventory->GetItemData(inst.itemId, data) && data.icon)
-			ghost->SetBrushFromTexture(data.icon);
-
-		ghost->SetRenderOpacity(0.6f);
-
-		if (USizeBox* wrapper = NewObject<USizeBox>(this))
-		{
-			wrapper->SetWidthOverride(fw * cellSize);
-			wrapper->SetHeightOverride(fh * cellSize);
-			wrapper->AddChild(ghost);
-			op->DefaultDragVisual = wrapper;
-		}
-		else
-			op->DefaultDragVisual = ghost;
-	}
+	op->DefaultDragVisual = WindlessItemSlot::MakeDragVisual(this, owningInventory, uid, cellSize);
 
 	if (owningInventoryWidget)
 		owningInventoryWidget->BeginConsumableDrag(op);

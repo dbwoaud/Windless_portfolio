@@ -6,7 +6,6 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
-#include "Components/BodyPartComponent.h"
 #include "Components/PlayerInventoryUIComponent.h"
 #include "Components/SizeBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -14,11 +13,12 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/VerticalBox.h"
-#include "Components/AttributeComponent.h"
 #include "Components/TextBlock.h"
+#include "Components/PlayerHUDComponent.h" 
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "TimerManager.h"
+#include "UI/ItemSlotView.h"
 #include "UI/ItemSlotWidget.h"
 #include "UI/ItemDragDrop.h"
 #include "UI/EquipmentSlotWidget.h"
@@ -30,6 +30,7 @@
 #include "UI/ItemGridWidget.h"
 #include "UI/BodyPart/BodyPartSlotWidget.h"
 #include "UI/ViewModel/InventoryViewModel.h"
+#include "UI/ViewModel/PlayerStatusViewModel.h"
 #include "UI/WindlessUIStyle.h"
 
 namespace BagLayout
@@ -206,6 +207,24 @@ static void StyleInventory(UUserWidget* widget)
 	}
 }
 
+
+void UInventoryWidget::BindStatusViewModel(UPlayerStatusViewModel* viewModel)
+{
+	if (viewModel)
+	{
+		statTexts.Reset();
+		for (int32 index = 0; index < 4; ++index)
+			statTexts.Add(Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("WI_Stat%d"), index))));
+	}
+
+	UWindlessViewModel::Rebind(statusViewModel, viewModel, statusChangedHandle, this, &UInventoryWidget::HandleStatusChanged);
+}
+
+void UInventoryWidget::SetStatText(int32 index, const FText& text)
+{
+	if (statTexts.IsValidIndex(index) && statTexts[index])
+		statTexts[index]->SetText(text);
+}
 
 void UInventoryWidget::OpenContextMenu(UInventoryComponent* inventory, int64 uid, EEquipSlot slot, const FVector2D& screenPos)
 {
@@ -416,15 +435,41 @@ void UInventoryWidget::SetBodyPartModeActive(bool bActive)
 	if (bodyPartPanel)
 		bodyPartPanel->SetVisibility(bActive ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 
-	if (bActive)
-		RefreshBodyPartSlots();
-	else
+	if (!bActive)
 	{
 		for (UBodyPartSlotWidget* slot : bodyPartSlots)
 		{
 			if (slot)
 				slot->ClearHighlight();
 		}
+	}
+}
+
+void UInventoryWidget::HandleStatusChanged(uint8 field)
+{
+	if (!statusViewModel)
+		return;
+
+	switch (static_cast<EPlayerStatusField>(field))
+	{
+	case EPlayerStatusField::Health:
+		SetStatText(0, statusViewModel->GetHealthText());
+		break;
+
+	case EPlayerStatusField::Stamina:
+		SetStatText(1, statusViewModel->GetStamina().GetText());
+		break;
+
+	case EPlayerStatusField::Chaos:
+		SetStatText(2, statusViewModel->GetChaos().GetText());
+		break;
+
+	case EPlayerStatusField::MoltStones:
+		SetStatText(3, statusViewModel->GetMoltStonesText());
+		break;
+
+	default:
+		break;
 	}
 }
 
@@ -442,27 +487,17 @@ void UInventoryWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	const APawn* owningPawn = GetOwningPlayerPawn();
-	if (UAttributeComponent* attributes = owningPawn ? owningPawn->FindComponentByClass<UAttributeComponent>() : nullptr)
-	{
-		const FString values[] = {
-			FString::Printf(TEXT("%.0f%%"), attributes->GetHealthPercent() * 100.f),
-			FString::Printf(TEXT("%.0f/%.0f"), attributes->GetStamina(), attributes->GetMaxStamina()),
-			FString::Printf(TEXT("%.0f/%.0f"), attributes->GetChaos(), attributes->GetMaxChaos()),
-			FString::FromInt(attributes->GetMoltStones()) };
-		for (int32 index = 0; index < UE_ARRAY_COUNT(values); ++index)
-		{
-			if (UTextBlock* value = Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("WI_Stat%d"), index))))
-				value->SetText(FText::FromString(values[index]));
-		}
-	}
-
 	SetVisibility(ESlateVisibility::Visible);
 	SetIsFocusable(true);
 	SetKeyboardFocus();
 
-	if (APawn* pawn = GetOwningPlayerPawn())
+	if (const APawn* pawn = GetOwningPlayerPawn())
+	{
 		owningInventory = pawn->FindComponentByClass<UInventoryComponent>();
+
+		if (const UPlayerHUDComponent* playerHUD = pawn->FindComponentByClass<UPlayerHUDComponent>())
+			BindStatusViewModel(playerHUD->GetStatusViewModel());
+	}
 
 	if (!owningInventory || !inventoryViewModel)
 		return;
@@ -493,6 +528,8 @@ void UInventoryWidget::NativeDestruct()
 
 	if (inventoryViewModel)
 		inventoryViewModel->Disconnect();
+
+	BindStatusViewModel(nullptr);
 
 	Super::NativeDestruct();
 }
@@ -677,27 +714,18 @@ void UInventoryWidget::CollectBodyPartSlots()
 	if (!WidgetTree || !owningInventory)
 		return;
 
-	UBodyPartComponent* bodyParts = nullptr;
-	if (APawn* pawn = GetOwningPlayerPawn())
-		bodyParts = pawn->FindComponentByClass<UBodyPartComponent>();
+	const APawn* pawn = GetOwningPlayerPawn();
+	const UPlayerHUDComponent* playerHUD = pawn ? pawn->FindComponentByClass<UPlayerHUDComponent>() : nullptr;
+	UBodyStatusViewModel* bodyStatus = playerHUD ? playerHUD->GetBodyStatusViewModel() : nullptr;
 
-	WidgetTree->ForEachWidget([this, bodyParts](UWidget* widget)
+	WidgetTree->ForEachWidget([this, bodyStatus](UWidget* widget)
 		{
 			if (UBodyPartSlotWidget* slot = Cast<UBodyPartSlotWidget>(widget))
 			{
-				slot->InitializeSlot(owningInventory, bodyParts, this);
+				slot->InitializeSlot(owningInventory, bodyStatus, this);
 				bodyPartSlots.Add(slot);
 			}
 		});
-}
-
-void UInventoryWidget::RefreshBodyPartSlots()
-{
-	for (UBodyPartSlotWidget* slot : bodyPartSlots)
-	{
-		if (slot)
-			slot->RefreshSlot();
-	}
 }
 
 void UInventoryWidget::ValidatePopupTargets()
@@ -730,16 +758,16 @@ void UInventoryWidget::ShowHoverInfo()
 		return;
 
 	UBorder* detail = Cast<UBorder>(GetWidgetFromName(TEXT("WI_Detail")));
-	if (detail) // 가방 화면: 가방 칸 아래 설명 칸에 붙인다
+	if (detail) // 가방 화면
 	{
 		hoverInfo->bDocked = true;
 		detail->SetContent(hoverInfo);
 
-		FItemData data;
+		UTexture2D* detailTexture = WindlessItemSlot::ReadView(pendingHoverInventory, pendingHoverUID).icon;
 		UImage* detailIcon = Cast<UImage>(GetWidgetFromName(TEXT("WI_DetailIcon")));
-		if (detailIcon && pendingHoverInventory->GetItemData(pendingHoverInventory->FindInstance(pendingHoverUID).itemId, data) && data.icon)
+		if (detailIcon && detailTexture)
 		{
-			detailIcon->SetBrushFromTexture(data.icon);
+			detailIcon->SetBrushFromTexture(detailTexture);
 			detailIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 		if (UWidget* hint = GetWidgetFromName(TEXT("WI_DetailHint")))

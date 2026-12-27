@@ -32,17 +32,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerStatusChangeOnlyTest, "Windless.UI.Statu
 	recorder.Watch(viewModel);
 
 	/* 기본값과 같은 값은 알리지 않음 */
-	viewModel->SetStaminaPercent(1.f);
+	viewModel->SetStamina({ 1.f, 0.f, 1.f });
 	viewModel->SetChaosState(EChaosState::ECS_Neutral);
 	TestEqual(TEXT("같은 값이면 알림 없음"), recorder.fields.Num(), 0);
 
 	/* 바뀐 값은 해당 필드만 한 번 알림 */
-	viewModel->SetStaminaPercent(0.4f);
+	viewModel->SetStamina({ 40.f, 0.f, 100.f });
 	TestEqual(TEXT("스태미나 변경 알림 1회"), recorder.CountOf(EPlayerStatusField::Stamina), 1);
 	TestEqual(TEXT("다른 필드는 알리지 않음"), recorder.fields.Num(), 1);
 
 	/* 같은 값을 다시 넣으면 알리지 않음 */
-	viewModel->SetStaminaPercent(0.4f);
+	viewModel->SetStamina({ 40.f, 0.f, 100.f });
 	TestEqual(TEXT("반복 설정은 무시"), recorder.CountOf(EPlayerStatusField::Stamina), 1);
 
 	/* 정수, 열거형 필드 */
@@ -113,6 +113,39 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerStatusHudVisibleTest, "Windless.UI.Statu
 	viewModel->SetHudVisible(false);
 	TestEqual(TEXT("숨김 알림"), recorder.CountOf(EPlayerStatusField::HudVisible), 1);
 	TestFalse(TEXT("숨김 상태"), viewModel->IsHudVisible());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerStatusGaugeTest, "Windless.UI.Status.Gauge",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	bool FPlayerStatusGaugeTest::RunTest(const FString& Parameters)
+{
+	UPlayerStatusViewModel* viewModel = NewObject<UPlayerStatusViewModel>();
+	FStatusFieldRecorder recorder;
+	recorder.Watch(viewModel);
+
+	/* 스태미나 */
+	viewModel->SetStamina({ 40.f, 0.f, 100.f });
+	TestEqual(TEXT("스태미나 비율"), viewModel->GetStaminaPercent(), 0.4f);
+	TestEqual(TEXT("스태미나 문구"), viewModel->GetStamina().GetText().ToString(), FString(TEXT("40/100")));
+
+	/* 최대 값만 바뀌어도 알림 */
+	viewModel->SetStamina({ 40.f, 0.f, 200.f });
+	TestEqual(TEXT("최대 값 변경 알림"), recorder.CountOf(EPlayerStatusField::Stamina), 2);
+	TestEqual(TEXT("바뀐 비율"), viewModel->GetStaminaPercent(), 0.2f);
+
+	/* 혼돈 */
+	TestEqual(TEXT("혼돈 0은 절반"), viewModel->GetChaosPercent(), 0.5f);
+	viewModel->SetChaos({ 50.f, -100.f, 100.f });
+	TestEqual(TEXT("혼돈 비율"), viewModel->GetChaosPercent(), 0.75f);
+	TestEqual(TEXT("혼돈 문구"), viewModel->GetChaos().GetText().ToString(), FString(TEXT("50/100")));
+
+	/* 범위가 없는 게이지 */
+	TestEqual(TEXT("범위 0은 지정한 값"), FStatusGauge().GetPercent(0.5f), 0.5f);
+
+	/* 체력 문구 */
+	viewModel->SetHealthPercent(0.75f);
+	TestEqual(TEXT("체력 문구"), viewModel->GetHealthText().ToString(), FString(TEXT("75%")));
 	return true;
 }
 

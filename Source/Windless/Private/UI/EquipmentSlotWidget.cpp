@@ -137,34 +137,8 @@ void UEquipmentSlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, con
 	op->grabOffsetY = 0;
 	op->bRotated = false;
 	op->Pivot = EDragPivot::MouseDown;
-
 	const float cellSize = owningInventoryWidget ? owningInventoryWidget->GetCellSize() : 100.f;
-
-	int32 fw = 1, fh = 1;
-	owningInventory->GetInstanceFootprint(uid, false, fw, fh);
-
-	if (UImage* ghost = NewObject<UImage>(this))
-	{
-		const FItemInstance inst = owningInventory->FindInstance(uid);
-		FItemData data;
-		if (owningInventory->GetItemData(inst.itemId, data) && data.icon)
-			ghost->SetBrushFromTexture(data.icon);
-
-		ghost->SetRenderOpacity(0.6f);
-
-		USizeBox* wrapper = NewObject<USizeBox>(this);
-		if (wrapper)
-		{
-			wrapper->SetWidthOverride(fw * cellSize);
-			wrapper->SetHeightOverride(fh * cellSize);
-			wrapper->AddChild(ghost);
-			op->DefaultDragVisual = wrapper;
-		}
-		else
-		{
-			op->DefaultDragVisual = ghost;
-		}
-	}
+	op->DefaultDragVisual = WindlessItemSlot::MakeDragVisual(this, owningInventory, uid, cellSize);
 
 	OutOperation = op;
 }

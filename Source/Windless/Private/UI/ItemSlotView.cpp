@@ -1,10 +1,11 @@
 ﻿#include "UI/ItemSlotView.h"
-#include "UI/WindlessUIStyle.h"
 #include "Components/InventoryComponent.h"
 #include "Components/Image.h"
 #include "Components/ProgressBar.h"
+#include "Components/SizeBox.h"
 #include "Engine/Texture2D.h"
 #include "Items/StackRules.h"
+#include "UI/WindlessUIStyle.h"
 
 FText WindlessItemSlot::MakeGridQuantity(int32 stackCount, int32 carryCount, int32 carryLimit)
 {
@@ -74,6 +75,26 @@ void WindlessItemSlot::ApplyIcon(UUserWidget* owner, UImage* icon, const FItemSl
 	}
 
 	WindlessUI::NameLabel(owner, icon, view.label);
+}
+
+WINDLESS_API UWidget* WindlessItemSlot::MakeDragVisual(UObject* outer, const UInventoryComponent* inventory, int64 uid, float cellSize)
+{
+	if (!outer || !inventory)
+		return nullptr;
+
+	UImage* ghost = NewObject<UImage>(outer);
+	if (UTexture2D* texture = ReadView(inventory, uid).icon)
+		ghost->SetBrushFromTexture(texture);
+	ghost->SetRenderOpacity(0.6f);
+
+	int32 width = 1, height = 1;
+	inventory->GetInstanceFootprint(uid, false, width, height);
+
+	USizeBox* wrapper = NewObject<USizeBox>(outer);
+	wrapper->SetWidthOverride(width * cellSize);
+	wrapper->SetHeightOverride(height * cellSize);
+	wrapper->AddChild(ghost);
+	return wrapper;
 }
 
 void WindlessItemSlot::ApplyDurability(UProgressBar* bar, const FItemSlotView& view)

@@ -6,6 +6,7 @@
 #include "InventoryWidget.generated.h"
 
 class UImage;
+class UTextBlock;
 class UCanvasPanel;
 class UUniformGridPanel;
 class UItemSlotWidget;
@@ -21,6 +22,7 @@ class UBodyPartSlotWidget;
 class UDragDropOperation;
 class UItemDragDrop;
 class UInventoryViewModel;
+class UPlayerStatusViewModel;
 
 UCLASS()
 class WINDLESS_API UInventoryWidget : public UUserWidget
@@ -28,6 +30,22 @@ class WINDLESS_API UInventoryWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	/* 캐시 변수 */
+	UPROPERTY()
+	TObjectPtr<UPlayerStatusViewModel> statusViewModel = nullptr; // 플레이어 상태 뷰모델
+
+
+	/* 뷰모델 */
+	void BindStatusViewModel(UPlayerStatusViewModel* viewModel); // 플레이어 상태 뷰모델을 할당하는 함수
+
+
+	/* UI */
+	void SetStatText(int32 index, const FText& text); // 능력치 텍스트를 설정하는 함수
+
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> statTexts; // 능력치 텍스트
+
+
 	/* 우클릭 팝업 시스템 */
 	void OpenContextMenu(UInventoryComponent* inventory, int64 uid, EEquipSlot slot, const FVector2D& screenPos); // 우클릭 팝업을 여는 함수
 	void CloseContextMenu(); // 우클릭 팝업을 닫는 함수
@@ -69,6 +87,14 @@ public:
 	void BeginConsumableDrag(UItemDragDrop* op); // 소모품 드래그 시작 시 부위 사용 모드로 전환하는 함수
 	void SetBodyPartModeActive(bool bActive); // 부위 사용 모드를 켜고 끄는 함수
 
+	
+	/* 콜백 함수 */
+	void HandleStatusChanged(uint8 field); // 상태 필드 변경을 처리하는 함수
+
+
+	/* 델리게이트 */
+	FDelegateHandle statusChangedHandle; // 상태 변경 시 실행되는 델리게이트
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeOnInitialized() override;
@@ -95,7 +121,6 @@ private:
 	void CollectConsumableSlots(); // 소모품 슬롯 위젯을 수집하는 함수
 	void RefreshConsumableSlots(); // 수집된 소모품 슬롯을 일괄 갱신하는 함수
 	void CollectBodyPartSlots(); // 트리에서 부위 슬롯 위젯을 수집하는 함수
-	void RefreshBodyPartSlots(); // 수집된 부위 슬롯을 일괄 갱신하는 함수
 
 
 	/* 캐싱 변수 */

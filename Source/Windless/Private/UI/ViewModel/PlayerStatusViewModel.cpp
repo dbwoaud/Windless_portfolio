@@ -5,9 +5,9 @@ void UPlayerStatusViewModel::SetHealthPercent(float percent)
 	SetField(healthPercent, percent, EPlayerStatusField::Health);
 }
 
-void UPlayerStatusViewModel::SetStaminaPercent(float percent)
+void UPlayerStatusViewModel::SetStamina(const FStatusGauge& gauge)
 {
-	SetField(staminaPercent, percent, EPlayerStatusField::Stamina);
+	SetField(stamina, gauge, EPlayerStatusField::Stamina);
 }
 
 void UPlayerStatusViewModel::SetStaminaLockRatio(float ratio)
@@ -15,9 +15,9 @@ void UPlayerStatusViewModel::SetStaminaLockRatio(float ratio)
 	SetField(staminaLockRatio, ratio, EPlayerStatusField::StaminaLock);
 }
 
-void UPlayerStatusViewModel::SetChaosPercent(float percent)
+void UPlayerStatusViewModel::SetChaos(const FStatusGauge& gauge)
 {
-	SetField(chaosPercent, percent, EPlayerStatusField::Chaos);
+	SetField(chaos, gauge, EPlayerStatusField::Chaos);
 }
 
 void UPlayerStatusViewModel::SetChaosState(EChaosState state)
@@ -33,6 +33,11 @@ void UPlayerStatusViewModel::SetMoltStones(int32 count)
 void UPlayerStatusViewModel::SetHudVisible(bool bVisible)
 {
 	SetField(bHudVisible, bVisible, EPlayerStatusField::HudVisible);
+}
+
+FText UPlayerStatusViewModel::GetHealthText() const
+{
+	return FText::FromString(FString::Printf(TEXT("%.0f%%"), healthPercent * 100.f));
 }
 
 FLinearColor UPlayerStatusViewModel::GetChaosColor() const

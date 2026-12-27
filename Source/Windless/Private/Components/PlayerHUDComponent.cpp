@@ -140,11 +140,10 @@ void UPlayerHUDComponent::RefreshStatus()
 	if (!statusViewModel)
 		return;
 
+	RefreshGauges();
+
 	if (attributes)
 	{
-		statusViewModel->SetStaminaPercent(attributes->GetStaminaPercent());
-		statusViewModel->SetStaminaLockRatio(attributes->GetStaminaLockRatio());
-		statusViewModel->SetChaosPercent(attributes->GetChaosPercent());
 		statusViewModel->SetChaosState(attributes->GetChaosState());
 		statusViewModel->SetMoltStones(attributes->GetMoltStones());
 	}
@@ -157,8 +156,8 @@ void UPlayerHUDComponent::RefreshGauges()
 {
 	if (statusViewModel && attributes)
 	{
-		statusViewModel->SetStaminaPercent(attributes->GetStaminaPercent());
-		statusViewModel->SetChaosPercent(attributes->GetChaosPercent());
+		statusViewModel->SetStamina({ attributes->GetStamina(), 0.f, attributes->GetMaxStamina() });
+		statusViewModel->SetChaos({ attributes->GetChaos(), attributes->GetMinChaos(), attributes->GetMaxChaos() });
 		statusViewModel->SetStaminaLockRatio(attributes->GetStaminaLockRatio());
 	}
 

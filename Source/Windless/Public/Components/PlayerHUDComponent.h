@@ -86,5 +86,6 @@ private:
 	
 public:
 	/* 변수 Getter 함수 */
+	FORCEINLINE UPlayerStatusViewModel* GetStatusViewModel() const { return statusViewModel; }
 	FORCEINLINE UBodyStatusViewModel* GetBodyStatusViewModel() const { return bodyStatusViewModel; }
 };

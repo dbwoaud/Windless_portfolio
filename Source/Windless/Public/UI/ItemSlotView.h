@@ -6,6 +6,7 @@
 class UImage;
 class UProgressBar;
 class UTexture2D;
+class UWidget;
 class UUserWidget;
 class UInventoryComponent;
 
@@ -46,6 +47,7 @@ namespace WindlessItemSlot
 
 
 	/* 위젯 적용 */
-	WINDLESS_API void ApplyIcon(UUserWidget* owner, UImage* icon, const FItemSlotView& view); // 아이콘을 적용하는 함수 
+	WINDLESS_API void ApplyIcon(UUserWidget* owner, UImage* icon, const FItemSlotView& view); // 아이콘을 적용하는 함수
+	WINDLESS_API UWidget* MakeDragVisual(UObject* outer, const UInventoryComponent* inventory, int64 uid, float cellSize); // 드래그 이미지를 만드는 함수
 	WINDLESS_API void ApplyDurability(UProgressBar* bar, const FItemSlotView& view); // 내구도 바를 적용하는 함수
 }

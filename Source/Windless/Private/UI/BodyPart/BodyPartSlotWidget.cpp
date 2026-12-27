@@ -1,6 +1,5 @@
 ﻿#include "UI/BodyPart/BodyPartSlotWidget.h"
 #include "Components/InventoryComponent.h"
-#include "Components/BodyPartComponent.h"
 #include "Components/ItemCastComponent.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
@@ -9,36 +8,25 @@
 #include "UI/ItemDragDrop.h"
 #include "UI/ViewModel/BodyStatusViewModel.h"
 
-void UBodyPartSlotWidget::InitializeSlot(UInventoryComponent* inventory, UBodyPartComponent* bodyParts, UInventoryWidget* ownerWidget)
+void UBodyPartSlotWidget::InitializeSlot(UInventoryComponent* inventory, UBodyStatusViewModel* bodyStatus, UInventoryWidget* ownerWidget)
 {
 	owningInventory = inventory;
-	owningBodyParts = bodyParts;
 	owningInventoryWidget = ownerWidget;
 
 	ClearHighlight();
-	RefreshSlot();
-}
-
-void UBodyPartSlotWidget::RefreshSlot()
-{
-	if (!owningBodyParts)
-		return;
-
-	FBodyPartView view;
-	view.health = owningBodyParts->GetPartHealth(partType);
-	view.maxHealth = owningBodyParts->GetPartMaxHealth(partType);
-
-	if (hpBar)
-		hpBar->SetPercent(UBodyStatusViewModel::GetHealthPercent(view));
-
-	if (hpText)
-		hpText->SetText(UBodyStatusViewModel::GetHealthText(view));
+	BindBodyStatusViewModel(bodyStatus);
 }
 
 void UBodyPartSlotWidget::ClearHighlight()
 {
 	if (partImage)
 		partImage->SetColorAndOpacity(normalColor);
+}
+
+void UBodyPartSlotWidget::NativeDestruct()
+{
+	BindBodyStatusViewModel(nullptr);
+	Super::NativeDestruct();
 }
 
 bool UBodyPartSlotWidget::NativeOnDragOver(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
@@ -75,8 +63,29 @@ bool UBodyPartSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragD
 	return itemCast && itemCast->TryUseItem(op->instanceUID, partType);
 }
 
+void UBodyPartSlotWidget::BindBodyStatusViewModel(UBodyStatusViewModel* viewModel)
+{
+	UWindlessViewModel::Rebind(bodyStatusViewModel, viewModel, bodyStatusChangedHandle, this, &UBodyPartSlotWidget::HandleBodyStatusChanged);
+}
+
 void UBodyPartSlotWidget::SetHighlight(bool bUsable)
 {
 	if (partImage)
 		partImage->SetColorAndOpacity(bUsable ? usableColor : unusableColor);
+}
+
+void UBodyPartSlotWidget::HandleBodyStatusChanged(uint8 field)
+{
+	if (!bodyStatusViewModel || partType == EBodyPart::EBP_None)
+		return;
+
+	if (UBodyStatusViewModel::GetFieldPart(static_cast<EBodyStatusField>(field)) != partType)
+		return;
+
+	const FBodyPartView& view = bodyStatusViewModel->GetPart(partType);
+	if (hpBar)
+		hpBar->SetPercent(UBodyStatusViewModel::GetHealthPercent(view));
+
+	if (hpText)
+		hpText->SetText(UBodyStatusViewModel::GetHealthText(view));
 }

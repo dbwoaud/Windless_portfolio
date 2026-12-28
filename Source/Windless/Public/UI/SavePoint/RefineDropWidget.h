@@ -15,6 +15,8 @@ class WINDLESS_API URefineDropWidget : public UUserWidget
 	GENERATED_BODY()
 
 protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeDestruct() override;
 	virtual bool NativeOnDragOver(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 	virtual void NativeOnDragLeave(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
@@ -38,6 +40,18 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Refine")
 	FText refusalText = FText::FromString(TEXT("정제할 수 없는 아이템")); // 불가 안내
 
+	UPROPERTY(EditAnywhere, Category = "Refine", meta = (ClampMin = "0.1"))
+	float refusalDuration = 2.f; // 불가 안내를 보여주는 시간
+
 private:
+	/* 캐시 변수 */
+	FText defaultHint; // 원래 안내 문구
+	bool bRefusalShown = false; // 불가 안내를 보여주는 중인지 여부
+	FTimerHandle refusalTimer; // 불가 안내 타이머
+
+
+	/* UI 설정 */
 	void SetHighlight(bool bActive, bool bAllowed); // 드롭 가능 여부를 시각적으로 표시하는 함수
+	void ShowRefusal(); // 불가 안내를 보여주는 함수
+	void RestoreHint(); // 원래 안내 문구로 되돌리는 함수
 };

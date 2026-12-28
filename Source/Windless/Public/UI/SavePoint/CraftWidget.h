@@ -11,6 +11,7 @@ class UButton;
 class USlider;
 class UCraftingComponent;
 class UCraftRecipeRowWidget;
+class UCraftViewModel;
 
 UCLASS()
 class WINDLESS_API UCraftWidget : public UUserWidget
@@ -89,46 +90,44 @@ protected:
 	void OnCraftSucceededBP(); // 제작 성공 시 실행되는 블루프린트용 함수
 
 private:
-	/* UI 설정 */
+	/* 캐시 변수 */
+	UPROPERTY()
+	TObjectPtr<UCraftViewModel> craftViewModel = nullptr; // 제작 뷰모델
+
+	UPROPERTY()
+	TArray<TObjectPtr<UCraftRecipeRowWidget>> rows; // 생성된 행
+
+
+	/* 뷰모델 */
+	void HandleCraftFieldChanged(uint8 field); // 제작 필드 변경을 처리하는 함수
+
+
+	/* 조회 */
+	UCraftingComponent* GetCrafting() const; // 제작 컴포넌트를 반환하는 함수
+
+
+	/* UI 갱신 */
+	void RebuildList(); // 목록을 다시 만드는 함수
+	void RefreshSelection(); // 고른 레시피의 상세와 행 선택 표시를 갱신하는 함수
+	void RefreshCount(); // 수량, 제작 버튼, 불가 사유를 갱신하는 함수
+
+
+	/* 콜백 함수 */
 	UFUNCTION()
 	void HandleCraftClicked(); // 제작 버튼 클릭 시 실행되는 함수
 
 	UFUNCTION()
 	void HandleSliderChanged(float value); // 슬라이더 변경 시 실행되는 함수
 
-	UFUNCTION() 
+	UFUNCTION()
 	void HandleTabConsumable(); // 소비 버튼 클릭 시 실행되는 함수
 
-	UFUNCTION() 
+	UFUNCTION()
 	void HandleTabEquipment(); // 장비 버튼 클릭 시 실행되는 함수
 
-	UFUNCTION() 
+	UFUNCTION()
 	void HandleTabTool(); // 도구 버튼 클릭 시 실행되는 함수
 
-	UFUNCTION() 
+	UFUNCTION()
 	void HandleTabFacility(); // 시설 버튼 클릭 시 실행되는 함수
-
-	void RebuildList();     // 목록을 다시 만드는 함수
-	void RefreshDetail();   // 우측 상세와 수량 컨트롤을 갱신하는 함수
-
-
-	/* 조회 */
-	UCraftingComponent* GetCrafting() const;
-
-
-	/* 분류 */
-	ECraftCategory currentCategory = ECraftCategory::ECC_Consumable; // 현재 분류
-	UPROPERTY()
-	TArray<FCraftRecipeEntry> entries; // 현재 분류의 레시피 목록
-
-	UPROPERTY()
-	TArray<TObjectPtr<UCraftRecipeRowWidget>> rows; // 생성된 행
-
-
-	/* 레시피 */
-	FName selectedRecipeId = NAME_None; // 선택한 레시피
-
-
-	/* 제작 */
-	int32 craftCount = 1; // 제작 수량
 };

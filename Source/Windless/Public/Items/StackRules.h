@@ -17,6 +17,9 @@ namespace WindlessStack
 	/* 획득 */
 	WINDLESS_API FAcquirePlan PlanAcquire(int32 requested, int32 carrySpace, int32 maxStack, bool bStackable, 
 		const TArray<int32>& existingCounts); // 기존 스택과 새 스택에 나눠 아이템을 담는 계획을 만드는 함수
+	
+	WINDLESS_API int32 AcquirableCount(int32 carrySpace, int32 maxStack, bool bStackable,
+		const TArray<int32>& existingCounts, int32 newStackSlots); // 획득 가능한 최대 수량을 반환하는 함수
 
 
 	/* 소지 한도 */

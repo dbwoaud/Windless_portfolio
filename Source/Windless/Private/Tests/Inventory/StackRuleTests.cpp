@@ -104,4 +104,22 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStackSplitTest, "Windless.Inventory.Stack.Spli
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStackAcquirableTest, "Windless.Inventory.Stack.Acquirable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	bool FStackAcquirableTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("기존 스택 2 + 새 스택 5x2"), AcquirableCount(MAX_int32, 5, true, { 3, 5 }, 2), 12);
+	TestEqual(TEXT("소지 한도만큼만"), AcquirableCount(3, 5, true, { 3, 5 }, 2), 3);
+	TestEqual(TEXT("소지 한도 도달"), AcquirableCount(0, 5, true, {}, 2), 0);
+	TestEqual(TEXT("중첩 불가는 빈자리만큼"), AcquirableCount(MAX_int32, 1, false, { 1 }, 4), 4);
+	TestEqual(TEXT("빈자리 없음"), AcquirableCount(MAX_int32, 10, true, {}, 0), 0);
+
+	/* 실제 획득 계획과 일치 */
+	const FAcquirePlan fits = PlanAcquire(12, MAX_int32, 5, true, { 3, 5 });
+	const FAcquirePlan exceeds = PlanAcquire(13, MAX_int32, 5, true, { 3, 5 });
+	TestEqual(TEXT("12개는 새 스택 2개로 충분"), fits.newStacks.Num(), 2);
+	TestEqual(TEXT("13개는 새 스택 3개가 필요"), exceeds.newStacks.Num(), 3);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

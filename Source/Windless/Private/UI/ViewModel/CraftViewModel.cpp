@@ -69,6 +69,7 @@ FText UCraftViewModel::GetBlockReasonText() const
 	case ECraftBlockReason::ECBR_NoMaterial:    return FText::FromString(TEXT("재료가 부족합니다"));
 	case ECraftBlockReason::ECBR_NoSpace:       return FText::FromString(TEXT("소지품 공간이 부족합니다"));
 	case ECraftBlockReason::ECBR_GradeMismatch: return FText::FromString(TEXT("이전 등급 창고가 필요합니다"));
+	case ECraftBlockReason::ECBR_CarryLimit:    return FText::FromString(TEXT("소지 한도를 초과합니다"));
 	default:                                    return FText::FromString(TEXT("제작할 수 없습니다"));
 	}
 }

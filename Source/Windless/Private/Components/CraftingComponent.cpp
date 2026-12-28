@@ -1,8 +1,9 @@
 ﻿#include "Components/CraftingComponent.h"
 #include "Components/InventoryComponent.h"
-#include "Items/Storage/SharedStorageSubsystem.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
+#include "Items/Crafts/CraftRules.h"
+#include "Items/Storage/SharedStorageSubsystem.h"
 #include "Windless/DebugMacro.h"
 
 UCraftingComponent::UCraftingComponent()
@@ -57,7 +58,7 @@ TArray<FCraftRecipeEntry> UCraftingComponent::GetRecipeEntries(ECraftCategory ca
 				? ingData.itemName.ToString()
 				: ing.itemId.ToString();
 
-			parts.Add(FString::Printf(TEXT("%s %d/%d"), *name, inventory->GetItemTotalCount(ing.itemId), ing.quantity));
+			parts.Add(FString::Printf(TEXT("%s %d/%d"), *name, inventory->GetRemovableCount(ing.itemId), ing.quantity));
 		}
 		entry.ingredientSummary = FText::FromString(FString::Join(parts, TEXT("   ")));
 
@@ -117,7 +118,11 @@ ECraftBlockReason UCraftingComponent::GetBlockReason(FName recipeId, int32 count
 		return ECraftBlockReason::ECBR_NoMaterial;
 
 	if (GetSpaceLimit(*recipe) < count)
-		return ECraftBlockReason::ECBR_NoSpace;
+	{
+		const UInventoryComponent* inventory = GetOwnerInventory();
+		const bool bOverCarryLimit = inventory && inventory->GetRemainingCarrySpace(recipe->resultItemId) < recipe->resultCount * count;
+		return bOverCarryLimit ? ECraftBlockReason::ECBR_CarryLimit : ECraftBlockReason::ECBR_NoSpace;
+	}
 
 	return ECraftBlockReason::ECBR_None;
 }
@@ -135,10 +140,6 @@ bool UCraftingComponent::Craft(FName recipeId, int32 count)
 		return false;
 	}
 
-	if (!ConsumeIngredients(*recipe, count))
-		return false;
-
-	// 창고 등급 업그레이드
 	if (recipe->bStorageUpgrade)
 	{
 		UWorld* world = GetWorld();
@@ -147,18 +148,18 @@ bool UCraftingComponent::Craft(FName recipeId, int32 count)
 			return false;
 
 		UE_LOG(LogWindless, Log, TEXT("[제작] 창고 업그레이드 완료 -> %s"), *GetStorageGradeName(recipe->targetStorageGrade).ToString());
-		onCrafted.Broadcast(recipeId, count);
-		return true;
+	}
+	else
+	{
+		UInventoryComponent* inventory = GetOwnerInventory();
+		const int32 totalResult = recipe->resultCount * count;
+		if (!inventory || !inventory->AddItemById(recipe->resultItemId, totalResult))
+			return false;
+
+		UE_LOG(LogWindless, Log, TEXT("[제작] %s x%d 완료"), *recipe->resultItemId.ToString(), totalResult);
 	}
 
-	// 일반 아이템 제작
-	UInventoryComponent* inventory = GetOwnerInventory();
-	const int32 totalResult = recipe->resultCount * count;
-
-	if (!inventory->AddItemById(recipe->resultItemId, totalResult))
-		return false;
-
-	UE_LOG(LogWindless, Log, TEXT("[제작] %s x%d 완료"), *recipe->resultItemId.ToString(), totalResult);
+	ConsumeIngredients(*recipe, count);
 	onCrafted.Broadcast(recipeId, count);
 	return true;
 }
@@ -210,66 +211,28 @@ UInventoryComponent* UCraftingComponent::GetOwnerInventory() const
 
 int32 UCraftingComponent::GetMaterialLimit(const FCraftRecipe& recipe) const
 {
-	UInventoryComponent* inventory = GetOwnerInventory();
-	if (!inventory || recipe.ingredients.IsEmpty())
+	const UInventoryComponent* inventory = GetOwnerInventory();
+	if (!inventory)
 		return 0;
 
-	int32 limit = MAX_int32;
-	for (const FCraftIngredient& ing : recipe.ingredients)
-	{
-		if (ing.itemId.IsNone() || ing.quantity <= 0)
-			return 0;
-
-		limit = FMath::Min(limit, inventory->GetItemTotalCount(ing.itemId) / ing.quantity);
-	}
-	return FMath::Max(0, limit);
+	return WindlessCraft::GetMaterialLimit(recipe.ingredients, [inventory](FName itemId) { return inventory->GetRemovableCount(itemId); });
 }
 
 int32 UCraftingComponent::GetSpaceLimit(const FCraftRecipe& recipe) const
 {
-	if (recipe.bStorageUpgrade || recipe.resultItemId.IsNone())
+	if (recipe.bStorageUpgrade)
 		return MAX_int32;
 
-	UInventoryComponent* inventory = GetOwnerInventory();
-	if (!inventory)
-		return 0;
-
-	FItemData resultData;
-	if (!inventory->GetItemData(recipe.resultItemId, resultData))
-		return 0;
-
-	int32 stackRoom = 0;
-	if (resultData.bStackable && resultData.maxStack > 1)
-	{
-		for (const FItemInstance& inst : inventory->GetItems())
-		{
-			if (inst.itemId == recipe.resultItemId && !inst.bIsEquipped)
-				stackRoom += FMath::Max(0, resultData.maxStack - inst.currentStackCount);
-		}
-	}
-
-	const int32 footprint = FMath::Max(1, resultData.width * resultData.height);
-	const int32 newStacks = inventory->GetFreeCellCount() / footprint;
-	const int32 perStack = resultData.bStackable ? FMath::Max(1, resultData.maxStack) : 1;
-
-	const int32 totalRoom = stackRoom + newStacks * perStack;
-	return FMath::Max(0, totalRoom / FMath::Max(1, recipe.resultCount));
+	const UInventoryComponent* inventory = GetOwnerInventory();
+	return inventory ? inventory->GetAcquirableCount(recipe.resultItemId) / FMath::Max(1, recipe.resultCount) : 0;
 }
 
-bool UCraftingComponent::ConsumeIngredients(const FCraftRecipe& recipe, int32 count)
+void UCraftingComponent::ConsumeIngredients(const FCraftRecipe& recipe, int32 count)
 {
 	UInventoryComponent* inventory = GetOwnerInventory();
 	if (!inventory)
-		return false;
+		return;
 
 	for (const FCraftIngredient& ing : recipe.ingredients)
-	{
-		const int32 need = ing.quantity * count;
-		const int32 removed = inventory->RemoveItemById(ing.itemId, need);
-
-		if (removed < need)
-			return false;
-	}
-	return true;
+		inventory->RemoveItemById(ing.itemId, ing.quantity * count);
 }
-

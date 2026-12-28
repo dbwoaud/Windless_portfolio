@@ -120,6 +120,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory|Query")
 	int32 GetFreeCellCount() const; // 비어 있는 그리드 칸 수를 반환하는 함수
 
+	int32 GetAcquirableCount(FName itemId) const; // 획득 가능한 최대 수량을 반환하는 함수
+	int32 GetRemovableCount(FName itemId) const; // 소모 가능한 수량을 반환하는 함수
+
 	UFUNCTION(BlueprintPure, Category = "Inventory|CarryLimit")
 	int32 GetRemainingCarrySpace(FName itemId) const; // 소지 한도까지 남은 여유 수량을 반환하는 함수
 
@@ -342,6 +345,7 @@ private:
 	int32 FindInstanceIndex(int64 instanceUID) const; // UID로 items 배열 인덱스를 찾는 함수
 	int32 FindEquippedIndex(EEquipSlot slot) const; // 특정 슬롯에 장착된 인스턴스 인덱스를 찾는 함수
 	int32 FindInstanceAtCell(int32 x, int32 y) const; // 특정 셀을 점유한 인스턴스 인덱스를 찾는 함수
+	void CollectFillableStacks(FName itemId, TArray<int32>& outIndices, TArray<int32>& outCounts) const; // 채울 수 있는 기존 스택을 모으는 함수
 
 
 	/* 슬롯 규칙 */

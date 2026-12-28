@@ -62,6 +62,6 @@ private:
 	/* 제작 */
 	int32 GetMaterialLimit(const FCraftRecipe& recipe) const; // 재료 기준 최대 제작 횟수를 반환하는 함수
 	int32 GetSpaceLimit(const FCraftRecipe& recipe) const;    // 인벤토리 공간 기준 최대 제작 횟수를 반환하는 함수
-	bool ConsumeIngredients(const FCraftRecipe& recipe, int32 count); // 재료를 소모하는 함수
+	void ConsumeIngredients(const FCraftRecipe& recipe, int32 count); // 재료를 소모하는 함수
 
 };

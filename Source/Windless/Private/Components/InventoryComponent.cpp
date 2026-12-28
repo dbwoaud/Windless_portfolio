@@ -56,16 +56,7 @@ bool UInventoryComponent::AddItemInstance(const FItemInstance& srcInstance, int3
 	TArray<int32> stackIndices;
 	TArray<int32> stackCounts;
 	if (data.bStackable)
-	{
-		for (int32 i = 0; i < items.Num(); ++i)
-		{
-			if (!items[i].bIsEquipped && items[i].quickSlot == EQuickSlot::EQS_None && items[i].itemId == data.itemId)
-			{
-				stackIndices.Add(i);
-				stackCounts.Add(items[i].currentStackCount);
-			}
-		}
-	}
+		CollectFillableStacks(data.itemId, stackIndices, stackCounts);
 
 	/* 획득 계획 */
 	const WindlessStack::FAcquirePlan plan = WindlessStack::PlanAcquire(
@@ -594,6 +585,32 @@ int32 UInventoryComponent::GetItemTotalCount(FName itemId) const
 int32 UInventoryComponent::GetFreeCellCount() const
 {
 	return grid.CountFree();
+}
+
+int32 UInventoryComponent::GetAcquirableCount(FName itemId) const
+{
+	FItemData data;
+	if (!GetItemData(itemId, data))
+		return 0;
+
+	TArray<int32> stackIndices;
+	TArray<int32> stackCounts;
+	CollectFillableStacks(data.itemId, stackIndices, stackCounts);
+
+	return WindlessStack::AcquirableCount(GetRemainingCarrySpace(data.itemId), data.maxStack, data.bStackable,
+		stackCounts, grid.CountPlacements(data.width, data.height, bAllowAutoRotate));
+}
+
+int32 UInventoryComponent::GetRemovableCount(FName itemId) const
+{
+	int32 total = 0;
+	for (const FItemInstance& inst : items)
+	{
+		if (inst.itemId == itemId && !inst.bIsEquipped)
+			total += inst.currentStackCount;
+	}
+
+	return total;
 }
 
 int32 UInventoryComponent::GetRemainingCarrySpace(FName itemId) const
@@ -1793,6 +1810,18 @@ int32 UInventoryComponent::FindInstanceAtCell(int32 x, int32 y) const
             return i;
     }
     return INDEX_NONE;
+}
+
+void UInventoryComponent::CollectFillableStacks(FName itemId, TArray<int32>& outIndices, TArray<int32>& outCounts) const
+{
+	for (int32 i = 0; i < items.Num(); ++i)
+	{
+		if (!items[i].bIsEquipped && items[i].quickSlot == EQuickSlot::EQS_None && items[i].itemId == itemId)
+		{
+			outIndices.Add(i);
+			outCounts.Add(items[i].currentStackCount);
+		}
+	}
 }
 
 bool UInventoryComponent::IsEquipSlotChangeAllowed(EEquipSlot slot) const

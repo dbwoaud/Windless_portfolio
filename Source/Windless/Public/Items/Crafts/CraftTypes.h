@@ -16,6 +16,18 @@ enum class ECraftCategory : uint8
 	ECC_MAX        UMETA(Hidden)
 };
 
+/* 제작 불가 사유 */
+UENUM(BlueprintType)
+enum class ECraftBlockReason : uint8
+{
+	ECBR_None          UMETA(DisplayName = "가능"),
+	ECBR_NoMaterial    UMETA(DisplayName = "재료 부족"),
+	ECBR_NoSpace       UMETA(DisplayName = "공간 부족"),
+	ECBR_GradeMismatch UMETA(DisplayName = "이전 등급 필요"),
+	ECBR_Invalid       UMETA(DisplayName = "레시피 오류"),
+	ECBR_CarryLimit    UMETA(DisplayName = "소지 한도 초과")
+};
+
 /* 레시피 재료 1종 */
 USTRUCT(BlueprintType)
 struct FCraftIngredient
@@ -63,17 +75,6 @@ struct FCraftRecipe : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Craft|Facility")
 	EStorageGrade targetStorageGrade = EStorageGrade::ESG_Medium; // 올라갈 창고 등급
-};
-
-/* 제작 불가 사유 */
-UENUM(BlueprintType)
-enum class ECraftBlockReason : uint8
-{
-	ECBR_None          UMETA(DisplayName = "가능"),
-	ECBR_NoMaterial    UMETA(DisplayName = "재료 부족"),
-	ECBR_NoSpace       UMETA(DisplayName = "공간 부족"),
-	ECBR_GradeMismatch UMETA(DisplayName = "이전 등급 필요"),
-	ECBR_Invalid       UMETA(DisplayName = "레시피 오류")
 };
 
 /* 제작 화면 목록 항목 */

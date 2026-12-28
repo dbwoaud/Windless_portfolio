@@ -108,3 +108,21 @@ int32 FInventoryGrid::CountFree() const
 	}
 	return freeCount;
 }
+
+int32 FInventoryGrid::CountPlacements(int32 w, int32 h, bool bAllowRotate) const
+{
+	if (w <= 0 || h <= 0)
+		return 0;
+
+	FInventoryGrid simulated = *this;
+	int32 count = 0, x = 0, y = 0;
+	bool bRotated = false;
+
+	while (simulated.FindAutoPlacement(w, h, bAllowRotate, x, y, bRotated))
+	{
+		simulated.Fill(x, y, bRotated ? h : w, bRotated ? w : h);
+		++count;
+	}
+
+	return count;
+}

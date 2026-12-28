@@ -101,4 +101,22 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryGridIgnoreTest, "Windless.Inventory.G
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryGridPlacementsTest, "Windless.Inventory.Grid.Placements",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	bool FInventoryGridPlacementsTest::RunTest(const FString& Parameters)
+{
+	/* 가운데 열이 막힌 3x3 */
+	FInventoryGrid grid;
+	grid.Init(3, 3);
+	grid.Fill(1, 0, 1, 3);
+
+	TestEqual(TEXT("1x1은 6개"), grid.CountPlacements(1, 1, true), 6);
+	TestEqual(TEXT("빈칸이 6개여도 2x2는 0개"), grid.CountPlacements(2, 2, true), 0);
+	TestEqual(TEXT("3x1은 회전 없이 0개"), grid.CountPlacements(3, 1, false), 0);
+	TestEqual(TEXT("3x1은 회전하면 2개"), grid.CountPlacements(3, 1, true), 2);
+	TestEqual(TEXT("크기 0은 0개"), grid.CountPlacements(0, 1, true), 0);
+	TestEqual(TEXT("원본은 바뀌지 않음"), grid.CountFree(), 6);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

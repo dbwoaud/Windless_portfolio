@@ -101,6 +101,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCraftViewBlockReasonTest, "Windless.UI.Craft.B
 	viewModel->SetEntries({ MakeRecipeEntry(TEXT("Storage"), 0, ECraftBlockReason::ECBR_GradeMismatch) });
 	TestEqual(TEXT("등급 문구"), viewModel->GetBlockReasonText().ToString(), FString(TEXT("이전 등급 창고가 필요합니다")));
 	return true;
+
+	/* 소지 한도 */
+	viewModel->SetEntries({ MakeRecipeEntry(TEXT("Splint"), 0, ECraftBlockReason::ECBR_CarryLimit) });
+	TestEqual(TEXT("소지 한도 문구"), viewModel->GetBlockReasonText().ToString(), FString(TEXT("소지 한도를 초과합니다")));
 }
 
 #endif

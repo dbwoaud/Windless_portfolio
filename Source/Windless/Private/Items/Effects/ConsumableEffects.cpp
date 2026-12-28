@@ -103,7 +103,7 @@ int64 FRepairToolEffect::FindMostWornTarget(const TArray<FRepairTargetEntry>& ta
 		if (target.requiredCharge <= 0.f || target.maxDurability <= 0.f)
 			continue;
 
-		const float ratio = target.currentDurability / target.maxDurability;
+		const float ratio = target.GetDurabilityPercent();
 		if (ratio < worstRatio)
 		{
 			worstRatio = ratio;

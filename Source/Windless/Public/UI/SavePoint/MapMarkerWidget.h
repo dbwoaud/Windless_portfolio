@@ -2,15 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/SavePoint/MapMarkerTypes.h"
 #include "MapMarkerWidget.generated.h"
-
-UENUM(BlueprintType)
-enum class EMapMarkerType : uint8
-{
-	EMMT_SavePoint UMETA(DisplayName = "SavePoint"),
-	EMMT_Landmark  UMETA(DisplayName = "Landmark"),
-	EMMT_SoulLoss  UMETA(DisplayName = "SoulLoss")
-};
 
 class UButton;
 class UTextBlock;

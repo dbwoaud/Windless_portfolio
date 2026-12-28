@@ -18,6 +18,7 @@ class WINDLESS_API URepairTargetRowWidget : public UUserWidget
 public:
 	/* UI 설정 */
 	void Setup(const FRepairTargetEntry& entry, URepairWidget* owner); // 수리 대상 행 위젯을 초기화하는 함수
+	void SetRepairEnabled(bool bEnabled); // 수리 버튼을 설정하는 함수
 
 protected:
 	virtual void NativeOnInitialized() override;

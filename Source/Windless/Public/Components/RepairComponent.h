@@ -45,5 +45,8 @@ public:
 	FOnRepairToolDepleted onRepairToolDepleted; // 수리도구 충전량 소진 시 실행되는 델리게이트
 
 private:
-	UInventoryComponent* GetOwnerInventory() const;
+	/* 조회 */
+	UInventoryComponent* GetOwnerInventory() const; // 소유 인벤토리를 반환하는 함수
+	bool ReadTool(const FItemInstance& inst, FRepairToolEntry& outEntry) const; // 수리도구의 충전량을 읽는 함수
+	bool ReadTarget(const FItemInstance& inst, FRepairTargetEntry& outEntry) const; // 장비의 내구도를 읽는 함수
 };

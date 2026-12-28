@@ -35,7 +35,7 @@ WindlessStack::FAcquirePlan WindlessStack::PlanAcquire(int32 requested, int32 ca
 	return plan;
 }
 
-WINDLESS_API int32 WindlessStack::AcquirableCount(int32 carrySpace, int32 maxStack, bool bStackable, const TArray<int32>& existingCounts, int32 newStackSlots)
+int32 WindlessStack::AcquirableCount(int32 carrySpace, int32 maxStack, bool bStackable, const TArray<int32>& existingCounts, int32 newStackSlots)
 {
 	const int32 stackLimit = FMath::Max(1, maxStack);
 	int64 room = static_cast<int64>(newStackSlots) * (bStackable ? stackLimit : 1);

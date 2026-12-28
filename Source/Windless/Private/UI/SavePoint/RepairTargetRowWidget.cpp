@@ -1,8 +1,9 @@
 ﻿#include "UI/SavePoint/RepairTargetRowWidget.h"
-#include "UI/SavePoint/RepairWidget.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
+#include "UI/SavePoint/RepairWidget.h"
+#include "UI/ViewModel/RepairViewModel.h"
 
 void URepairTargetRowWidget::Setup(const FRepairTargetEntry& entry, URepairWidget* owner)
 {
@@ -14,7 +15,7 @@ void URepairTargetRowWidget::Setup(const FRepairTargetEntry& entry, URepairWidge
 
 	if (durabilityText)
 	{
-		FString text = FString::Printf(TEXT("%.0f / %.0f"), entry.currentDurability, entry.maxDurability);
+		FString text = URepairViewModel::GetAmountText(entry.currentDurability, entry.maxDurability).ToString();
 		if (entry.bBroken)
 			text += brokenSuffix.ToString();
 		durabilityText->SetText(FText::FromString(text));
@@ -22,13 +23,15 @@ void URepairTargetRowWidget::Setup(const FRepairTargetEntry& entry, URepairWidge
 
 	if (durabilityBar)
 	{
-		const float percent = (entry.maxDurability > 0.f) ? (entry.currentDurability / entry.maxDurability) : 0.f;
-		durabilityBar->SetPercent(percent);
+		durabilityBar->SetPercent(entry.GetDurabilityPercent());
 		durabilityBar->SetFillColorAndOpacity(entry.bBroken ? brokenBarColor : normalBarColor);
 	}
+}
 
+void URepairTargetRowWidget::SetRepairEnabled(bool bEnabled)
+{
 	if (repairButton)
-		repairButton->SetIsEnabled(entry.requiredCharge > 0.f);
+		repairButton->SetIsEnabled(bEnabled);
 }
 
 void URepairTargetRowWidget::NativeOnInitialized()

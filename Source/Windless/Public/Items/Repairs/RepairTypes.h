@@ -36,7 +36,7 @@ struct FRepairToolEntry
 	float maxCharge = 0.f; // 최대 충전량
 };
 
-/*  장착 장비 */
+/* 장착 장비 */
 USTRUCT(BlueprintType)
 struct FRepairTargetEntry
 {
@@ -62,4 +62,6 @@ struct FRepairTargetEntry
 
 	UPROPERTY(BlueprintReadOnly, Category = "Repair")
 	bool bBroken = false; // 비활성화 여부
+
+	float GetDurabilityPercent() const { return maxDurability > 0.f ? currentDurability / maxDurability : 0.f; } // 퍼센트 단위 내구도를 반환하는 함수
 };

@@ -1,8 +1,9 @@
 ﻿#include "UI/SavePoint/RepairToolRowWidget.h"
-#include "UI/SavePoint/RepairWidget.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
+#include "UI/ViewModel/RepairViewModel.h"
+#include "UI/SavePoint/RepairWidget.h"
 
 void URepairToolRowWidget::Setup(const FRepairToolEntry& entry, URepairWidget* owner)
 {
@@ -13,7 +14,7 @@ void URepairToolRowWidget::Setup(const FRepairToolEntry& entry, URepairWidget* o
 		nameText->SetText(entry.toolName);
 
 	if (chargeText)
-		chargeText->SetText(FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), entry.currentCharge, entry.maxCharge)));
+		chargeText->SetText(URepairViewModel::GetAmountText(entry.currentCharge, entry.maxCharge));
 }
 
 void URepairToolRowWidget::SetSelected(bool bInSelected)

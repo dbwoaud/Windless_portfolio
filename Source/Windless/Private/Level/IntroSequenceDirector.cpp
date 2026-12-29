@@ -84,20 +84,24 @@ void AIntroSequenceDirector::StartFadeIn()
 	}
 }
 
-void AIntroSequenceDirector::PlayGetUp()
+bool AIntroSequenceDirector::TryPlayGetUpMontage()
 {
 	UAnimInstance* animInstance = playerCharacter->GetMesh() ? playerCharacter->GetMesh()->GetAnimInstance() : nullptr;
-	if (getUpMontage && animInstance)
-	{
-		cachedAnimInstance = animInstance;
-		animInstance->OnMontageEnded.AddDynamic(this, &AIntroSequenceDirector::OnGetUpMontageEnded);
-		animInstance->Montage_Play(getUpMontage, getUpPlayRate);
-	}
-	else
-	{
-		UE_LOG(LogWindless, Log, TEXT("인트로 기상 애니메이션 미지정 -> 대체 타이머 사용"));
-		GetWorldTimerManager().SetTimer(getUpFallbackTimer, this, &AIntroSequenceDirector::OnGetUpComplete, fallbackGetUpDuration, false);
-	}
+	if (!animInstance || !getUpMontage || animInstance->Montage_Play(getUpMontage, getUpPlayRate) <= 0.f)
+		return false;
+
+	cachedAnimInstance = animInstance;
+	animInstance->OnMontageEnded.AddDynamic(this, &AIntroSequenceDirector::OnGetUpMontageEnded);
+	return true;
+}
+
+void AIntroSequenceDirector::PlayGetUp()
+{
+	if (TryPlayGetUpMontage())
+		return;
+
+	UE_LOG(LogWindless, Log, TEXT("인트로 기상 애니메이션 재생 불가 -> 대체 타이머 사용"));
+	GetWorldTimerManager().SetTimer(getUpFallbackTimer, this, &AIntroSequenceDirector::OnGetUpComplete, fallbackGetUpDuration, false);
 }
 
 void AIntroSequenceDirector::OnGetUpComplete()

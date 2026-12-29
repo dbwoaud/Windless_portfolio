@@ -124,6 +124,7 @@ void AEnemy::InitializeEnemy()
 	{
 		attackRunner->onHitboxChanged.BindUObject(this, &AEnemy::SetAttackHitbox);
 		attackRunner->onAttackFinished.BindUObject(this, &AEnemy::OnDataAttackFinished);
+		attackRunner->PreloadAssets(attackData);
 	}
 
 	if (cardMover && archetypeData)
@@ -842,7 +843,7 @@ float AEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AC
 	HandleDamage(DamageAmount);
 
 	APawn* attacker = EventInstigator ? EventInstigator->GetPawn() : nullptr;
-	if (attacker)
+	if (attacker && attacker != this)
 	{
 		bProvoked = true;
 		bForcedChase = true;
@@ -968,7 +969,7 @@ void AEnemy::ResolveArchetypeData()
 		return;
 
 	const UEnemyAISettings* settings = UEnemyAISettings::Get();
-	const UDataTable* attackTable = settings ? settings->attackTable.LoadSynchronous() : nullptr;
+	attackTable = settings ? settings->attackTable.LoadSynchronous() : nullptr;
 
 	for (const FName& attackId : archetypeData->attackIds)
 	{

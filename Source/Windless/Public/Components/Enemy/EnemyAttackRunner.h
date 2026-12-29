@@ -6,6 +6,7 @@
 #include "EnemyAttackRunner.generated.h"
 
 struct FEnemyAttackRow;
+struct FSoftObjectPath;
 class UEnemyAttackRunner;
 class UAnimInstance;
 class UAnimMontage;
@@ -27,6 +28,10 @@ public:
 	/* 공격 */
 	bool StartAttack(const FEnemyAttackRow& attack, FName attackId, AActor* target, float inTurnRate); // 공격을 시작하는 함수
 	void CancelAttack(const TCHAR* reason); // 공격을 취소하는 함수
+
+
+	/* 에셋 불러오기 */
+	void PreloadAssets(const TArray<const FEnemyAttackRow*>& attacks); // 공격 에셋을 미리 불러오는 함수
 
 
 	/* 델리게이트 */
@@ -75,6 +80,12 @@ private:
 
 	bool bPhaseSections = false; // 공격 구간마다 섹션 사용 여부
 
+
+	/* 에셋 불러오기 */
+	void HandleAssetPreloaded(const FSoftObjectPath& path, UObject* asset); // 에셋 로드 완료 시 실행되는 함수
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UObject>> preloadedAssets; // 미리 불러온 에셋
 
 	/* 연출 */
 	void PlayWindupSound(); // 예고 효과음을 재생하는 함수

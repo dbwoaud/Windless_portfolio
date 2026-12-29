@@ -1,7 +1,7 @@
 ﻿#include "Staging/BaseStagingActor.h"
 #include "Level/TriggerVolumeBase.h"
-#include "Windless/DebugMacro.h"
 #include "TimerManager.h"
+#include "Windless/DebugMacro.h"
 
 ABaseStagingActor::ABaseStagingActor()
 {
@@ -26,11 +26,12 @@ void ABaseStagingActor::Play()
 
 void ABaseStagingActor::Stop()
 {
+	GetWorldTimerManager().ClearTimer(startDelayTimer);
+
 	if (!bIsActive) // 현재 연출 진행 중이 아니면 무시
 		return;
 
 	bIsActive = false;
-	GetWorldTimerManager().ClearTimer(startDelayTimer);
 
 	UE_LOG(LogWindless, Log, TEXT("연출 정지: %s"), *GetName());
 	HandleStop();

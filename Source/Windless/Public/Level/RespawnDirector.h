@@ -104,7 +104,8 @@ private:
 
 
 	/* 연출(애니메이션) */
-	void BeginSnakeCinematic(); // 뱀 NPC의 부활 연출을 시작하는 함수 
+	bool TryPlaySnakeMontage(); // 뱀 애니메이션 재생을 시도하는 함수
+	void BeginSnakeCinematic(); // 뱀 NPC의 부활 연출을 시작하는 함수
 	void OnSnakeCinematicComplete(); // 뱀 NPC의 부활 연출이 끝나고 실행되는 함수
 	FTimerHandle cinematicTimer; // 부활 애니메이션 연출용 타이머
 

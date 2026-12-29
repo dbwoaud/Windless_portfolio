@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 
+struct FEnemyAttackRow;
+
 /* 적 공격 방식 */
 enum class EEnemyAttackMode : uint8
 {
@@ -17,4 +19,5 @@ namespace EnemyAttackRules
 	WINDLESS_API float ComputeEngageRange(bool bUsesDataAttacks, float maxAttackRange, float preferredRange, float fallbackRadius); // 교전 사거리를 계산하는 함수
 	WINDLESS_API int32 ResolveComboHits(bool bUsesDataAttacks, int32 minHits, int32 maxHits, float roll); // 공격의 콤보를 정하는 함수
 	WINDLESS_API float ResolveRestTime(bool bUsesDataAttacks, bool bHasArchetype, float archetypeInterval, float defaultCooldown); // 공격 후 쉬는 시간을 정하는 함수
+	WINDLESS_API TArray<FSoftObjectPath> CollectAssetPaths(const TArray<const FEnemyAttackRow*>& attacks); // 공격에 쓰이는 에셋 경로를 모으는 함수
 }

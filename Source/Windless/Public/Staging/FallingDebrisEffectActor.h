@@ -20,6 +20,9 @@ public:
 
 protected:
 	virtual void HandlePlay() override;
+	virtual void HandleStop() override;
+
+
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, Category = "Debris")
 	TObjectPtr<UBoxComponent> spawnVolume; // 낙석 생성 영역(

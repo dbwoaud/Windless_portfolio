@@ -3,6 +3,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Enemy/AI/EnemyAttackRules.h"
+#include "Animation/AnimMontage.h"
+#include "Enemy/AI/EnemyAttackRow.h"
+#include "Sound/SoundBase.h"  
 
 using namespace EnemyAttackRules;
 
@@ -52,6 +55,31 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyRestTimeTest, "Windless.EnemyAI.Attack.Re
 	TestEqual(TEXT("데이터 공격 + 원형 있음 = 원형 쉬는 시간"), ResolveRestTime(true, true, 0.7f, 1.5f), 0.7f);
 	TestEqual(TEXT("데이터 공격 + 원형 없음 = BP 후딜"), ResolveRestTime(true, false, 0.7f, 1.5f), 1.5f);
 	TestEqual(TEXT("몽타주 콤보 = BP 후딜"), ResolveRestTime(false, true, 0.7f, 1.5f), 1.5f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyAttackAssetPathsTest, "Windless.EnemyAI.Attack.AssetPaths",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	bool FEnemyAttackAssetPathsTest::RunTest(const FString& Parameters)
+{
+	const FSoftObjectPath montagePath(FString(TEXT("/Game/Test/AM_Attack.AM_Attack")));
+	const FSoftObjectPath soundPath(FString(TEXT("/Game/Test/S_Windup.S_Windup")));
+
+	FEnemyAttackRow light;
+	light.montage = TSoftObjectPtr<UAnimMontage>(montagePath);
+
+	FEnemyAttackRow heavy;
+	heavy.montage = TSoftObjectPtr<UAnimMontage>(montagePath);
+	heavy.windupSound = TSoftObjectPtr<USoundBase>(soundPath);
+
+	const FEnemyAttackRow empty;
+	const TArray<const FEnemyAttackRow*> attacks = { &light, &heavy, &empty, nullptr };
+
+	const TArray<FSoftObjectPath> paths = CollectAssetPaths(attacks);
+	TestEqual(TEXT("중복과 빈 경로 제외"), paths.Num(), 2);
+	TestTrue(TEXT("몽타주 포함"), paths.Contains(montagePath));
+	TestTrue(TEXT("효과음 포함"), paths.Contains(soundPath));
+	TestEqual(TEXT("공격이 없으면 빈 목록"), CollectAssetPaths({}).Num(), 0);
 	return true;
 }
 

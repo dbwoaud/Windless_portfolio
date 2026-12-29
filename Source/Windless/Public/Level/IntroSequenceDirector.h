@@ -98,6 +98,7 @@ private:
 
 
 	/* 연출(애니메이션) */
+	bool TryPlayGetUpMontage(); // 일어서기 애니메이션 재생을 시도하는 함수
 	void PlayGetUp(); // 일어서기 애니메이션을 재생하는 함수
 	void OnGetUpComplete(); // 일어서기 애니메이션 재생 완료 후 조종 활성화 및 독백을 진행하는 함수
 	FTimerHandle getUpFallbackTimer; // 일어서기 애니메이션 대체 타이머

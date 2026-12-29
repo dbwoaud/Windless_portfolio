@@ -1,11 +1,11 @@
 ﻿#include "Staging/FallingDebrisEffectActor.h"
-#include "Windless/DebugMacro.h"
 #include "Components/BoxComponent.h"
-#include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
-#include "NiagaraFunctionLibrary.h"
+#include "Engine/StaticMeshActor.h"
 #include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
 #include "TimerManager.h"
+#include "Windless/DebugMacro.h"
 
 AFallingDebrisEffectActor::AFallingDebrisEffectActor()
 {
@@ -18,10 +18,14 @@ AFallingDebrisEffectActor::AFallingDebrisEffectActor()
 
 void AFallingDebrisEffectActor::HandlePlay()
 {
-	if (!debrisMesh)
-		UE_LOG(LogWindless, Warning, TEXT("낙석 메시가 없음: %s"), *GetName());
-	
 	PlayDebrisVFX();
+
+	if (!debrisMesh)
+	{
+		UE_LOG(LogWindless, Warning, TEXT("낙석 메시가 없음: %s"), *GetName());
+		return;
+	}
+
 	spawnedCount = 0;
 	if (spawnInterval <= 0.f) // 낙석 생성 간격이 없는 경우
 	{
@@ -34,6 +38,11 @@ void AFallingDebrisEffectActor::HandlePlay()
 		if (debrisCount > 1)
 			GetWorldTimerManager().SetTimer(spawnTimer, this, &AFallingDebrisEffectActor::SpawnSingleDebris, spawnInterval, true);
 	}
+}
+
+void AFallingDebrisEffectActor::HandleStop()
+{
+	GetWorldTimerManager().ClearTimer(spawnTimer);
 }
 
 void AFallingDebrisEffectActor::SpawnSingleDebris()

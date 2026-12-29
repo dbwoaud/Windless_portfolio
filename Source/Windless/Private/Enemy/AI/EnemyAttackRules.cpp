@@ -1,4 +1,5 @@
 ﻿#include "Enemy/AI/EnemyAttackRules.h"
+#include "Enemy/AI/EnemyAttackRow.h"
 
 EEnemyAttackMode EnemyAttackRules::ResolveAttackMode(bool bHasDataAttacks, bool bSelectorReady)
 {
@@ -31,4 +32,21 @@ int32 EnemyAttackRules::ResolveComboHits(bool bUsesDataAttacks, int32 minHits, i
 float EnemyAttackRules::ResolveRestTime(bool bUsesDataAttacks, bool bHasArchetype, float archetypeInterval, float defaultCooldown)
 {
 	return (bUsesDataAttacks && bHasArchetype) ? archetypeInterval : defaultCooldown;
+}
+
+TArray<FSoftObjectPath> EnemyAttackRules::CollectAssetPaths(const TArray<const FEnemyAttackRow*>& attacks)
+{
+	TArray<FSoftObjectPath> paths;
+	for (const FEnemyAttackRow* attack : attacks)
+	{
+		if (!attack)
+			continue;
+
+		if (!attack->montage.IsNull())
+			paths.AddUnique(attack->montage.ToSoftObjectPath());
+
+		if (!attack->windupSound.IsNull())
+			paths.AddUnique(attack->windupSound.ToSoftObjectPath());
+	}
+	return paths;
 }

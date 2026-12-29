@@ -1,17 +1,18 @@
 ﻿#include "Components/Enemy/EnemyAttackRunner.h"
-#include "Enemy/AI/EnemyAttackRow.h"
-#include "Enemy/AI/EnemyAISettings.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
-#include "Components/SkeletalMeshComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "DrawDebugHelpers.h"
+#include "Enemy/AI/EnemyAttackRow.h"
+#include "Enemy/AI/EnemyAttackRules.h"
+#include "Enemy/AI/EnemyAISettings.h"
 #include "Engine/Engine.h"
 #include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
 #include "Windless/DebugMacro.h"
-#include "DrawDebugHelpers.h"
 
 namespace
 {
@@ -114,6 +115,18 @@ void UEnemyAttackRunner::CancelAttack(const TCHAR* reason)
 			reason, bPreTurning ? preTurnElapsed : elapsed, EnemyAttackTiming::GetPhaseName(GetPhase()));
 
 	FinishAttack(EEnemyAttackEnd::EAE_Cancelled);
+}
+
+void UEnemyAttackRunner::PreloadAssets(const TArray<const FEnemyAttackRow*>& attacks)
+{
+	TArray<FSoftObjectPath> paths = EnemyAttackRules::CollectAssetPaths(attacks);
+
+	const UEnemyAISettings* settings = UEnemyAISettings::Get();
+	if (settings && !settings->windupSoundAttenuation.IsNull())
+		paths.AddUnique(settings->windupSoundAttenuation.ToSoftObjectPath());
+
+	for (const FSoftObjectPath& path : paths)
+		path.LoadAsync(FLoadSoftObjectPathAsyncDelegate::CreateUObject(this, &UEnemyAttackRunner::HandleAssetPreloaded));
 }
 
 void UEnemyAttackRunner::CommitAttack()
@@ -355,6 +368,12 @@ UAnimInstance* UEnemyAttackRunner::GetAnimInstance() const
 {
 	const ACharacter* character = Cast<ACharacter>(GetOwner());
 	return character && character->GetMesh() ? character->GetMesh()->GetAnimInstance() : nullptr;
+}
+
+void UEnemyAttackRunner::HandleAssetPreloaded(const FSoftObjectPath& path, UObject* asset)
+{
+	if (asset)
+		preloadedAssets.AddUnique(asset);
 }
 
 void UEnemyAttackRunner::PlayWindupSound()

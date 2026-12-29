@@ -19,6 +19,7 @@ public:
 protected:
 	/* 연출 제어 */
 	virtual void HandlePlay() override;
+	virtual void HandleStop() override;
 
 
 	/* 대상 안개 */

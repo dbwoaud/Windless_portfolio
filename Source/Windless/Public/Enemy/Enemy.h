@@ -57,6 +57,7 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+
 	/* 적 상태 */
 	UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category = "AI")
 	EEnemyState enemyState = EEnemyState::EES_Idle; // 현재 AI 상태
@@ -211,6 +212,8 @@ private:
 	const FMonsterArchetypeRow* archetypeData = nullptr; // 원형 데이터
 	TArray<const FEnemyAttackRow*> attackData; // 공격 데이터
 	TArray<FName> attackDataIds; // 공격 데이터의 행 이름
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> attackTable; // 공격 데이터 테이블
 
 
 	/* AI 설정 (행동) */

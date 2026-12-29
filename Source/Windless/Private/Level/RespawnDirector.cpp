@@ -150,25 +150,27 @@ void ARespawnDirector::EnablePlayerControl()
 		playerCharacter->EnableInput(playerController);
 }
 
+bool ARespawnDirector::TryPlaySnakeMontage()
+{
+	UAnimInstance* snakeAnim = (rescueSnake && rescueSnake->GetMountMesh()) ? rescueSnake->GetMountMesh()->GetAnimInstance() : nullptr;
+	if (!snakeAnim || !snakeGrabMontage || snakeAnim->Montage_Play(snakeGrabMontage) <= 0.f)
+		return false;
+
+	cachedSnakeAnim = snakeAnim;
+	snakeAnim->OnMontageEnded.AddDynamic(this, &ARespawnDirector::OnSnakeMontageEnded);
+	return true;
+}
+
 void ARespawnDirector::BeginSnakeCinematic()
 {
 	if (rescueSnake && playerCharacter)
 		rescueSnake->SetActorLocation(playerCharacter->GetActorLocation());
 
-	UAnimInstance* snakeAnim = (rescueSnake && rescueSnake->GetMountMesh())
-		? rescueSnake->GetMountMesh()->GetAnimInstance() : nullptr;
+	if (TryPlaySnakeMontage())
+		return;
 
-	if (snakeAnim && snakeGrabMontage)
-	{
-		cachedSnakeAnim = snakeAnim;
-		snakeAnim->OnMontageEnded.AddDynamic(this, &ARespawnDirector::OnSnakeMontageEnded);
-		snakeAnim->Montage_Play(snakeGrabMontage);
-	}
-	else
-	{
-		UE_LOG(LogWindless, Log, TEXT("[리스폰] 타이머 대체 사용 (%.1fs)"), snakeCinematicDuration);
-		GetWorldTimerManager().SetTimer(cinematicTimer, this, &ARespawnDirector::OnSnakeCinematicComplete, snakeCinematicDuration, false);
-	}
+	UE_LOG(LogWindless, Log, TEXT("[리스폰] 타이머 대체 사용 (%.1fs)"), snakeCinematicDuration);
+	GetWorldTimerManager().SetTimer(cinematicTimer, this, &ARespawnDirector::OnSnakeCinematicComplete, snakeCinematicDuration, false);
 }
 
 void ARespawnDirector::OnSnakeCinematicComplete()

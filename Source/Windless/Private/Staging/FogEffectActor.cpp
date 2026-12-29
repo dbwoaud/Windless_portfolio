@@ -1,7 +1,7 @@
 ﻿#include "Staging/FogEffectActor.h"
-#include "Windless/DebugMacro.h"
-#include "Engine/ExponentialHeightFog.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Windless/DebugMacro.h"
 
 AFogEffectActor::AFogEffectActor()
 {
@@ -48,4 +48,10 @@ void AFogEffectActor::HandlePlay()
 	blendAlpha = 0.f;
 	bBlending = true;
 	SetActorTickEnabled(true);
+}
+
+void AFogEffectActor::HandleStop()
+{
+	bBlending = false;
+	SetActorTickEnabled(false);
 }

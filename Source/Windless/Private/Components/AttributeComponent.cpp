@@ -195,13 +195,16 @@ void UAttributeComponent::ApplyTimedBodyHeat(float amount, float duration)
 	{
 		world->GetTimerManager().ClearTimer(bodyHeatTimer);
 		bodyHeat -= activeBodyHeatBonus;
+		activeBodyHeatBonus = 0.f;
 	}
 
-	activeBodyHeatBonus = amount;
 	bodyHeat += amount;
 
 	if (duration > 0.f)
+	{
+		activeBodyHeatBonus = amount;
 		world->GetTimerManager().SetTimer(bodyHeatTimer, this, &UAttributeComponent::RevertBodyHeat, duration, false);
+	}
 
 	UE_LOG(LogWindless, Log, TEXT("[체온] +%.0f (%.0f초) -> %.1f"), amount, duration, bodyHeat);
 }
@@ -293,7 +296,7 @@ void UAttributeComponent::SaveToRecord(FPlayerStatSaveRecord& outRecord) const
 	outRecord.currentLevel = currentLevel;
 	outRecord.moltStones = moltStones;
 	outRecord.moltCost = moltCost;
-	outRecord.bodyHeat = bodyHeat;
+	outRecord.bodyHeat = bodyHeat - activeBodyHeatBonus;
 }
 
 void UAttributeComponent::LoadFromRecord(const FPlayerStatSaveRecord& record)
@@ -301,10 +304,14 @@ void UAttributeComponent::LoadFromRecord(const FPlayerStatSaveRecord& record)
 	currentLevel = FMath::Max(1, record.currentLevel);
 	moltStones = FMath::Max(0, record.moltStones);
 	moltCost = (record.moltCost > 0) ? record.moltCost : 200;
-	bodyHeat = record.bodyHeat;
-
 	ResetChaos();
 	stamina = maxStamina;
+	if (UWorld* world = GetWorld())
+		world->GetTimerManager().ClearTimer(bodyHeatTimer);
+
+	activeBodyHeatBonus = 0.f;
+	bodyHeat = record.bodyHeat;
+
 	onMoltingChanged.Broadcast(currentLevel, GetMoltingExpPercent());
 }
 

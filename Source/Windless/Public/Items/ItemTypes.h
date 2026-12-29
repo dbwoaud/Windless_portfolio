@@ -201,8 +201,8 @@ struct FItemData : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Consumable", meta = (ClampMin = "0"))
     int32 maxEquipCount = 0; // 소모품 슬롯에 장착 가능한 최대 중첩 수량
 
-    /* 아이템 ID 유효성 확인 함수 */
-    bool IsValid() const { return itemId != NAME_None; }
+    /* 조회 */
+    bool IsValid() const { return itemId != NAME_None; } // 아이템이 유효한지 확인하는 함수
 };
 
 USTRUCT(BlueprintType)
@@ -240,6 +240,7 @@ struct FItemInstance
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, SaveGame, Category = "Instance")
     EQuickSlot quickSlot = EQuickSlot::EQS_None; // 장착 퀵슬롯
 
-    /* 인스턴스 유효성 확인 함수 */
+    /* 조회 */
     bool IsValid() const { return instanceUID != 0 && itemId != NAME_None; }
+	bool IsOnGrid() const { return !bIsEquipped && quickSlot == EQuickSlot::EQS_None; } // 그리드에 놓여 있는지 확인하는 함수
 };

@@ -79,7 +79,11 @@ bool FBodyHeatEffect::Apply(const FItemEffectContext& context)
 
 bool FGiveMoneyEffect::Apply(const FItemEffectContext& context)
 {
-	// AddMoney((int64)context.data.effectAmount);
+	const int32 amount = FMath::RoundToInt(context.data.effectAmount);
+	if (!context.attributes || amount <= 0)
+		return false;
+
+	context.attributes->AddMoltStones(amount);
 	return true;
 }
 

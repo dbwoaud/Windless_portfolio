@@ -52,6 +52,7 @@ void UItemDropComponent::BeginPlay()
 
 void UItemDropComponent::HandleItemDropped(FItemInstance droppedInstance)
 {
+	SpawnPendingDrop();
 	pendingDropInstance = droppedInstance;
 
 	const ACharacter* character = Cast<ACharacter>(GetOwner());

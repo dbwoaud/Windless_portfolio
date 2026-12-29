@@ -131,8 +131,11 @@ void USavePointSubsystem::ApplyRecord(const FSavePointProgressRecord& record)
 
 	for (const FSavePointRecord& entry : record.activatedSavePoints)
 	{
-		if (!entry.savePointId.IsNone())
-			activatedSavePoints.Add(entry.savePointId, entry);
+		if (entry.savePointId.IsNone())
+			continue;
+
+		activatedSavePoints.Add(entry.savePointId, entry);
+		nextActivationOrder = FMath::Max(nextActivationOrder, entry.activationOrder + 1);
 	}
 	RefreshLoadedSavePoints();
 }

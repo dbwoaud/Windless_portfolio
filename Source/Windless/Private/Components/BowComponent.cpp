@@ -72,7 +72,10 @@ void UBowComponent::HandleBowReleased(EAttackHand inputHand)
 	}
 
 	if (!drawingBow->GetArrowClass())
+	{
+		CancelDraw(TEXT("화살 클래스 없음"));
 		return;
+	}
 
 	const float staminaCost = drawingBow->GetShotStaminaCost();
 	if (combatOwner->GetCurrentStamina() < staminaCost)

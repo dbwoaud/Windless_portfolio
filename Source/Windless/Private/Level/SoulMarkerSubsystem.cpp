@@ -5,10 +5,13 @@
 
 void USoulMarkerSubsystem::CreateMarker(const FVector& deathLocation, int32 moltStones)
 {
+	if (moltStones <= 0)
+		return;
+
 	DestroyMarkerActor();
 
 	currentRecord.bValid = true;
-	currentRecord.moltStones = FMath::Max(0, moltStones);
+	currentRecord.moltStones = moltStones;
 	currentRecord.location = deathLocation;
 
 	SpawnMarkerActor();
@@ -40,7 +43,7 @@ void USoulMarkerSubsystem::CollectRecord(FSoulMarkerRecord& outRecord) const
 void USoulMarkerSubsystem::ApplyRecord(const FSoulMarkerRecord& record)
 {
 	DestroyMarkerActor();
-	currentRecord = record;
+	currentRecord = (record.moltStones > 0) ? record : FSoulMarkerRecord();
 
 	if (currentRecord.bValid)
 		SpawnMarkerActor();

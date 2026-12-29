@@ -728,7 +728,7 @@ bool UInventoryComponent::ResizeGrid(int32 newWidth, int32 newHeight)
 	// 축소 시 그리드에 놓인 아이템이 새 범위를 벗어나면 거부
 	for (const FItemInstance& inst : items)
 	{
-		if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None)
+		if (!inst.IsOnGrid())
 			continue;
 
 		int32 w = 0, h = 0;
@@ -756,8 +756,8 @@ bool UInventoryComponent::MoveItem(int64 instanceUID, int32 newX, int32 newY, bo
     if (idx == INDEX_NONE)
         return false;
 
-    if (items[idx].bIsEquipped)
-        return false;
+	if (!items[idx].IsOnGrid())
+		return false;
 
     FItemData data;
     if (!GetItemData(items[idx].itemId, data))
@@ -787,8 +787,8 @@ bool UInventoryComponent::SwapItems(int64 uidA, int64 uidB)
     if (idxA == INDEX_NONE || idxB == INDEX_NONE || idxA == idxB)
         return false;
 
-    if (items[idxA].bIsEquipped || items[idxB].bIsEquipped)
-        return false;
+	if (!items[idxA].IsOnGrid() || !items[idxB].IsOnGrid())
+		return false;
 
     FItemData dataA, dataB;
     if (!GetItemData(items[idxA].itemId, dataA) || !GetItemData(items[idxB].itemId, dataB))
@@ -1026,7 +1026,7 @@ bool UInventoryComponent::CanPlaceInstanceAt(int64 instanceUID, int32 x, int32 y
 	GetFootprint(data, bRotated, w, h);
 
 	const FItemInstance& inst = items[idx];
-	if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None)
+	if (!inst.IsOnGrid())
 		return grid.CanPlace(x, y, w, h);
 
 	int32 curW, curH;
@@ -1132,7 +1132,7 @@ void UInventoryComponent::LoadFromRecord(const FInventorySaveRecord& record)
 
         FItemInstance inst = src;
 
-        if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None)
+        if (!inst.IsOnGrid())
         {
             items.Add(inst);
             continue;
@@ -1162,6 +1162,9 @@ void UInventoryComponent::LoadFromRecord(const FInventorySaveRecord& record)
 
         items.Add(inst);
     }
+
+	if (lostCount > 0)
+		UE_LOG(LogWindless, Warning, TEXT("[세이브] 불러오지 못한 아이템 %d개"), lostCount);
 
     RecalculateEquipmentStats();
     OnEquipmentChanged.Broadcast();
@@ -1258,7 +1261,7 @@ bool UInventoryComponent::QuickTransferTo(UInventoryComponent* target, int64 ins
     if (idx == INDEX_NONE)
         return false;
 
-    if (items[idx].bIsEquipped || items[idx].quickSlot != EQuickSlot::EQS_None) // 장착 중인 아이템은 이동 불가
+	if (!items[idx].IsOnGrid()) // 장착 중인 아이템은 이동 불가
         return false;
 
     const FItemInstance snapshot = items[idx];
@@ -1719,7 +1722,7 @@ void UInventoryComponent::GetFootprint(const FItemData& data, bool bRotated, int
 
 void UInventoryComponent::OccupyForInstance(const FItemInstance& inst)
 {
-    if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
+    if (!inst.IsOnGrid()) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
         return;
 
     FItemData data;
@@ -1733,7 +1736,7 @@ void UInventoryComponent::OccupyForInstance(const FItemInstance& inst)
 
 void UInventoryComponent::FreeForInstance(const FItemInstance& inst)
 {
-    if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
+    if (!inst.IsOnGrid()) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
         return;
 
     FItemData data;
@@ -1793,7 +1796,7 @@ int32 UInventoryComponent::FindInstanceAtCell(int32 x, int32 y) const
 
     for (int32 i = 0; i < items.Num(); ++i)
     {
-        if (items[i].bIsEquipped || items[i].quickSlot != EQuickSlot::EQS_None)
+		if (!items[i].IsOnGrid())
             continue;
 
         FItemData data;
@@ -1816,7 +1819,7 @@ void UInventoryComponent::CollectFillableStacks(FName itemId, TArray<int32>& out
 {
 	for (int32 i = 0; i < items.Num(); ++i)
 	{
-		if (!items[i].bIsEquipped && items[i].quickSlot == EQuickSlot::EQS_None && items[i].itemId == itemId)
+		if (items[i].IsOnGrid() && items[i].itemId == itemId)
 		{
 			outIndices.Add(i);
 			outCounts.Add(items[i].currentStackCount);
@@ -2036,7 +2039,7 @@ void UInventoryComponent::TryAutoEquipRecoveryItem(FName itemId)
     int64 targetUID = 0;
     for (const FItemInstance& inst : items)
     {
-        if (inst.quickSlot == EQuickSlot::EQS_None && !inst.bIsEquipped && inst.itemId == itemId)
+		if (inst.IsOnGrid() && inst.itemId == itemId)
         {
             targetUID = inst.instanceUID;
             break;

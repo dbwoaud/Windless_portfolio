@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Items/Effects/ItemEffectRegistry.h"
+#include "Components/AttributeComponent.h"
 #include "Items/Effects/ConsumableEffects.h"
 
 namespace
@@ -85,7 +86,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FItemEffectNullSafetyTest, "Windless.Inventory.
 	TestFalse(TEXT("체온 상승: 속성 없으면 실패"), applyAs(EItemEffect::EIE_BodyHeat));
 	TestFalse(TEXT("수리 도구: 소유자 없으면 실패"), applyAs(EItemEffect::EIE_RepairTool));
 	TestFalse(TEXT("빛나는 돌: 소유자 없으면 실패"), applyAs(EItemEffect::EIE_SpawnObject));
-	TestTrue(TEXT("재화 지급: 시스템 연결 전까지 성공"), applyAs(EItemEffect::EIE_GiveMoney));
+	TestFalse(TEXT("재화 지급: 속성 없으면 실패"), applyAs(EItemEffect::EIE_GiveMoney));
 	return true;
 }
 
@@ -111,6 +112,30 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FItemEffectRepairTargetTest, "Windless.Inventor
 	TArray<FRepairTargetEntry> fullTargets;
 	fullTargets.Add(MakeRepairTarget(7, 100.f, 100.f, 5.f));
 	TestEqual(TEXT("모두 만충이면 0"), FRepairToolEffect::FindMostWornTarget(fullTargets), (int64)0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FItemEffectGiveMoneyTest, "Windless.Inventory.ItemEffect.GiveMoney",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	bool FItemEffectGiveMoneyTest::RunTest(const FString& Parameters)
+{
+	UAttributeComponent* attributes = NewObject<UAttributeComponent>();
+	const int32 before = attributes->GetMoltStones();
+
+	FItemData data;
+	data.effectType = EItemEffect::EIE_GiveMoney;
+	data.effectAmount = 30.f;
+
+	FItemEffectContext context{ data };
+	context.attributes = attributes;
+
+	FGiveMoneyEffect effect;
+	TestTrue(TEXT("지급 성공"), effect.Apply(context));
+	TestEqual(TEXT("효과량만큼 탈피석 증가"), attributes->GetMoltStones(), before + 30);
+
+	data.effectAmount = 0.f;
+	TestFalse(TEXT("효과량이 0이면 실패"), effect.Apply(context));
+	TestEqual(TEXT("실패하면 변화 없음"), attributes->GetMoltStones(), before + 30);
 	return true;
 }
 

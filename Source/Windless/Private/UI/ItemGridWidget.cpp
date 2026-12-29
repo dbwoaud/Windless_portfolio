@@ -244,7 +244,7 @@ void UItemGridWidget::RebuildItems()
 
 	for (const FItemInstance& inst : owningInventory->GetItems())
 	{
-		if (inst.bIsEquipped || inst.quickSlot != EQuickSlot::EQS_None)
+		if (!inst.IsOnGrid())
 			continue;
 
 		UItemSlotWidget* slotWidget = CreateWidget<UItemSlotWidget>(GetOwningPlayer(), slotWidgetClass);

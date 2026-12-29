@@ -311,7 +311,7 @@ float UBodyPartComponent::GetAttackRateMultiplier() const
 float UBodyPartComponent::GetStrongAttackTimeMultiplier() const
 {
     float m = 1.f;
-    ApplySingleInjury([&m](const FInjuryData& d) { m *= d.dodgeDistanceMultiplier; });
+	ApplySingleInjury([&m](const FInjuryData& d) { m *= d.strongAttackChargingTimeMultiplier; });
     return m;
 }
 

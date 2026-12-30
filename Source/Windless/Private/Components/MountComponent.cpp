@@ -15,15 +15,14 @@ void UMountComponent::Mount()
 	if (!CanMount())
 		return;
 
-	OnMountPhaseChanged.Broadcast(EMountPhase::EMP_Mounting);
+	SetPhase(EMountPhase::EMP_Mounting);
 
 	if (!TrySpawnMount())
 	{
-		OnMountPhaseChanged.Broadcast(EMountPhase::EMP_Grounded);
+		SetPhase(EMountPhase::EMP_Grounded);
 		return;
 	}
 
-	OnMountPhaseChanged.Broadcast(EMountPhase::EMP_Mounting);
 	SetMountCollision();
 	currentMount->OnEmergeFinished.AddUObject(this, &UMountComponent::OnMountEmerged);
 	currentMount->Emerge();
@@ -34,7 +33,7 @@ void UMountComponent::Dismount()
 	if (!ownerCharacter || currentMount == nullptr)
 		return;
 
-	OnMountPhaseChanged.Broadcast(EMountPhase::EMP_Dismounting);
+	SetPhase(EMountPhase::EMP_Dismounting);
 
 	ResetMountCollision();
 	MoveToGround();
@@ -44,6 +43,26 @@ void UMountComponent::Dismount()
 	currentMount->DetachFromActor(rules);
 	currentMount->OnSubmergeFinished.AddUObject(this, &UMountComponent::OnMountSubmerged);
 	currentMount->Submerge();
+}
+
+void UMountComponent::ForceDismount()
+{
+	if (!ownerCharacter || currentMount == nullptr)
+		return;
+
+	if (phase == EMountPhase::EMP_Mounted)
+	{
+		MoveToGround();
+		DisapplyMountEffect();
+	}
+
+	ResetMountCollision();
+	currentMount->OnEmergeFinished.RemoveAll(this);
+	currentMount->OnSubmergeFinished.RemoveAll(this);
+	currentMount->Destroy();
+	currentMount = nullptr;
+
+	SetPhase(EMountPhase::EMP_Grounded);
 }
 
 void UMountComponent::BeginPlay()
@@ -56,7 +75,7 @@ void UMountComponent::OnMountEmerged()
 {
 	if (!ownerCharacter || currentMount == nullptr)
 	{
-		OnMountPhaseChanged.Broadcast(EMountPhase::EMP_Grounded);
+		SetPhase(EMountPhase::EMP_Grounded);
 		return;
 	}
 
@@ -64,12 +83,15 @@ void UMountComponent::OnMountEmerged()
 	currentMount->AttachToComponent(ownerCharacter->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
 	currentMount->SetActorRelativeRotation(mountMeshRotationOffset);
 	ApplyMountEffect();
-	OnMountPhaseChanged.Broadcast(EMountPhase::EMP_Mounted);
+	SetPhase(EMountPhase::EMP_Mounted);
 }
 
 bool UMountComponent::CanMount() const
 {
-	if (!ownerCharacter || snakeMountClass == nullptr) //소유자나 탈 것이 없으면 무시
+	if (!ownerCharacter || snakeMountClass == nullptr)
+		return false;
+
+	if (phase != EMountPhase::EMP_Grounded)
 		return false;
 
 	if (const UCharacterMovementComponent* movement = ownerCharacter->GetCharacterMovement())
@@ -116,10 +138,7 @@ void UMountComponent::MoveToMountSocket()
 void UMountComponent::ApplyMountEffect()
 {
 	if (UCharacterMovementComponent* move = ownerCharacter->GetCharacterMovement())
-	{
-		move->MaxWalkSpeed = mountSpeed;
 		move->MaxStepHeight += mountStepHeightBoost;
-	}
 }
 
 void UMountComponent::OnMountSubmerged()
@@ -129,7 +148,7 @@ void UMountComponent::OnMountSubmerged()
 		currentMount->Destroy();
 		currentMount = nullptr;
 	}
-	OnMountPhaseChanged.Broadcast(EMountPhase::EMP_Grounded);
+	SetPhase(EMountPhase::EMP_Grounded);
 }
 
 void UMountComponent::ResetMountCollision()
@@ -156,6 +175,12 @@ void UMountComponent::DisapplyMountEffect()
 {
 	if (UCharacterMovementComponent* move = ownerCharacter->GetCharacterMovement())
 		move->MaxStepHeight -= mountStepHeightBoost;
+}
+
+void UMountComponent::SetPhase(EMountPhase newPhase)
+{
+	phase = newPhase;
+	OnMountPhaseChanged.Broadcast(newPhase);
 }
 
 float UMountComponent::GetCapsuleHalfHeight() const

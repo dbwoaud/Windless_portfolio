@@ -233,6 +233,8 @@ protected:
 	void UnlockAirRotation(); // 공중 회전 잠금을 해제하는 함수
 	void HandleAirRotationLock(); // 공중 상태 변화에 따라 회전 잠금을 갱신하는 함수
 	void RefreshRotationMode(); // 상태에 맞게 이동 회전 방식을 갱신하는 함수
+	void RefreshMoveSpeed(); // 상태에 맞게 이동 속도를 갱신하는 함수
+	void EndHeldActions(); // 유지 중인 행동을 끝내는 함수
 
 
 	/* 전투 시스템(공격) */
@@ -481,6 +483,8 @@ private:
 	float sprintSpeed = 500.f; // 달리기 속도 (기준치수표 7.1 D1)
 
 	bool bIsSprinting = false; // 달리기 중인지 확인하는 변수
+
+	float castSpeedRate = 1.f; // 아이템 사용 중 이동 속도 배율
 
 	UPROPERTY(EditAnywhere, Category = "Movement|Air")
 	bool bLockRotationInAir = true; // 공중에서 캐릭터 회전을 잠글지 여부

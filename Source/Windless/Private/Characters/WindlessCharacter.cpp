@@ -1,7 +1,12 @@
 ﻿#include "Characters/WindlessCharacter.h"
-#include "Level/ChaosZoneVolume.h"
+#include "Animation/AnimMontage.h"
+#include "Blueprint/UserWidget.h"
+#include "Camera/CameraShakeBase.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h" 
 #include "Characters/BodyPartTypes.h"
 #include "Characters/CombatTypes.h"
+#include "Characters/MoveSpeedRules.h"
 #include "Components/InputComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/BoxComponent.h"
@@ -36,20 +41,16 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
-#include "Camera/CameraComponent.h"
-#include "Camera/PlayerCameraManager.h" 
 #include "GroomComponent.h"
 #include "Items.h"
 #include "Items/Soul.h"
 #include "Items/Treasure.h"
 #include "Items/Weapons/Weapon.h"
 #include "Input/WindlessInputConfig.h"
-#include "Animation/AnimMontage.h"
-#include "Blueprint/UserWidget.h"
-#include "Windless/DebugMacro.h"
-#include "Camera/CameraShakeBase.h"
 #include "Kismet/GameplayStatics.h"
+#include "Level/ChaosZoneVolume.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Windless/DebugMacro.h"
 
 AWindlessCharacter::AWindlessCharacter()
 {
@@ -149,6 +150,7 @@ void AWindlessCharacter::Tick(float DeltaTime)
 	HandleLegFractureInjury(DeltaTime);
 	HandleAirRotationLock();
 	RefreshRotationMode();
+	RefreshMoveSpeed();
 	UpdateAttackFacing(DeltaTime);
 }
 
@@ -206,7 +208,10 @@ void AWindlessCharacter::SetDialogueInputMode(bool bEnable)
 		inputMode->SetMode(bEnable ? EPlayerInputMode::EPIM_Dialogue : EPlayerInputMode::EPIM_Gameplay);
 
 	if (bEnable)
+	{
+		EndHeldActions();
 		actionStates->ForceReset();
+	}
 
 	if (interaction)
 		interaction->Refresh();
@@ -436,18 +441,12 @@ void AWindlessCharacter::EnterGuardState()
 	if (!actionStates->TryEnter(EActionState::EAS_Blocking))
 		return;
 
-	if (GetCharacterMovement())
-		GetCharacterMovement()->MaxWalkSpeed = guardWalkSpeed;
-
 	if (aiSignals)
 		aiSignals->NotifyGuard(true);
 }
 
 void AWindlessCharacter::ExitGuardState()
 {
-	if (GetCharacterMovement())
-		GetCharacterMovement()->MaxWalkSpeed = walkSpeed;
-
 	actionStates->Exit(EActionState::EAS_Blocking);
 
 	if (aiSignals)
@@ -598,8 +597,6 @@ void AWindlessCharacter::Revive()
 		capsule->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	if (USkeletalMeshComponent* mesh = GetMesh())
 		mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	if (GetCharacterMovement())
-		GetCharacterMovement()->MaxWalkSpeed = walkSpeed;
 
 	if (progression)
 		progression->RefillRecoveryItem();
@@ -643,9 +640,6 @@ void AWindlessCharacter::EnterAimState()
 	StopSprinting();
 	if (!actionStates->TryEnter(EActionState::EAS_Aiming))
 		return;
-
-	if (GetCharacterMovement())
-		GetCharacterMovement()->MaxWalkSpeed = aimWalkSpeed;
 
 	if (aiSignals) 
 		aiSignals->NotifyAim(true);
@@ -899,17 +893,22 @@ void AWindlessCharacter::Sprint()
 	if (GetActionState() != EActionState::EAS_Unoccupied) // 현재 캐릭터가 특정 상태일 때 무시 
 		return;
 
-	if (bIsMounted) // 현재 탈 것 탑승 중이면 무시 
+	if (bIsMounted || IsCrouchRequested()) // 탑승 중이거나 앉은 상태이면 무시
 		return;
 
 	bIsSprinting = true;
-	GetCharacterMovement()->MaxWalkSpeed = sprintSpeed;
 }
 
 void AWindlessCharacter::HandleSprintStamina(float DeltaTime)
 {
-	if (!bIsSprinting || bIsMounted) // 캐릭터가 달리기 상태가 아니거나 탈 것 탑승 상태이면 무시 
+	if (!bIsSprinting) // 탑승 시 달리기가 해제되므로 탑승 확인 제거
 		return;
+
+	if (bodyParts && !bodyParts->CanSprint()) // 달리는 중 다리를 다치면 달리기 중지
+	{
+		StopSprinting();
+		return;
+	}
 
 	const bool bIsMoving = GetVelocity().SizeSquared2D() > 1.f;
 	if (!bIsMoving) // 캐릭터의 속도가 1 미만일 때 무시
@@ -925,12 +924,7 @@ void AWindlessCharacter::HandleSprintStamina(float DeltaTime)
 
 void AWindlessCharacter::StopSprinting()
 {
-	if (bIsMounted) // 현재 탈 것 탑승 중이면 무시 
-		return;
-
 	bIsSprinting = false;
-	if (GetCharacterMovement())
-		GetCharacterMovement()->MaxWalkSpeed = walkSpeed;
 }
 
 void AWindlessCharacter::ToggleCrouch()
@@ -1019,6 +1013,40 @@ void AWindlessCharacter::RefreshRotationMode()
 	const bool bAttackTurning = attackTurnRemaining > 0.f;
 	movement->bUseControllerDesiredRotation = bStrafe && !bAttackTurning;
 	movement->bOrientRotationToMovement = !bStrafe && !bAirRotationLocked;
+}
+
+void AWindlessCharacter::RefreshMoveSpeed()
+{
+	UCharacterMovementComponent* movement = GetCharacterMovement();
+	if (!movement)
+		return;
+
+	FMoveSpeedState state;
+	state.actionState = GetActionState();
+	state.bMounted = bIsMounted;
+	state.bCrawling = bodyParts && bodyParts->IsCrawling();
+	state.bSprinting = bIsSprinting;
+	state.castSpeedRate = castSpeedRate;
+
+	FMoveSpeedSettings settings;
+	settings.walk = walkSpeed;
+	settings.sprint = sprintSpeed;
+	settings.guard = guardWalkSpeed;
+	settings.aim = aimWalkSpeed;
+	settings.crawl = crawlSpeed;
+	settings.mount = mountComponent ? mountComponent->GetMountSpeed() : walkSpeed;
+
+	movement->MaxWalkSpeed = MoveSpeedRules::ResolveMaxSpeed(state, settings);
+}
+
+void AWindlessCharacter::EndHeldActions()
+{
+	StopMoving();
+	StopSprinting();
+	StopGuard();
+
+	if (bow)
+		bow->CancelDraw(TEXT("행동 종료"));
 }
 
 void AWindlessCharacter::AttackEnd()
@@ -1162,6 +1190,9 @@ void AWindlessCharacter::Die_Implementation()
 		return;
 
 	bIsDead = true;
+	EndHeldActions();
+	if (mountComponent)
+		mountComponent->ForceDismount();
 	if (staggerComponent)
 		staggerComponent->CancelStagger();
 
@@ -1174,8 +1205,6 @@ void AWindlessCharacter::Die_Implementation()
 		quickSlots->ForceCancel();
 	if (bodyParts)
 		bodyParts->DisableAllParts();
-	if (bow)
-		bow->CancelDraw(TEXT("사망"));
 	if (targetingComponent)
 		targetingComponent->ReleaseLockOn(TEXT("플레이어 사망"));
 
@@ -1499,26 +1528,26 @@ void AWindlessCharacter::HandleMountPhaseChanged(EMountPhase phase)
 {
 	switch (phase)
 	{
-		case EMountPhase::EMP_Mounting: // 탈 것 소환 중
-			actionStates->TryEnter(EActionState::EAS_Mounting);
-			break;
+	case EMountPhase::EMP_Mounting: // 탈 것 소환 중
+		StopSprinting();
+		actionStates->TryEnter(EActionState::EAS_Mounting);
+		break;
 
-		case EMountPhase::EMP_Mounted: // 탈 것 탑승 완료
-			bIsMounted = true;
-			actionStates->Exit(EActionState::EAS_Mounting);
-			break;
+	case EMountPhase::EMP_Mounted: // 탈 것 탑승 완료
+		bIsMounted = true;
+		actionStates->Exit(EActionState::EAS_Mounting);
+		break;
 
-		case EMountPhase::EMP_Dismounting: // 탈 것 탑승 해제 완료
-			bIsMounted = false;
-			actionStates->TryEnter(EActionState::EAS_Dismounting);
-			if (GetCharacterMovement())
-				GetCharacterMovement()->MaxWalkSpeed = walkSpeed;
+	case EMountPhase::EMP_Dismounting: // 탈 것 탑승 해제 완료
+		bIsMounted = false;
+		actionStates->TryEnter(EActionState::EAS_Dismounting);
+		break;
 
-			break;
-
-		case EMountPhase::EMP_Grounded: // 탈 것 소멸 중
-			actionStates->Exit(EActionState::EAS_Dismounting);
-			break;
+	case EMountPhase::EMP_Grounded: // 탈 것 소멸, 소환 실패 또는 강제 해제
+		bIsMounted = false;
+		actionStates->Exit(EActionState::EAS_Mounting);
+		actionStates->Exit(EActionState::EAS_Dismounting);
+		break;
 	}
 }
 
@@ -1610,10 +1639,9 @@ void AWindlessCharacter::HandleChaosStateChanged(EChaosState newState)
 void AWindlessCharacter::HandleItemCastStateChanged(bool bCasting, float moveSpeedRate)
 {
 	if (bCasting)
-		bIsSprinting = false;
+		StopSprinting();
 
-	if (UCharacterMovementComponent* movement = GetCharacterMovement())
-		movement->MaxWalkSpeed = bCasting ? walkSpeed * FMath::Max(0.f, moveSpeedRate) : walkSpeed;
+	castSpeedRate = moveSpeedRate;
 
 	if (aiSignals)
 		aiSignals->NotifyItemUse(bCasting);
@@ -1850,9 +1878,6 @@ void AWindlessCharacter::HandleLegFractureInjury(float DeltaTime)
 	if (!bodyParts || bIsMounted)
 		return;
 
-	if (bodyParts->IsCrawling())
-		GetCharacterMovement()->MaxWalkSpeed = crawlSpeed;
-
 	const float moveCost = bodyParts->GetMoveHpCost();
 	if (moveCost <= 0.f)
 		return;
@@ -1912,15 +1937,8 @@ void AWindlessCharacter::HandleEyeDamageInjury()
 
 void AWindlessCharacter::HandleInventoryUIToggled(bool bOpen)
 {
-	if (bOpen) // 인벤토리 조작 모드
-	{
-		StopMoving();
-		StopSprinting();
-		StopGuard();
-
-		if (bow)
-			bow->CancelDraw(TEXT("인벤토리"));
-	}
+	if (bOpen)
+		EndHeldActions();
 
 	if (inputMode)
 		inputMode->SetMode(bOpen ? EPlayerInputMode::EPIM_Inventory : EPlayerInputMode::EPIM_Gameplay);

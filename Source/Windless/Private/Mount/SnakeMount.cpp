@@ -5,6 +5,19 @@
 #include "Animation/AnimMontage.h"
 #include "NiagaraFunctionLibrary.h"
 
+namespace
+{
+	bool TryPlayMountMontage(const USkeletalMeshComponent* mesh, UAnimMontage* montage, FOnMontageEnded onEnded)
+	{
+		UAnimInstance* animInstance = mesh ? mesh->GetAnimInstance() : nullptr;
+		if (!animInstance || !montage || animInstance->Montage_Play(montage) <= 0.f)
+			return false;
+
+		animInstance->Montage_SetEndDelegate(onEnded, montage);
+		return true;
+	}
+}
+
 ASnakeMount::ASnakeMount()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -21,29 +34,13 @@ ASnakeMount::ASnakeMount()
 void ASnakeMount::Emerge()
 {
 	SpawnGroundBurst();
-	UAnimInstance* animInstance = mountMesh ? mountMesh->GetAnimInstance() : nullptr;
-	if (animInstance && emergeMontage)
-	{
-		animInstance->Montage_Play(emergeMontage);
-		FOnMontageEnded endDelegate;
-		endDelegate.BindUObject(this, &ASnakeMount::HandleEmergeEnded);
-		animInstance->Montage_SetEndDelegate(endDelegate, emergeMontage);
-	}
-	else
+	if (!TryPlayMountMontage(mountMesh, emergeMontage, FOnMontageEnded::CreateUObject(this, &ASnakeMount::HandleEmergeEnded)))
 		OnEmergeFinished.Broadcast();
 }
 
 void ASnakeMount::Submerge()
 {
-	UAnimInstance* animInstance = mountMesh ? mountMesh->GetAnimInstance() : nullptr;
-	if (animInstance && submergeMontage)
-	{
-		animInstance->Montage_Play(submergeMontage);
-		FOnMontageEnded endDelegate;
-		endDelegate.BindUObject(this, &ASnakeMount::HandleSubmergeEnded);
-		animInstance->Montage_SetEndDelegate(endDelegate, submergeMontage);
-	}
-	else
+	if (!TryPlayMountMontage(mountMesh, submergeMontage, FOnMontageEnded::CreateUObject(this, &ASnakeMount::HandleSubmergeEnded)))
 		OnSubmergeFinished.Broadcast();
 }
 

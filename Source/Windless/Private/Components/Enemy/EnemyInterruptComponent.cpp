@@ -34,7 +34,7 @@ void UEnemyInterruptComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 
 	elapsed += DeltaTime;
 	if (current == EEnemyInterrupt::EIN_StaggerStrong)
-		TickStrongPhase();
+		strongMotion.Advance(GetOwnerCharacter(), elapsed);
 
 	DrawInterruptDebug();
 
@@ -120,7 +120,7 @@ void UEnemyInterruptComponent::EndInterrupt()
 	const float endedTime = elapsed;
 
 	StopHitReactMontage();
-	StopKnockdownMontage();
+	strongMotion.Stop(GetOwnerCharacter(), KnockdownBlendOut);
 	RestoreRotation();
 	ResetInterrupt();
 	bStaggerRecovered = true;
@@ -135,7 +135,7 @@ void UEnemyInterruptComponent::EndInterrupt()
 void UEnemyInterruptComponent::ResetInterrupt()
 {
 	current = EEnemyInterrupt::EIN_None;
-	strongPhase = EStrongStaggerPhase::ESSP_Done;
+	strongMotion.Reset();
 	duration = 0.f;
 	elapsed = 0.f;
 	SetComponentTickEnabled(false);
@@ -143,71 +143,26 @@ void UEnemyInterruptComponent::ResetInterrupt()
 
 void UEnemyInterruptComponent::StartStrongStagger(EInterruptHitAction action, const FVector& fromLocation)
 {
-	const UEnemyAISettings* settings = UEnemyAISettings::Get();
-	strongTimes = FStrongStaggerTimes();
-	if (settings)
-	{
-		strongTimes.launch = settings->knockbackTime;
-		strongTimes.down = settings->downTime;
-		strongTimes.getUp = settings->getUpTime;
-	}
-	const float distance = settings ? settings->knockbackDistance : 3.f;
 	const float remainingBefore = GetRemaining();
 
 	if (current == EEnemyInterrupt::EIN_StaggerWeak)
 		StopHitReactMontage();
 
+	LockRotation();
+	strongMotion.Start(GetOwnerCharacter(), fromLocation);
+
 	current = EEnemyInterrupt::EIN_StaggerStrong;
-	duration = strongTimes.GetTotal();
+	duration = strongMotion.GetTimes().GetTotal();
 	elapsed = 0.f;
 	bStaggerRecovered = false;
 	SetComponentTickEnabled(true);
 
-	LockRotation();
-	LaunchOwner(fromLocation, distance);
-
 	if (bLogInterrupts)
 	{
 		const FString remainingText = action == EInterruptHitAction::EIHA_Begin ? FString() : FString::Printf(TEXT(" (남은 %.2f초에서)"), remainingBefore);
-		UE_LOG(LogWindless, Log, TEXT("[경직] %s 끼어들기 %s: 강한 경직 %.2f초 (날아감 %.2f → 다운 %.2f → 기상 %.2f), %.1fm 날아감%s"),
-			*GetOwner()->GetName(), EnemyInterrupt::GetHitActionName(action), duration,
-			strongTimes.launch, strongTimes.down, strongTimes.getUp, distance, *remainingText);
+		UE_LOG(LogWindless, Log, TEXT("[경직] %s 끼어들기 %s: 강한 경직 %.2f초%s"),
+			*GetOwner()->GetName(), EnemyInterrupt::GetHitActionName(action), duration, *remainingText);
 	}
-
-	EnterStrongPhase(EStrongStaggerPhase::ESSP_Launch);
-}
-
-void UEnemyInterruptComponent::TickStrongPhase()
-{
-	const EStrongStaggerPhase phase = EnemyInterrupt::GetStrongPhase(strongTimes, elapsed);
-	if (phase != strongPhase && phase != EStrongStaggerPhase::ESSP_Done)
-		EnterStrongPhase(phase);
-}
-
-void UEnemyInterruptComponent::EnterStrongPhase(EStrongStaggerPhase phase)
-{
-	strongPhase = phase;
-	const float phaseTime = strongTimes.GetPhaseTime(phase);
-	const float playRate = PlayKnockdownSection(phase, phaseTime);
-
-	if (bLogInterrupts)
-		UE_LOG(LogWindless, Log, TEXT("[경직] %s 강한 경직 %s (%.2f초 시점, %.2f초간, %s)"), *GetOwner()->GetName(), EnemyInterrupt::GetStrongPhaseName(phase),
-			elapsed, phaseTime, playRate > 0.f ? *FString::Printf(TEXT("몽타주 x%.2f"), playRate) : TEXT("몽타주 없음"));
-}
-
-void UEnemyInterruptComponent::LaunchOwner(const FVector& fromLocation, float distance)
-{
-	ACharacter* character = Cast<ACharacter>(GetOwner());
-	UCharacterMovementComponent* movement = character ? character->GetCharacterMovement() : nullptr;
-	if (!movement)
-		return;
-
-	FVector direction = (character->GetActorLocation() - fromLocation).GetSafeNormal2D();
-	if (direction.IsNearlyZero())
-		direction = -character->GetActorForwardVector().GetSafeNormal2D();
-
-	const FVector velocity = EnemyInterrupt::ComputeLaunchVelocity(direction, distance * 100.f, strongTimes.launch, movement->GetGravityZ());
-	character->LaunchCharacter(velocity, true, true);
 }
 
 void UEnemyInterruptComponent::LockRotation()
@@ -265,57 +220,17 @@ void UEnemyInterruptComponent::StopHitReactMontage()
 		anim->Montage_Stop(HitReactBlendOut, montage);
 }
 
-float UEnemyInterruptComponent::PlayKnockdownSection(EStrongStaggerPhase phase, float time)
+ABaseCharacter* UEnemyInterruptComponent::GetOwnerCharacter() const
 {
-	const ABaseCharacter* character = Cast<ABaseCharacter>(GetOwner());
-	UAnimMontage* montage = character ? character->GetKnockdownMontage() : nullptr;
-	UAnimInstance* anim = GetAnimInstance();
-	const FName section = EnemyInterrupt::GetStrongSectionName(phase);
-	const int32 sectionIndex = montage ? montage->GetSectionIndex(section) : INDEX_NONE;
-
-	if (!anim || sectionIndex == INDEX_NONE || time <= 0.f)
-	{
-		if (!bWarnedKnockdown)
-		{
-			bWarnedKnockdown = true;
-			UE_LOG(LogWindless, Warning, TEXT("[경직] %s 강한 경직 몽타주가 없거나 %s 섹션이 없음"),
-				*GetOwner()->GetName(), *section.ToString());
-		}
-		return 0.f;
-	}
-
-	if (!anim->Montage_IsPlaying(montage))
-		anim->Montage_Play(montage, 1.f);
-
-	anim->Montage_JumpToSection(section, montage);
-
-	const float clipLength = montage->GetSectionLength(sectionIndex);
-	const float playRate = clipLength / time;
-	anim->Montage_SetPlayRate(montage, playRate);
-
-	if (!bWarnedMontageRate && (playRate < InterruptMinPlayRate || playRate > InterruptMaxPlayRate))
-	{
-		bWarnedMontageRate = true;
-		UE_LOG(LogWindless, Warning, TEXT("[경직] %s 강한 경직 섹션 %s 재생 속도 x%.2f (섹션 %.2f초 / 데이터 %.2f초)"),
-			*GetOwner()->GetName(), *section.ToString(), playRate, clipLength, time);
-	}
-	return playRate;
-}
-
-void UEnemyInterruptComponent::StopKnockdownMontage()
-{
-	const ABaseCharacter* character = Cast<ABaseCharacter>(GetOwner());
-	UAnimMontage* montage = character ? character->GetKnockdownMontage() : nullptr;
-	UAnimInstance* anim = GetAnimInstance();
-	if (montage && anim && anim->Montage_IsPlaying(montage))
-		anim->Montage_Stop(KnockdownBlendOut, montage);
+	return Cast<ABaseCharacter>(GetOwner());
 }
 
 UAnimInstance* UEnemyInterruptComponent::GetAnimInstance() const
 {
-	const ACharacter* character = Cast<ACharacter>(GetOwner());
+	const ABaseCharacter* character = GetOwnerCharacter();
 	return character && character->GetMesh() ? character->GetMesh()->GetAnimInstance() : nullptr;
 }
+
 void UEnemyInterruptComponent::DrawInterruptDebug() const
 {
 	if (!bDrawInterrupt || !GEngine || !GetOwner())
@@ -324,6 +239,6 @@ void UEnemyInterruptComponent::DrawInterruptDebug() const
 	const uint64 key = 0x20000000ull + GetOwner()->GetUniqueID();
 	GEngine->AddOnScreenDebugMessage(key, 0.f, FColor::Cyan, FString::Printf(TEXT("%s %s%s %.2f초"),
 		*GetOwner()->GetName(), EnemyInterrupt::GetInterruptName(current),
-		current == EEnemyInterrupt::EIN_StaggerStrong ? *FString::Printf(TEXT("(%s)"), EnemyInterrupt::GetStrongPhaseName(strongPhase)) : TEXT(""),
+		current == EEnemyInterrupt::EIN_StaggerStrong ? *FString::Printf(TEXT("(%s)"), StrongStagger::GetPhaseName(strongMotion.GetPhase())) : TEXT(""), // ★수정
 		GetRemaining()));
 }

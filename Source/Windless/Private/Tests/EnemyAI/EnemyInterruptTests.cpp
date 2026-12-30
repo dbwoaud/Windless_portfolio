@@ -38,38 +38,4 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyHitRehitTest, "Windless.EnemyAI.Hit.Rehit
 	return true;
 }
 
-
-/* 강한 경직 */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyHitStrongStaggerTest, "Windless.EnemyAI.Hit.StrongStagger",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
-	bool FEnemyHitStrongStaggerTest::RunTest(const FString& Parameters)
-{
-	using EnemyInterrupt::GetStrongPhase;
-	const FStrongStaggerTimes times;
-
-	/* 구간 경계 */
-	TestEqual(TEXT("전체 2.3초"), times.GetTotal(), 2.3f, 0.001f);
-	TestTrue(TEXT("0.00: 날아감"), GetStrongPhase(times, 0.f) == EStrongStaggerPhase::ESSP_Launch);
-	TestTrue(TEXT("0.49: 날아감"), GetStrongPhase(times, 0.49f) == EStrongStaggerPhase::ESSP_Launch);
-	TestTrue(TEXT("0.50: 다운"), GetStrongPhase(times, 0.50f) == EStrongStaggerPhase::ESSP_Down);
-	TestTrue(TEXT("1.49: 다운"), GetStrongPhase(times, 1.49f) == EStrongStaggerPhase::ESSP_Down);
-	TestTrue(TEXT("1.50: 기상"), GetStrongPhase(times, 1.50f) == EStrongStaggerPhase::ESSP_GetUp);
-	TestTrue(TEXT("2.30: 끝"), GetStrongPhase(times, 2.30f) == EStrongStaggerPhase::ESSP_Done);
-
-	/* 날아감 */
-	const float gravityZ = -980.f;
-	const FVector velocity = EnemyInterrupt::ComputeLaunchVelocity(FVector(1.f, 0.f, 0.f), 300.f, 0.5f, gravityZ);
-	TestEqual(TEXT("수평 속도 600cm/s"), velocity.X, 600.0, 0.01);
-	TestEqual(TEXT("옆으로 새지 않음"), velocity.Y, 0.0, 0.01);
-	TestEqual(TEXT("수직 속도 245cm/s"), velocity.Z, 245.0, 0.01);
-
-	const float t = 0.5f;
-	TestEqual(TEXT("0.5초 뒤 수평 거리 3m"), velocity.X * t, 300.0, 0.01);
-	TestEqual(TEXT("0.5초 뒤 같은 높이로 착지"), velocity.Z * t + 0.5f * gravityZ * t * t, 0.0, 0.01);
-
-	const FVector diagonal = EnemyInterrupt::ComputeLaunchVelocity(FVector(0.f, 1.f, 1.f), 300.f, 0.5f, gravityZ);
-	TestEqual(TEXT("대각선 입력도 수평 600cm/s"), FVector(diagonal.X, diagonal.Y, 0.f).Size(), 600.0, 0.01);
-	return true;
-}
-
 #endif // WITH_DEV_AUTOMATION_TESTS

@@ -29,41 +29,6 @@ EInterruptHitAction EnemyInterrupt::ResolveRehit(EEnemyInterrupt current, EStagg
 	}
 }
 
-EStrongStaggerPhase EnemyInterrupt::GetStrongPhase(const FStrongStaggerTimes& times, float elapsed)
-{
-	if (elapsed < times.launch)
-		return EStrongStaggerPhase::ESSP_Launch;
-
-	if (elapsed < times.launch + times.down)
-		return EStrongStaggerPhase::ESSP_Down;
-
-	if (elapsed < times.GetTotal())
-		return EStrongStaggerPhase::ESSP_GetUp;
-
-	return EStrongStaggerPhase::ESSP_Done;
-}
-
-FVector EnemyInterrupt::ComputeLaunchVelocity(const FVector& direction, float distance, float time, float gravityZ)
-{
-	if (time <= 0.f)
-		return FVector::ZeroVector;
-
-	const FVector horizontal = direction.GetSafeNormal2D() * (distance / time);
-	const float vertical = FMath::Abs(gravityZ) * time * 0.5f;
-	return FVector(horizontal.X, horizontal.Y, vertical);
-}
-
-FName EnemyInterrupt::GetStrongSectionName(EStrongStaggerPhase phase)
-{
-	switch (phase)
-	{
-	case EStrongStaggerPhase::ESSP_Launch: return FName("Launch");
-	case EStrongStaggerPhase::ESSP_Down:   return FName("Down");
-	case EStrongStaggerPhase::ESSP_GetUp:  return FName("GetUp");
-	default:                               return NAME_None;
-	}
-}
-
 const TCHAR* EnemyInterrupt::GetInterruptName(EEnemyInterrupt interrupt)
 {
 	switch (interrupt)
@@ -84,16 +49,5 @@ const TCHAR* EnemyInterrupt::GetHitActionName(EInterruptHitAction action)
 	case EInterruptHitAction::EIHA_Relaunch: return TEXT("다시 날림");
 	case EInterruptHitAction::EIHA_HpOnly:   return TEXT("HP만 감소");
 	default:                                 return TEXT("변화 없음");
-	}
-}
-
-const TCHAR* EnemyInterrupt::GetStrongPhaseName(EStrongStaggerPhase phase)
-{
-	switch (phase)
-	{
-	case EStrongStaggerPhase::ESSP_Launch: return TEXT("날아감");
-	case EStrongStaggerPhase::ESSP_Down:   return TEXT("다운");
-	case EStrongStaggerPhase::ESSP_GetUp:  return TEXT("기상");
-	default:                               return TEXT("끝");
 	}
 }

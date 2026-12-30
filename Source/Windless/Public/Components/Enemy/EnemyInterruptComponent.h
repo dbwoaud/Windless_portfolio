@@ -1,10 +1,12 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
+#include "Characters/StrongStagger.h"
 #include "Components/ActorComponent.h"
 #include "Enemy/AI/EnemyInterrupt.h"
 #include "EnemyInterruptComponent.generated.h"
 
+class ABaseCharacter;
 class UAnimInstance;
 
 DECLARE_DELEGATE(FOnEnemyInterruptEnded);
@@ -45,14 +47,10 @@ private:
 
 	/* 강한 경직 */
 	void StartStrongStagger(EInterruptHitAction action, const FVector& fromLocation); // 강한 경직을 시작하는 함수
-	void TickStrongPhase(); // 강한 경직 구간을 진행하는 함수
-	void EnterStrongPhase(EStrongStaggerPhase phase); // 강한 경직 구간에 들어갈 때 실행되는 함수
-	void LaunchOwner(const FVector& fromLocation, float distance); // 공격 입력 방향으로 캐릭터를 날리는 함수
 	void LockRotation(); // 회전 설정을 잠그는 함수
 	void RestoreRotation(); // 회전 설정을 되돌리는 함수
 
-	FStrongStaggerTimes strongTimes; // 강한 경직 구간 시간
-	EStrongStaggerPhase strongPhase = EStrongStaggerPhase::ESSP_Done; // 현재 강한 경직 구간
+	FStrongStaggerMotion strongMotion; // 강한 경직 동작
 	bool bRotationLocked = false; // 회전 잠금 여부
 	bool bSavedOrientToMovement = true; // 잠그기 전 회전 값
 
@@ -60,11 +58,10 @@ private:
 	/* 애니메이션 */
 	float SyncHitReactMontage(float time); // 피격 애니메이션 속도를 경직 시간에 맞추는 함수
 	void StopHitReactMontage(); // 피격 애니메이션 재생을 멈추는 함수
-	float PlayKnockdownSection(EStrongStaggerPhase phase, float time); // 강한 경직 애니메이션 섹션을 재생하는 함수
-	void StopKnockdownMontage(); // 강한 경직 애니메이션 재생을 멈추는 함수
+	ABaseCharacter* GetOwnerCharacter() const; // 소유 캐릭터를 반환하는 함수
 	UAnimInstance* GetAnimInstance() const; // 캐릭터의 애니메이션 인스턴스를 반환하는 함수
+
 	bool bWarnedMontageRate = false; // 애니메이션 재생 속도 경고 출력 여부
-	bool bWarnedKnockdown = false; // 강한 경직 몽타주 경고 출력 여부
 
 
 	/* 디버그용 */
@@ -81,5 +78,4 @@ public:
 	FORCEINLINE bool IsInterrupted() const { return current != EEnemyInterrupt::EIN_None; }
 	FORCEINLINE EEnemyInterrupt GetInterrupt() const { return current; }
 	FORCEINLINE float GetRemaining() const { return IsInterrupted() ? FMath::Max(0.f, duration - elapsed) : 0.f; }
-	FORCEINLINE EStrongStaggerPhase GetStrongPhase() const { return strongPhase; }
 };

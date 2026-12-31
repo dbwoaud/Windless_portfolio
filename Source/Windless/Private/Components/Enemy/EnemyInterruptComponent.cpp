@@ -239,6 +239,6 @@ void UEnemyInterruptComponent::DrawInterruptDebug() const
 	const uint64 key = 0x20000000ull + GetOwner()->GetUniqueID();
 	GEngine->AddOnScreenDebugMessage(key, 0.f, FColor::Cyan, FString::Printf(TEXT("%s %s%s %.2f초"),
 		*GetOwner()->GetName(), EnemyInterrupt::GetInterruptName(current),
-		current == EEnemyInterrupt::EIN_StaggerStrong ? *FString::Printf(TEXT("(%s)"), StrongStagger::GetPhaseName(strongMotion.GetPhase())) : TEXT(""), // ★수정
+		current == EEnemyInterrupt::EIN_StaggerStrong ? *FString::Printf(TEXT("(%s)"), StrongStagger::GetPhaseName(strongMotion.GetPhase())) : TEXT(""),
 		GetRemaining()));
 }

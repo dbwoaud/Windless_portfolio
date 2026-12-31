@@ -22,6 +22,11 @@ protected:
 	virtual void BeginPlay() override;
 
 
+	/* 불러오기 */
+	UFUNCTION()
+	void HandleGameLoaded(); // 저장 데이터를 불러왔을 때 실행되는 함수
+
+
 	/* 버리기 설정 */
 	UPROPERTY(EditAnywhere, Category = "DroppedItem|Launch", meta = (ClampMin = "0.0"))
 	float dropSpeed = 320.f; // 투척 속도

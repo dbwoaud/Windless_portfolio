@@ -1,6 +1,8 @@
 ﻿#include "Items/DropItem.h"
 #include "Components/SphereComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Engine/GameInstance.h"
+#include "Save/WindlessSaveSubsystem.h"
 #include "TimerManager.h"
 #include "Windless/DebugMacro.h"
 
@@ -33,6 +35,12 @@ bool ADropItem::CanInteract_Implementation(AActor* interactor)
 
 void ADropItem::DropItem(const FVector& direction)
 {
+	if (const UGameInstance* gameInstance = GetGameInstance())
+	{
+		if (UWindlessSaveSubsystem* saveSubsystem = gameInstance->GetSubsystem<UWindlessSaveSubsystem>())
+			saveSubsystem->onGameLoaded.AddUniqueDynamic(this, &ADropItem::HandleGameLoaded);
+	}
+
 	if (!itemCollision)
 		return;
 
@@ -52,6 +60,11 @@ void ADropItem::BeginPlay()
 		bPickupLocked = true;
 		GetWorldTimerManager().SetTimer(pickupLockTimer, this, &ADropItem::UnlockPickup, pickupLockDelay, false);
 	}
+}
+
+void ADropItem::HandleGameLoaded()
+{
+	Destroy();
 }
 
 void ADropItem::CheckSettled()

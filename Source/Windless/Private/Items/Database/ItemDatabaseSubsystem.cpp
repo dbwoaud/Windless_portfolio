@@ -1,8 +1,8 @@
 ﻿#include "Items/Database/ItemDatabaseSubsystem.h"
-#include "Items/Settings/WindlessItemSettings.h"
-#include "Windless/DebugMacro.h"
 #include "Engine/DataTable.h"
 #include "Engine/GameInstance.h"
+#include "Items/Settings/WindlessItemSettings.h"
+#include "Windless/DebugMacro.h"
 
 void UItemDatabaseSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -16,36 +16,24 @@ void UItemDatabaseSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+const FItemData* UItemDatabaseSubsystem::FindItemData(FName itemId) const
+{
+	return itemId.IsNone() ? nullptr : itemDatabase.Find(itemId);
+}
+
 bool UItemDatabaseSubsystem::GetItemData(FName itemId, FItemData& outData) const
 {
-	if (itemId.IsNone())
+	const FItemData* data = FindItemData(itemId);
+	if (!data)
 		return false;
 
-	if (const FItemData* found = itemDatabase.Find(itemId))
-	{
-		outData = *found;
-		return true;
-	}
-
-	return false;
+	outData = *data;
+	return true;
 }
 
 bool UItemDatabaseSubsystem::HasItem(FName itemId) const
 {
 	return !itemId.IsNone() && itemDatabase.Contains(itemId);
-}
-
-void UItemDatabaseSubsystem::RegisterItem(const FItemData& data)
-{
-	if (data.itemId.IsNone())
-		return;
-
-	itemDatabase.FindOrAdd(data.itemId) = data;
-}
-
-void UItemDatabaseSubsystem::Reload()
-{
-	BuildDatabase();
 }
 
 UItemDatabaseSubsystem* UItemDatabaseSubsystem::Get(const UObject* worldContext)

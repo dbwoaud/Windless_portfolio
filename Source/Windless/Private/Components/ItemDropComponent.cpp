@@ -1,7 +1,8 @@
 ﻿#include "Components/ItemDropComponent.h"
-#include "Components/InventoryComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Components/InventoryComponent.h"
+#include "Components/PlayerSaveComponent.h" 
 #include "GameFramework/Character.h"
 #include "Items/DropItem.h"
 #include "Kismet/GameplayStatics.h"
@@ -66,6 +67,14 @@ void UItemDropComponent::HandleItemDropped(FItemInstance droppedInstance)
 	}
 
 	SpawnPendingDrop();
+}
+
+void UItemDropComponent::ClearPendingDrop()
+{
+	if (UWorld* world = GetWorld())
+		world->GetTimerManager().ClearTimer(dropFallbackTimer);
+
+	pendingDropInstance = FItemInstance();
 }
 
 bool UItemDropComponent::CanPlayDropMontage() const

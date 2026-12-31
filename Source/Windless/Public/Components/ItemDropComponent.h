@@ -39,6 +39,7 @@ private:
 	/* 아이템 버리기 */
 	UFUNCTION()
 	void HandleItemDropped(FItemInstance droppedInstance); // 인벤토리에서 아이템을 버렸을 때 실행되는 함수
+	void ClearPendingDrop(); // 생성 대기 중인 아이템을 취소하는 함수
 
 	UPROPERTY(EditDefaultsOnly, Category = "Item|Drop", meta = (ClampMin = "0.0"))
 	float dropForwardDistance = 50.f; // 버리기 후 아이템 생성 거리

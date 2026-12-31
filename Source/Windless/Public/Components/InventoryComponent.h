@@ -1,13 +1,13 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
+#include "Characters/BodyPartTypes.h"
 #include "Components/ActorComponent.h"
 #include "Items/ItemTypes.h"
 #include "Items/InventoryGrid.h"
 #include "Items/EquipSlotRules.h"
 #include "Items/StackRules.h"
 #include "Items/Effects/ItemEffectRegistry.h"
-#include "Characters/BodyPartTypes.h"
 #include "Save/WindlessSaveTypes.h"
 #include "InventoryComponent.generated.h"
 
@@ -40,9 +40,6 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Inventory|QuickSlot")
 	FName recoveryItemId = TEXT("Cons_HPPortion01"); // 회복 슬롯에 주는 아이템 행 (이름과 수치는 [미정])
-
-	UFUNCTION(BlueprintCallable, Category = "Inventory|Add")
-	bool AddItem(const FItemData& data, int32 quantity = 1); // 원본 데이터로 아이템을 추가하는 함수
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Add")
 	bool AddItemInstance(const FItemInstance& srcInstance, int32& outAddedCount); // 내구도와 수량을 유지하여 아이템을 획득하는 함수
@@ -204,7 +201,8 @@ public:
 	
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	bool IsItemRegistered(FName itemId) const; // 아이템 원본이 데이터베이스에 등록되어 있는지 확인하는 함수
-
+	
+	const FItemData* FindItemData(FName itemId) const; // 아이템 ID로 원본 데이터의 포인터를 반환하는 함수
 	bool GetItemData(FName itemId, FItemData& outData) const; // 아이템 ID로 아이템 원본 데이터를 반환하는 함수
 
 	UFUNCTION(BlueprintPure, Category = "Inventory|Query")

@@ -14,61 +14,44 @@ UInventoryComponent::UInventoryComponent()
 
 bool UInventoryComponent::AddItemById(FName itemId, int32 quantity)
 {
-    FItemData data;
-    if (!GetItemData(itemId, data) || quantity <= 0)
-        return false;
+	const FItemData* data = FindItemData(itemId);
+	if (!data || quantity <= 0)
+		return false;
 
-    FItemInstance src;
-    src.itemId = itemId;
-    src.currentStackCount = quantity;
-    src.currentDurability = -1.f; 
+	FItemInstance src;
+	src.itemId = itemId;
+	src.currentStackCount = quantity;
+	src.currentDurability = -1.f; 
 
-    int32 added = 0;
-    return AddItemInstance(src, added);
-}
-
-bool UInventoryComponent::AddItem(const FItemData& data, int32 quantity)
-{
-    if (!data.IsValid() || quantity <= 0)
-        return false;
-
-    if (itemDatabase)
-        itemDatabase->RegisterItem(data);
-
-    FItemInstance src;
-    src.itemId = data.itemId;
-    src.currentStackCount = quantity;
-    src.currentDurability = -1.f;
-
-    int32 added = 0;
-    return AddItemInstance(src, added);
+	int32 added = 0;
+	return AddItemInstance(src, added);
 }
 
 bool UInventoryComponent::AddItemInstance(const FItemInstance& srcInstance, int32& outAddedCount)
 {
 	outAddedCount = 0;
 
-	FItemData data;
-	if (!GetItemData(srcInstance.itemId, data))
+	const FItemData* data = FindItemData(srcInstance.itemId);
+	if (!data)
 		return false;
 
 	/* 채울 수 있는 기존 스택 수집 */
 	TArray<int32> stackIndices;
 	TArray<int32> stackCounts;
-	if (data.bStackable)
-		CollectFillableStacks(data.itemId, stackIndices, stackCounts);
+	if (data->bStackable)
+		CollectFillableStacks(data->itemId, stackIndices, stackCounts);
 
 	/* 획득 계획 */
 	const WindlessStack::FAcquirePlan plan = WindlessStack::PlanAcquire(
-		srcInstance.currentStackCount, GetRemainingCarrySpace(data.itemId), data.maxStack, data.bStackable, stackCounts);
+		srcInstance.currentStackCount, GetRemainingCarrySpace(data->itemId), data->maxStack, data->bStackable, stackCounts);
 
 	if (plan.accepted <= 0) // 소지 아이템 한도 도달
 	{
-		NotifyCarryLimitBlocked(data, 0);
+		NotifyCarryLimitBlocked(*data, 0);
 		return false;
 	}
 
-	const float srcDurability = (srcInstance.currentDurability < 0.f) ? data.maxDurability : srcInstance.currentDurability;
+	const float srcDurability = (srcInstance.currentDurability < 0.f) ? data->maxDurability : srcInstance.currentDurability;
 
 	/* 기존 스택 채우기 */
 	for (int32 i = 0; i < plan.fillAmounts.Num(); ++i)
@@ -82,7 +65,7 @@ bool UInventoryComponent::AddItemInstance(const FItemInstance& srcInstance, int3
 	{
 		FItemInstance inst;
 		inst.instanceUID = GenerateInstanceUID();
-		inst.itemId = data.itemId;
+		inst.itemId = data->itemId;
 		inst.currentDurability = srcDurability;
 		inst.currentStackCount = stackSize;
 
@@ -99,208 +82,210 @@ bool UInventoryComponent::AddItemInstance(const FItemInstance& srcInstance, int3
 
 	OnInventoryChanged.Broadcast();
 
-	if (IsRecoveryData(data))
-		TryAutoEquipRecoveryItem(data.itemId);
+	if (IsRecoveryData(*data))
+		TryAutoEquipRecoveryItem(data->itemId);
 
 	if (plan.bClampedByCarryLimit)
-		NotifyCarryLimitBlocked(data, outAddedCount);
+		NotifyCarryLimitBlocked(*data, outAddedCount);
 
 	return !plan.bClampedByCarryLimit;
 }
 
 bool UInventoryComponent::AddStackToInstance(int64 instanceUID, int32 amount)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE || amount <= 0)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE || amount <= 0)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || !data.bStackable)
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || !data->bStackable)
+		return false;
 
-    if (items[idx].currentStackCount + amount > data.maxStack)
-        return false;
+	if (items[idx].currentStackCount + amount > data->maxStack)
+		return false;
 
-    items[idx].currentStackCount += amount;
-    OnInventoryChanged.Broadcast();
+	items[idx].currentStackCount += amount;
+	OnInventoryChanged.Broadcast();
 
-    if (items[idx].quickSlot != EQuickSlot::EQS_None)
-        OnQuickSlotChanged.Broadcast(items[idx].quickSlot);
+	if (items[idx].quickSlot != EQuickSlot::EQS_None)
+		OnQuickSlotChanged.Broadcast(items[idx].quickSlot);
 
-    return true;
+	return true;
 }
 
 bool UInventoryComponent::RemoveInstance(int64 instanceUID, int32 quantity)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE || quantity <= 0)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE || quantity <= 0)
+		return false;
 
  
 
-    items[idx].currentStackCount -= quantity;
+	items[idx].currentStackCount -= quantity;
 
-    if (items[idx].currentStackCount <= 0) 
-    {
-        RemoveInstanceAt(idx);
-        return true;
-    }
+	if (items[idx].currentStackCount <= 0) 
+	{
+		RemoveInstanceAt(idx);
+		return true;
+	}
 
-    OnInventoryChanged.Broadcast();
+	OnInventoryChanged.Broadcast();
 
-    const EQuickSlot affectedSlot = items[idx].quickSlot;
-    if (affectedSlot != EQuickSlot::EQS_None)
-        OnQuickSlotChanged.Broadcast(affectedSlot);
+	const EQuickSlot affectedSlot = items[idx].quickSlot;
+	if (affectedSlot != EQuickSlot::EQS_None)
+		OnQuickSlotChanged.Broadcast(affectedSlot);
 
-    return true;
+	return true;
 }
 
 void UInventoryComponent::RemoveInstanceAt(int32 index)
 {
-    if (!items.IsValidIndex(index))
-        return;
+	if (!items.IsValidIndex(index))
+		return;
 
-    const bool bWasEquipped = items[index].bIsEquipped;
-    const EQuickSlot affectedSlot = items[index].quickSlot;
+	const bool bWasEquipped = items[index].bIsEquipped;
+	const EQuickSlot affectedSlot = items[index].quickSlot;
 
-    FreeForInstance(items[index]); // 점유 셀 해제
-    items.RemoveAt(index);
+	FreeForInstance(items[index]); // 점유 셀 해제
+	items.RemoveAt(index);
 
-    if (bWasEquipped) // 장착 중이던 아이템이면 보정치 재계산 및 장착 현황 갱신
-    {
-        RecalculateEquipmentStats();
-        OnEquipmentChanged.Broadcast();
-    }
+	if (bWasEquipped) // 장착 중이던 아이템이면 보정치 재계산 및 장착 현황 갱신
+	{
+		RecalculateEquipmentStats();
+		OnEquipmentChanged.Broadcast();
+	}
 
-    if (affectedSlot != EQuickSlot::EQS_None)
-        OnQuickSlotChanged.Broadcast(affectedSlot);
+	if (affectedSlot != EQuickSlot::EQS_None)
+		OnQuickSlotChanged.Broadcast(affectedSlot);
 
-    OnInventoryChanged.Broadcast();
+	OnInventoryChanged.Broadcast();
 }
 
 int32 UInventoryComponent::RemoveItemById(FName itemId, int32 quantity)
 {
-    if (itemId.IsNone() || quantity <= 0)
-        return 0;
+	if (itemId.IsNone() || quantity <= 0)
+		return 0;
 
-    TArray<int64> candidates;
-    for (const FItemInstance& inst : items)
-    {
-        if (inst.itemId == itemId && !inst.bIsEquipped)
-            candidates.Add(inst.instanceUID);
-    }
+	TArray<int64> candidates;
+	for (const FItemInstance& inst : items)
+	{
+		if (inst.itemId == itemId && !inst.bIsEquipped)
+			candidates.Add(inst.instanceUID);
+	}
 
-    candidates.Sort([this](const int64& a, const int64& b)
-        {
-            return FindInstance(a).currentStackCount < FindInstance(b).currentStackCount;
-        });
+	candidates.Sort([this](const int64& a, const int64& b)
+		{
+			return FindInstance(a).currentStackCount < FindInstance(b).currentStackCount;
+		});
 
-    int32 removed = 0;
-    for (const int64 uid : candidates)
-    {
-        if (removed >= quantity)
-            break;
+	int32 removed = 0;
+	for (const int64 uid : candidates)
+	{
+		if (removed >= quantity)
+			break;
 
-        const int32 stack = FMath::Max(1, FindInstance(uid).currentStackCount);
-        const int32 take = FMath::Min(stack, quantity - removed);
+		const int32 stack = FMath::Max(1, FindInstance(uid).currentStackCount);
+		const int32 take = FMath::Min(stack, quantity - removed);
 
-        if (RemoveInstance(uid, take))
-            removed += take;
-    }
+		if (RemoveInstance(uid, take))
+			removed += take;
+	}
 
-    return removed;
+	return removed;
 }
 
 bool UInventoryComponent::UseItem(int64 instanceUID)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return false;
 
-    if (data.category != EItemCategory::EIC_Consumable)
-        return false;
+	if (data->category != EItemCategory::EIC_Consumable)
+		return false;
 
-    if (data.effectType == EItemEffect::EIE_Ammo)
-        return false;
+	if (data->effectType == EItemEffect::EIE_Ammo)
+		return false;
 
-    if (!ApplyConsumableEffect(data, EBodyPart::EBP_None, instanceUID))
-        return false;
+	if (!ApplyConsumableEffect(*data, EBodyPart::EBP_None, instanceUID))
+		return false;
 
-    if (data.bConsumedOnUse)
-        return RemoveInstance(instanceUID, 1);
+	if (data->bConsumedOnUse)
+		return RemoveInstance(instanceUID, 1);
 
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 float UInventoryComponent::GetItemCastTime(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return 0.f;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return 0.f;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return 0.f;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return 0.f;
 
-    // 부서진 부위 치유(소드락)는 회복 아이템과 같은 시전 시간을 쓴다 (사용자 2026-11-17)
-    FItemData recovery;
-    if (data.effectType == EItemEffect::EIE_RevivePart && GetItemData(recoveryItemId, recovery))
-        data.useTime = recovery.useTime;
+	float useTime = data->useTime;
+	if (data->effectType == EItemEffect::EIE_RevivePart)
+	{
+		if (const FItemData* recovery = FindItemData(recoveryItemId))
+			useTime = recovery->useTime;
+	}
 
-    const float multiplier = ownerAttributes ? ownerAttributes->GetCastSpeedMultiplier() : 1.f;
-    return data.useTime * multiplier;
+	const float multiplier = ownerAttributes ? ownerAttributes->GetCastSpeedMultiplier() : 1.f;
+	return useTime * multiplier;
 }
 
 float UInventoryComponent::GetItemMoveSpeedRate(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return 1.f;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return 1.f;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return 1.f;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return 1.f;
 
-    return (data.moveSpeedRateOnUse > 0.f) ? data.moveSpeedRateOnUse : 1.f;
+	return (data->moveSpeedRateOnUse > 0.f) ? data->moveSpeedRateOnUse : 1.f;
 }
 
 bool UInventoryComponent::UseItemOnPart(int64 instanceUID, EBodyPart targetPart)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE || targetPart == EBodyPart::EBP_None)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE || targetPart == EBodyPart::EBP_None)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || data.category != EItemCategory::EIC_Consumable)
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || data->category != EItemCategory::EIC_Consumable)
+		return false;
 
-	const FItemEffect* effect = effectRegistry.Find(data.effectType);
+	const FItemEffect* effect = effectRegistry.Find(data->effectType);
 	if (!effect || !effect->TargetsBodyPart())
 		return UseItem(instanceUID);
 
-    if (!ApplyConsumableEffect(data, targetPart, instanceUID))
-        return false;
+	if (!ApplyConsumableEffect(*data, targetPart, instanceUID))
+		return false;
 
-    if (data.bConsumedOnUse)
-        return RemoveInstance(instanceUID, 1);
+	if (data->bConsumedOnUse)
+		return RemoveInstance(instanceUID, 1);
 
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::CanUseItemOnPart(int64 instanceUID, EBodyPart targetPart) const
 {
-    if (targetPart == EBodyPart::EBP_None)
-        return false;
+	if (targetPart == EBodyPart::EBP_None)
+		return false;
 
-    TArray<EBodyPart> usableParts;
-    GetUsableBodyParts(instanceUID, usableParts);
-    return usableParts.Contains(targetPart);
+	TArray<EBodyPart> usableParts;
+	GetUsableBodyParts(instanceUID, usableParts);
+	return usableParts.Contains(targetPart);
 }
 
 void UInventoryComponent::GetUsableBodyParts(int64 instanceUID, TArray<EBodyPart>& outParts) const
@@ -311,11 +296,11 @@ void UInventoryComponent::GetUsableBodyParts(int64 instanceUID, TArray<EBodyPart
 	if (idx == INDEX_NONE || !ownerBodyParts)
 		return;
 
-	FItemData data;
-	if (!GetItemData(items[idx].itemId, data) || data.category != EItemCategory::EIC_Consumable)
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || data->category != EItemCategory::EIC_Consumable)
 		return;
 
-	const FItemEffect* effect = effectRegistry.Find(data.effectType);
+	const FItemEffect* effect = effectRegistry.Find(data->effectType);
 	if (!effect || !effect->TargetsBodyPart())
 		return;
 
@@ -328,208 +313,204 @@ void UInventoryComponent::GetUsableBodyParts(int64 instanceUID, TArray<EBodyPart
 
 	for (const EBodyPart part : allParts)
 	{
-		if (effect->CanApplyToPart(ReadPartStatus(part, data)))
+		if (effect->CanApplyToPart(ReadPartStatus(part, *data)))
 			outParts.Add(part);
 	}
 }
 
 bool UInventoryComponent::RequiresBodyPartSelection(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return false;
 
-    return data.category == EItemCategory::EIC_Consumable && data.bRequiresBodyPart;
+	return data->category == EItemCategory::EIC_Consumable && data->bRequiresBodyPart;
 }
 
 bool UInventoryComponent::DropItem(int64 instanceUID, int32 quantity)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return false;
 
-    if (!data.bDroppable) // 버리기 불가 아이템은 불가 안내
-    {
-        if (GEngine)
-            GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, TEXT("버릴 수 없는 아이템입니다."));
-        return false;
-    }
+	if (!data->bDroppable) // 버리기 불가 아이템은 불가 안내
+	{
+		if (GEngine)
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, TEXT("버릴 수 없는 아이템입니다."));
+		return false;
+	}
 
-    if (items[idx].bIsEquipped) // 장착 중인 장비는 먼저 해제해야 함
-    {
-        if (GEngine)
-            GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, TEXT("[버리기 실패] 장착 중인 아이템입니다"));
-        return false;
-    }
+	if (items[idx].bIsEquipped) // 장착 중인 장비는 먼저 해제해야 함
+	{
+		if (GEngine)
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, TEXT("[버리기 실패] 장착 중인 아이템입니다"));
+		return false;
+	}
 
-    const int32 dropCount = (quantity < 0) ? items[idx].currentStackCount : FMath::Min(quantity, items[idx].currentStackCount);
-    if (dropCount <= 0)
-        return false;
+	const int32 dropCount = (quantity < 0) ? items[idx].currentStackCount : FMath::Min(quantity, items[idx].currentStackCount);
+	if (dropCount <= 0)
+		return false;
 
-    FItemInstance snapshot = items[idx];
-    snapshot.currentStackCount = dropCount;
-    snapshot.gridPosX = 0;
-    snapshot.gridPosY = 0;
-    snapshot.bIsRotated = false;
-    snapshot.bIsEquipped = false;
-    snapshot.equipSlot = EEquipSlot::EES_None;
+	FItemInstance snapshot = items[idx];
+	snapshot.currentStackCount = dropCount;
+	snapshot.gridPosX = 0;
+	snapshot.gridPosY = 0;
+	snapshot.bIsRotated = false;
+	snapshot.bIsEquipped = false;
+	snapshot.equipSlot = EEquipSlot::EES_None;
 
-    const bool bRemoved = RemoveInstance(instanceUID, dropCount);
-    if (bRemoved)
-        OnItemDropped.Broadcast(snapshot);
+	const bool bRemoved = RemoveInstance(instanceUID, dropCount);
+	if (bRemoved)
+		OnItemDropped.Broadcast(snapshot);
 
-    return bRemoved;
+	return bRemoved;
 }
 
 bool UInventoryComponent::CanDropItem(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return false;
 
-    return data.bDroppable;
+	return data->bDroppable;
 }
 
 bool UInventoryComponent::EquipItem(int64 instanceUID, EEquipSlot targetSlot)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return false;
 
-	const bool bTwoHanded = WindlessEquip::IsTwoHanded(data.equipSlot, data.weaponType);
-	const EEquipSlot desiredSlot = WindlessEquip::ResolveTargetSlot(data.equipSlot, bTwoHanded, targetSlot,
+	const bool bTwoHanded = WindlessEquip::IsTwoHanded(data->equipSlot, data->weaponType);
+	const EEquipSlot desiredSlot = WindlessEquip::ResolveTargetSlot(data->equipSlot, bTwoHanded, targetSlot,
 		[this](EEquipSlot checkSlot) { return IsEquipSlotEmpty(checkSlot); });
 
-    if (!CanEquipToSlot(data.itemId, desiredSlot))
-    {
-        if (GEngine)
-            GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange,
-                FString::Printf(TEXT("[장착 불가] %s"), *data.itemName.ToString()));
-        return false;
-    }
+	if (!CanEquipToSlot(data->itemId, desiredSlot))
+	{
+		if (GEngine)
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange,
+				FString::Printf(TEXT("[장착 불가] %s"), *data->itemName.ToString()));
+		return false;
+	}
 
-    if (items[idx].bIsEquipped)
-        return false;
+	if (items[idx].bIsEquipped)
+		return false;
 
-    // 양손무기 충돌 슬롯 확인 및 캐릭터 전투 중 상태 확인 
+	// 양손무기 충돌 슬롯 확인 및 캐릭터 전투 중 상태 확인 
 	const EEquipSlot conflictSlot = WindlessEquip::FindTwoHandedConflict(desiredSlot, bTwoHanded,GetHandOccupant(WindlessEquip::GetPairedSlot(desiredSlot)));
-    if (!IsEquipSlotChangeAllowed(desiredSlot))
-        return false;
+	if (!IsEquipSlotChangeAllowed(desiredSlot))
+		return false;
 
-    if (conflictSlot != EEquipSlot::EES_None && !IsEquipSlotChangeAllowed(conflictSlot))
-        return false;
+	if (conflictSlot != EEquipSlot::EES_None && !IsEquipSlotChangeAllowed(conflictSlot))
+		return false;
 
-    if (conflictSlot != EEquipSlot::EES_None && !ReleaseEquippedToGrid(conflictSlot)) // 반대 손 비우기
-    {
-        if (GEngine)
-            GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red,
-                TEXT("[장착 실패] 반대 손 장비를 되돌릴 공간이 부족합니다"));
-        return false;
-    }
+	if (conflictSlot != EEquipSlot::EES_None && !ReleaseEquippedToGrid(conflictSlot)) // 반대 손 비우기
+	{
+		if (GEngine)
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red,
+				TEXT("[장착 실패] 반대 손 장비를 되돌릴 공간이 부족합니다"));
+		return false;
+	}
 
-    const int32 prevIdx = FindEquippedIndex(desiredSlot);
+	const int32 prevIdx = FindEquippedIndex(desiredSlot);
 
-    FreeForInstance(items[idx]);
-    if (prevIdx != INDEX_NONE)
-    {
-        items[prevIdx].bIsEquipped = false;
-        items[prevIdx].equipSlot = EEquipSlot::EES_None;
+	FreeForInstance(items[idx]);
+	if (prevIdx != INDEX_NONE)
+	{
+		items[prevIdx].bIsEquipped = false;
+		items[prevIdx].equipSlot = EEquipSlot::EES_None;
 
-        if (!TryAutoPlace(items[prevIdx]))
-        {
-            items[prevIdx].bIsEquipped = true;
-            items[prevIdx].equipSlot = desiredSlot;
-            OccupyForInstance(items[idx]);
+		if (!TryAutoPlace(items[prevIdx]))
+		{
+			items[prevIdx].bIsEquipped = true;
+			items[prevIdx].equipSlot = desiredSlot;
+			OccupyForInstance(items[idx]);
 
-            if (GEngine)
-                GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red,
-                    TEXT("[장착 실패] 기존 장비를 되돌릴 공간이 부족합니다"));
+			if (GEngine)
+				GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red,
+					TEXT("[장착 실패] 기존 장비를 되돌릴 공간이 부족합니다"));
 
-            if (conflictSlot != EEquipSlot::EES_None)
-            {
-                RecalculateEquipmentStats();
-                OnEquipmentChanged.Broadcast();
-                OnInventoryChanged.Broadcast();
-            }
-            return false;
-        }
-    }
+			if (conflictSlot != EEquipSlot::EES_None)
+			{
+				RecalculateEquipmentStats();
+				OnEquipmentChanged.Broadcast();
+				OnInventoryChanged.Broadcast();
+			}
+			return false;
+		}
+	}
 
-    items[idx].bIsEquipped = true;
-    items[idx].equipSlot = desiredSlot;
-    RecalculateEquipmentStats();
+	items[idx].bIsEquipped = true;
+	items[idx].equipSlot = desiredSlot;
+	RecalculateEquipmentStats();
 
-    if (GEngine)
-        GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Cyan,
-            FString::Printf(TEXT("[장착] %s -> 슬롯 %d (ATK+%.0f LimbHP+%.0f)"),
-                *data.itemName.ToString(), (int32)desiredSlot, data.attackPowerBonus, data.maxLimbHPBonus));
+	if (GEngine)
+		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Cyan,
+			FString::Printf(TEXT("[장착] %s -> 슬롯 %d (ATK+%.0f LimbHP+%.0f)"),
+				*data->itemName.ToString(), (int32)desiredSlot, data->attackPowerBonus, data->maxLimbHPBonus));
 
-    OnEquipmentChanged.Broadcast();
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnEquipmentChanged.Broadcast();
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::CanEquipToSlot(FName itemId, EEquipSlot targetSlot) const
 {
-	FItemData data;
-	if (!GetItemData(itemId, data))
+	const FItemData* data = FindItemData(itemId);
+	if (!data)
 		return false;
 
-	return WindlessEquip::IsSlotCompatible(data.category, data.equipSlot, targetSlot);
+	return WindlessEquip::IsSlotCompatible(data->category, data->equipSlot, targetSlot);
 }
 
 bool UInventoryComponent::UnequipSlot(EEquipSlot slot)
 {
-    const int32 idx = FindEquippedIndex(slot);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindEquippedIndex(slot);
+	if (idx == INDEX_NONE)
+		return false;
 
-    if (!IsEquipSlotChangeAllowed(slot))
-        return false;
+	if (!IsEquipSlotChangeAllowed(slot))
+		return false;
 
-    const FName itemId = items[idx].itemId;
-    if (!ReleaseEquippedToGrid(slot))
-    {
-        if (GEngine)
-            GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red,
-                TEXT("[해제 실패] 인벤토리 여유 공간 부족"));
-        return false;
-    }
+	const FName itemId = items[idx].itemId;
+	if (!ReleaseEquippedToGrid(slot))
+	{
+		if (GEngine)
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Red,
+				TEXT("[해제 실패] 인벤토리 여유 공간 부족"));
+		return false;
+	}
 
-    RecalculateEquipmentStats();
-    if (GEngine)
-    {
-        FItemData data;
-        GetItemData(itemId, data);
-        GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::White,
-            FString::Printf(TEXT("[해제] %s"), *data.itemName.ToString()));
-    }
+	RecalculateEquipmentStats();
+	const FItemData* data = FindItemData(itemId);
+	if (GEngine && data)
+		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::White, FString::Printf(TEXT("[해제] %s"), *data->itemName.ToString()));
 
-    OnEquipmentChanged.Broadcast();
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnEquipmentChanged.Broadcast();
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 int64 UInventoryComponent::GetEquippedInstanceUID(EEquipSlot slot) const
 {
-    const int32 idx = FindEquippedIndex(slot);
-    return items.IsValidIndex(idx) ? items[idx].instanceUID : 0;
+	const int32 idx = FindEquippedIndex(slot);
+	return items.IsValidIndex(idx) ? items[idx].instanceUID : 0;
 }
 
 EBodyPart UInventoryComponent::GetBodyPartForSlot(EEquipSlot slot) const
@@ -545,41 +526,41 @@ EEquipSlot UInventoryComponent::GetOccupyingSlot(EEquipSlot slot) const
 float UInventoryComponent::GetHandAttackBonus(EEquipSlot handSlot) const
 {
 	if (!WindlessEquip::IsHandSlot(handSlot))
-        return 0.f;
+		return 0.f;
 
-    const int32 idx = FindEquippedIndex(GetOccupyingSlot(handSlot));
-    if (idx == INDEX_NONE)
-        return 0.f;
+	const int32 idx = FindEquippedIndex(GetOccupyingSlot(handSlot));
+	if (idx == INDEX_NONE)
+		return 0.f;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return 0.f;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return 0.f;
 
-    if (data.maxDurability > 0.f && items[idx].currentDurability <= 0.f)
-        return 0.f;
+	if (data->maxDurability > 0.f && items[idx].currentDurability <= 0.f)
+		return 0.f;
 
-    return data.attackPowerBonus;
+	return data->attackPowerBonus;
 }
 
 int32 UInventoryComponent::GetCarryLimit(FName itemId) const
 {
-    FItemData data;
-    if (!GetItemData(itemId, data))
-        return 0;
+	const FItemData* data = FindItemData(itemId);
+	if (!data)
+		return 0;
 
-    return GetCarryLimitFromData(data);
+	return GetCarryLimitFromData(*data);
 }
 
 int32 UInventoryComponent::GetItemTotalCount(FName itemId) const
 {
-    int32 total = 0;
-    for (const FItemInstance& inst : items)
-    {
-        if (inst.itemId == itemId)
-            total += inst.currentStackCount;
-    }
+	int32 total = 0;
+	for (const FItemInstance& inst : items)
+	{
+		if (inst.itemId == itemId)
+			total += inst.currentStackCount;
+	}
 
-    return total;
+	return total;
 }
 
 int32 UInventoryComponent::GetFreeCellCount() const
@@ -589,16 +570,16 @@ int32 UInventoryComponent::GetFreeCellCount() const
 
 int32 UInventoryComponent::GetAcquirableCount(FName itemId) const
 {
-	FItemData data;
-	if (!GetItemData(itemId, data))
+	const FItemData* data = FindItemData(itemId);
+	if (!data)
 		return 0;
 
 	TArray<int32> stackIndices;
 	TArray<int32> stackCounts;
-	CollectFillableStacks(data.itemId, stackIndices, stackCounts);
+	CollectFillableStacks(data->itemId, stackIndices, stackCounts);
 
-	return WindlessStack::AcquirableCount(GetRemainingCarrySpace(data.itemId), data.maxStack, data.bStackable,
-		stackCounts, grid.CountPlacements(data.width, data.height, bAllowAutoRotate));
+	return WindlessStack::AcquirableCount(GetRemainingCarrySpace(data->itemId), data->maxStack, data->bStackable,
+		stackCounts, grid.CountPlacements(data->width, data->height, bAllowAutoRotate));
 }
 
 int32 UInventoryComponent::GetRemovableCount(FName itemId) const
@@ -620,101 +601,101 @@ int32 UInventoryComponent::GetRemainingCarrySpace(FName itemId) const
 
 bool UInventoryComponent::IsCarryLimited(FName itemId) const
 {
-    return GetCarryLimit(itemId) > 0;
+	return GetCarryLimit(itemId) > 0;
 }
 
 bool UInventoryComponent::IsCarryLimitReached(FName itemId) const
 {
-    return IsCarryLimited(itemId) && GetRemainingCarrySpace(itemId) <= 0;
+	return IsCarryLimited(itemId) && GetRemainingCarrySpace(itemId) <= 0;
 }
 
 void UInventoryComponent::DamageEquippedDurability(EEquipSlot slot, float amount)
 {
-    const int32 idx = FindEquippedIndex(slot);
-    if (idx == INDEX_NONE)
-        return;
+	const int32 idx = FindEquippedIndex(slot);
+	if (idx == INDEX_NONE)
+		return;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || data.maxDurability <= 0.f)
-        return;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || data->maxDurability <= 0.f)
+		return;
 
-    const bool bWasBroken = (items[idx].currentDurability <= 0.f);
+	const bool bWasBroken = (items[idx].currentDurability <= 0.f);
 
-    items[idx].currentDurability = FMath::Clamp(items[idx].currentDurability - amount, 0.f, data.maxDurability);
-    if (!bWasBroken && items[idx].currentDurability <= 0.f)
-    {
-        RecalculateEquipmentStats();
-        OnItemDestroyed.Broadcast(items[idx].itemId);
-        OnEquipmentChanged.Broadcast();
-        OnInventoryChanged.Broadcast();
-        return;
-    }
+	items[idx].currentDurability = FMath::Clamp(items[idx].currentDurability - amount, 0.f, data->maxDurability);
+	if (!bWasBroken && items[idx].currentDurability <= 0.f)
+	{
+		RecalculateEquipmentStats();
+		OnItemDestroyed.Broadcast(items[idx].itemId);
+		OnEquipmentChanged.Broadcast();
+		OnInventoryChanged.Broadcast();
+		return;
+	}
 
-    OnInventoryChanged.Broadcast();
+	OnInventoryChanged.Broadcast();
 }
 
 bool UInventoryComponent::IsInstanceBroken(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || data.maxDurability <= 0.f)
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || data->maxDurability <= 0.f)
+		return false;
 
-    return items[idx].currentDurability <= 0.f;
+	return items[idx].currentDurability <= 0.f;
 }
 
 bool UInventoryComponent::RepairItem(int64 instanceUID, float amount)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || data.maxDurability <= 0.f)
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || data->maxDurability <= 0.f)
+		return false;
 
-    if (items[idx].currentDurability >= data.maxDurability)
-        return false;
+	if (items[idx].currentDurability >= data->maxDurability)
+		return false;
 
-    const bool bWasBroken = (items[idx].currentDurability <= 0.f);
-    const float repairAmount = (amount < 0.f) ? data.maxDurability : amount;
+	const bool bWasBroken = (items[idx].currentDurability <= 0.f);
+	const float repairAmount = (amount < 0.f) ? data->maxDurability : amount;
 
-    items[idx].currentDurability = FMath::Min(data.maxDurability, items[idx].currentDurability + repairAmount);
-    if (bWasBroken && items[idx].currentDurability > 0.f)
-    {
-        RecalculateEquipmentStats();
-        OnEquipmentChanged.Broadcast();
-    }
+	items[idx].currentDurability = FMath::Min(data->maxDurability, items[idx].currentDurability + repairAmount);
+	if (bWasBroken && items[idx].currentDurability > 0.f)
+	{
+		RecalculateEquipmentStats();
+		OnEquipmentChanged.Broadcast();
+	}
 
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::SetInstanceDurability(int64 instanceUID, float newValue)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || data.maxDurability <= 0.f)
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || data->maxDurability <= 0.f)
+		return false;
 
-    const bool bWasBroken = (items[idx].currentDurability <= 0.f);
-    items[idx].currentDurability = FMath::Clamp(newValue, 0.f, data.maxDurability);
+	const bool bWasBroken = (items[idx].currentDurability <= 0.f);
+	items[idx].currentDurability = FMath::Clamp(newValue, 0.f, data->maxDurability);
 
-    if (items[idx].equipSlot != EEquipSlot::EES_None &&
-        bWasBroken != (items[idx].currentDurability <= 0.f))
-    {
-        RecalculateEquipmentStats();
-        OnEquipmentChanged.Broadcast();
-    }
+	if (items[idx].equipSlot != EEquipSlot::EES_None &&
+		bWasBroken != (items[idx].currentDurability <= 0.f))
+	{
+		RecalculateEquipmentStats();
+		OnEquipmentChanged.Broadcast();
+	}
 
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::ResizeGrid(int32 newWidth, int32 newHeight)
@@ -752,264 +733,261 @@ bool UInventoryComponent::ResizeGrid(int32 newWidth, int32 newHeight)
 
 bool UInventoryComponent::MoveItem(int64 instanceUID, int32 newX, int32 newY, bool bRotated)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
 	if (!items[idx].IsOnGrid())
 		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return false;
 
-    FreeForInstance(items[idx]);
+	FreeForInstance(items[idx]);
 
-    int32 w, h;
-    GetFootprint(data, bRotated, w, h);
-    if (grid.CanPlace(newX, newY, w, h))
-    {
-        items[idx].gridPosX = newX;
-        items[idx].gridPosY = newY;
-        items[idx].bIsRotated = bRotated;
+	int32 w, h;
+	GetFootprint(*data, bRotated, w, h);
+	if (grid.CanPlace(newX, newY, w, h))
+	{
+		items[idx].gridPosX = newX;
+		items[idx].gridPosY = newY;
+		items[idx].bIsRotated = bRotated;
 		grid.Fill(newX, newY, w, h);
-        OnInventoryChanged.Broadcast();
-        return true;
-    }
-    OccupyForInstance(items[idx]);
-    return false;
+		OnInventoryChanged.Broadcast();
+		return true;
+	}
+	OccupyForInstance(items[idx]);
+	return false;
 }
 
 bool UInventoryComponent::SwapItems(int64 uidA, int64 uidB)
 {
-    const int32 idxA = FindInstanceIndex(uidA);
-    const int32 idxB = FindInstanceIndex(uidB);
-    if (idxA == INDEX_NONE || idxB == INDEX_NONE || idxA == idxB)
-        return false;
+	const int32 idxA = FindInstanceIndex(uidA);
+	const int32 idxB = FindInstanceIndex(uidB);
+	if (idxA == INDEX_NONE || idxB == INDEX_NONE || idxA == idxB)
+		return false;
 
 	if (!items[idxA].IsOnGrid() || !items[idxB].IsOnGrid())
 		return false;
 
-    FItemData dataA, dataB;
-    if (!GetItemData(items[idxA].itemId, dataA) || !GetItemData(items[idxB].itemId, dataB))
-        return false;
+	const FItemData* dataA = FindItemData(items[idxA].itemId);
+	const FItemData* dataB = FindItemData(items[idxB].itemId);
+	if (!dataA || !dataB)
+		return false;
 
-    const int32 ax = items[idxA].gridPosX, ay = items[idxA].gridPosY;
-    const int32 bx = items[idxB].gridPosX, by = items[idxB].gridPosY;
+	const int32 ax = items[idxA].gridPosX, ay = items[idxA].gridPosY;
+	const int32 bx = items[idxB].gridPosX, by = items[idxB].gridPosY;
 
-    int32 aw, ah, bw, bh;
-    GetFootprint(dataA, items[idxA].bIsRotated, aw, ah);
-    GetFootprint(dataB, items[idxB].bIsRotated, bw, bh);
+	int32 aw, ah, bw, bh;
+	GetFootprint(*dataA, items[idxA].bIsRotated, aw, ah);
+	GetFootprint(*dataB, items[idxB].bIsRotated, bw, bh);
 
-    FreeForInstance(items[idxA]);
-    FreeForInstance(items[idxB]);
+	FreeForInstance(items[idxA]);
+	FreeForInstance(items[idxB]);
 
-    if (grid.CanPlace(bx, by, aw, ah))
-    {
+	if (grid.CanPlace(bx, by, aw, ah))
+	{
 		grid.Fill(bx, by, aw, ah);
-        if (grid.CanPlace(ax, ay, bw, bh))
-        {
+		if (grid.CanPlace(ax, ay, bw, bh))
+		{
 			grid.Fill(ax, ay, bw, bh);
-            items[idxA].gridPosX = bx;
-            items[idxA].gridPosY = by;
-            items[idxB].gridPosX = ax;
-            items[idxB].gridPosY = ay;
+			items[idxA].gridPosX = bx;
+			items[idxA].gridPosY = by;
+			items[idxB].gridPosX = ax;
+			items[idxB].gridPosY = ay;
 
-            OnInventoryChanged.Broadcast();
-            return true;
-        }
+			OnInventoryChanged.Broadcast();
+			return true;
+		}
 
 		grid.Clear(bx, by, aw, ah);
-    }
+	}
 
-    OccupyForInstance(items[idxA]);
-    OccupyForInstance(items[idxB]);
-    return false;
+	OccupyForInstance(items[idxA]);
+	OccupyForInstance(items[idxB]);
+	return false;
 }
 
 bool UInventoryComponent::MergeStacks(int64 sourceUID, int64 targetUID)
 {
-    const int32 srcIdx = FindInstanceIndex(sourceUID);
-    const int32 tgtIdx = FindInstanceIndex(targetUID);
-    if (srcIdx == INDEX_NONE || tgtIdx == INDEX_NONE || srcIdx == tgtIdx)
-        return false;
+	const int32 srcIdx = FindInstanceIndex(sourceUID);
+	const int32 tgtIdx = FindInstanceIndex(targetUID);
+	if (srcIdx == INDEX_NONE || tgtIdx == INDEX_NONE || srcIdx == tgtIdx)
+		return false;
 
-    if (items[srcIdx].bIsEquipped || items[tgtIdx].bIsEquipped)
-        return false;
+	if (items[srcIdx].bIsEquipped || items[tgtIdx].bIsEquipped)
+		return false;
 
-    if (items[srcIdx].itemId != items[tgtIdx].itemId)
-        return false;
+	if (items[srcIdx].itemId != items[tgtIdx].itemId)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[srcIdx].itemId, data) || !data.bStackable)
-        return false;
+	const FItemData* data = FindItemData(items[srcIdx].itemId);
+	if (!data || !data->bStackable)
+		return false;
 
-    const int32 space = data.maxStack - items[tgtIdx].currentStackCount;
-    if (space <= 0) // 대상 아이템의 최대 보관 가능 개수가 이미 가득차면 무시
-        return false;
+	const int32 space = data->maxStack - items[tgtIdx].currentStackCount;
+	if (space <= 0) // 대상 아이템의 최대 보관 가능 개수가 이미 가득차면 무시
+		return false;
 
-    const int32 moved = FMath::Min(space, items[srcIdx].currentStackCount);
-    items[tgtIdx].currentStackCount += moved;
-    items[srcIdx].currentStackCount -= moved;
+	const int32 moved = FMath::Min(space, items[srcIdx].currentStackCount);
+	items[tgtIdx].currentStackCount += moved;
+	items[srcIdx].currentStackCount -= moved;
 
-    if (items[srcIdx].currentStackCount <= 0)
-        RemoveInstanceAt(srcIdx);
-    else
-        OnInventoryChanged.Broadcast();
+	if (items[srcIdx].currentStackCount <= 0)
+		RemoveInstanceAt(srcIdx);
+	else
+		OnInventoryChanged.Broadcast();
 
-    return true;
+	return true;
 }
 
 bool UInventoryComponent::TransferMergeTo(UInventoryComponent* target, int64 sourceUID, int64 targetUID)
 {
-    if (!target || target == this)
-        return false;
+	if (!target || target == this)
+		return false;
 
-    const int32 srcIdx = FindInstanceIndex(sourceUID);
-    if (srcIdx == INDEX_NONE || items[srcIdx].bIsEquipped)
-        return false;
+	const int32 srcIdx = FindInstanceIndex(sourceUID);
+	if (srcIdx == INDEX_NONE || items[srcIdx].bIsEquipped)
+		return false;
 
-    const FItemInstance targetInst = target->FindInstance(targetUID);
-    if (!targetInst.IsValid() || targetInst.itemId != items[srcIdx].itemId)
-        return false;
+	const FItemInstance targetInst = target->FindInstance(targetUID);
+	if (!targetInst.IsValid() || targetInst.itemId != items[srcIdx].itemId)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[srcIdx].itemId, data) || !data.bStackable)
-        return false;
+	const FItemData* data = FindItemData(items[srcIdx].itemId);
+	if (!data || !data->bStackable)
+		return false;
 
-    /* 대상 여유 공간 계산 */
-    const int32 space = data.maxStack - targetInst.currentStackCount;
-    if (space <= 0)
-        return false;
+	/* 대상 여유 공간 계산 */
+	const int32 space = data->maxStack - targetInst.currentStackCount;
+	if (space <= 0)
+		return false;
 
-    /* 대상 소지 한도 확인 */
-    const int32 carrySpace = target->GetRemainingCarrySpace(data.itemId);
-    const int32 moved = FMath::Min3(space, items[srcIdx].currentStackCount, carrySpace);
-    if (moved <= 0)
-        return false;
+	/* 대상 소지 한도 확인 */
+	const int32 carrySpace = target->GetRemainingCarrySpace(data->itemId);
+	const int32 moved = FMath::Min3(space, items[srcIdx].currentStackCount, carrySpace);
+	if (moved <= 0)
+		return false;
 
-    if (!target->AddStackToInstance(targetUID, moved))
-        return false;
+	if (!target->AddStackToInstance(targetUID, moved))
+		return false;
 
-    RemoveInstance(sourceUID, moved);
-    return true;
+	RemoveInstance(sourceUID, moved);
+	return true;
 }
 
 bool UInventoryComponent::SplitStack(int64 instanceUID, int32 splitAmount, int32 newX, int32 newY, bool bRotated)
 {
-    if (!CanSplitStack(instanceUID, splitAmount))
-        return false;
+	if (!CanSplitStack(instanceUID, splitAmount))
+		return false;
 
-    const int32 idx = FindInstanceIndex(instanceUID);
-    FItemData data;
-    GetItemData(items[idx].itemId, data);
+	const int32 idx = FindInstanceIndex(instanceUID);
+	const FItemData* data = FindItemData(items[idx].itemId);
 
-    int32 w, h;
-    GetFootprint(data, bRotated, w, h);
-    if (!grid.CanPlace(newX, newY, w, h))
-        return false;
+	int32 w, h;
+	GetFootprint(*data, bRotated, w, h);
+	if (!grid.CanPlace(newX, newY, w, h))
+		return false;
 
-    items[idx].currentStackCount -= splitAmount;
+	items[idx].currentStackCount -= splitAmount;
 
-    FItemInstance newInst;
-    newInst.instanceUID = GenerateInstanceUID();
-    newInst.itemId = items[idx].itemId;
-    newInst.currentStackCount = splitAmount;
-    newInst.currentDurability = items[idx].currentDurability;
-    newInst.gridPosX = newX;
-    newInst.gridPosY = newY;
-    newInst.bIsRotated = bRotated;
+	FItemInstance newInst;
+	newInst.instanceUID = GenerateInstanceUID();
+	newInst.itemId = items[idx].itemId;
+	newInst.currentStackCount = splitAmount;
+	newInst.currentDurability = items[idx].currentDurability;
+	newInst.gridPosX = newX;
+	newInst.gridPosY = newY;
+	newInst.bIsRotated = bRotated;
 
-    OccupyForInstance(newInst);
-    items.Add(newInst);
-    OnInventoryChanged.Broadcast();
-    return true;
+	OccupyForInstance(newInst);
+	items.Add(newInst);
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::SplitStackAuto(int64 instanceUID, int32 splitAmount)
 {
-    if (!CanSplitStack(instanceUID, splitAmount))
-        return false;
+	if (!CanSplitStack(instanceUID, splitAmount))
+		return false;
 
-    const int32 idx = FindInstanceIndex(instanceUID);
+	const int32 idx = FindInstanceIndex(instanceUID);
+	FItemInstance newInst;
 
-    FItemData data;
-    GetItemData(items[idx].itemId, data);
+	newInst.instanceUID = GenerateInstanceUID();
+	newInst.itemId = items[idx].itemId;
+	newInst.currentStackCount = splitAmount;
+	newInst.currentDurability = items[idx].currentDurability;
 
-    FItemInstance newInst;
-    newInst.instanceUID = GenerateInstanceUID();
-    newInst.itemId = items[idx].itemId;
-    newInst.currentStackCount = splitAmount;
-    newInst.currentDurability = items[idx].currentDurability;
+	if (!TryAutoPlace(newInst))
+		return false;
 
-    if (!TryAutoPlace(newInst))
-        return false;
-    
-    items[idx].currentStackCount -= splitAmount;
-    items.Add(newInst);
-    OnInventoryChanged.Broadcast();
-    return true;
+	items[idx].currentStackCount -= splitAmount;
+	items.Add(newInst);
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::CanSplitStack(int64 instanceUID, int32 splitAmount) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    if (items[idx].bIsEquipped)
-        return false;
+	if (items[idx].bIsEquipped)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || !data.bStackable)
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || !data->bStackable)
+		return false;
 
-	return WindlessStack::CanSplit(items[idx].currentStackCount, splitAmount, data.bStackable);
+	return WindlessStack::CanSplit(items[idx].currentStackCount, splitAmount, data->bStackable);
 }
 
 bool UInventoryComponent::CanSplitStackAt(int64 instanceUID, int32 splitAmount, int32 x, int32 y, bool bRotated) const
 {
-    if (!IsSplittable(instanceUID))
-        return false;
+	if (!IsSplittable(instanceUID))
+		return false;
 
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (splitAmount <= 0 || splitAmount >= items[idx].currentStackCount)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (splitAmount <= 0 || splitAmount >= items[idx].currentStackCount)
+		return false;
 
-    return CanPlaceNewInstanceAt(items[idx].itemId, x, y, bRotated);
+	return CanPlaceNewInstanceAt(items[idx].itemId, x, y, bRotated);
 }
 
 bool UInventoryComponent::CanPlaceNewInstanceAt(FName itemId, int32 x, int32 y, bool bRotated) const
 {
-    FItemData data;
-    if (!GetItemData(itemId, data))
-        return false;
+	const FItemData* data = FindItemData(itemId);
+	if (!data)
+		return false;
 
-    int32 w, h;
-    GetFootprint(data, bRotated, w, h);
-    return grid.CanPlace(x, y, w, h);
+	int32 w, h;
+	GetFootprint(*data, bRotated, w, h);
+	return grid.CanPlace(x, y, w, h);
 }
 
 bool UInventoryComponent::IsSplittable(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE || items[idx].bIsEquipped)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE || items[idx].bIsEquipped)
+		return false;
 
-    if (items[idx].currentStackCount < 2)
-        return false;
+	if (items[idx].currentStackCount < 2)
+		return false;
 
-    FItemData data;
-	return GetItemData(items[idx].itemId, data) && WindlessStack::CanSplit(items[idx].currentStackCount, 1, data.bStackable);
+	const FItemData* data = FindItemData(items[idx].itemId);
+	return data && WindlessStack::CanSplit(items[idx].currentStackCount, 1, data->bStackable);
 }
 
 bool UInventoryComponent::RotateItem(int64 instanceUID)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    return MoveItem(instanceUID, items[idx].gridPosX, items[idx].gridPosY, !items[idx].bIsRotated);
+	return MoveItem(instanceUID, items[idx].gridPosX, items[idx].gridPosY, !items[idx].bIsRotated);
 }
 
 bool UInventoryComponent::CanPlaceInstanceAt(int64 instanceUID, int32 x, int32 y, bool bRotated) const
@@ -1018,34 +996,34 @@ bool UInventoryComponent::CanPlaceInstanceAt(int64 instanceUID, int32 x, int32 y
 	if (idx == INDEX_NONE)
 		return false;
 
-	FItemData data;
-	if (!GetItemData(items[idx].itemId, data))
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
 		return false;
 
 	int32 w, h;
-	GetFootprint(data, bRotated, w, h);
+	GetFootprint(*data, bRotated, w, h);
 
 	const FItemInstance& inst = items[idx];
 	if (!inst.IsOnGrid())
 		return grid.CanPlace(x, y, w, h);
 
 	int32 curW, curH;
-	GetFootprint(data, inst.bIsRotated, curW, curH);
+	GetFootprint(*data, inst.bIsRotated, curW, curH);
 	return grid.CanPlaceIgnoring(x, y, w, h, inst.gridPosX, inst.gridPosY, curW, curH);
 }
 
 void UInventoryComponent::GetInstanceFootprint(int64 instanceUID, bool bRotated, int32& outW, int32& outH) const
 {
-    outW = 1;
-    outH = 1;
+	outW = 1;
+	outH = 1;
 
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return;
 
-    FItemData data;
-    if (GetItemData(items[idx].itemId, data))
-        GetFootprint(data, bRotated, outW, outH);
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (data)
+		GetFootprint(*data, bRotated, outW, outH);
 }
 
 bool UInventoryComponent::IsCellOccupied(int32 x, int32 y) const
@@ -1055,649 +1033,656 @@ bool UInventoryComponent::IsCellOccupied(int32 x, int32 y) const
 
 FItemInstance UInventoryComponent::FindInstance(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    return (idx != INDEX_NONE) ? items[idx] : FItemInstance();
+	const int32 idx = FindInstanceIndex(instanceUID);
+	return (idx != INDEX_NONE) ? items[idx] : FItemInstance();
 }
 
 int64 UInventoryComponent::FindInstanceUIDAtCell(int32 x, int32 y) const
 {
-    const int32 idx = FindInstanceAtCell(x, y);
-    return items.IsValidIndex(idx) ? items[idx].instanceUID : 0;
+	const int32 idx = FindInstanceAtCell(x, y);
+	return items.IsValidIndex(idx) ? items[idx].instanceUID : 0;
 }
 
 FColor UInventoryComponent::GetGradeColor(EItemGrade grade) const
 {
-    return GetItemGradeColor(grade);
+	return GetItemGradeColor(grade);
 }
 
 bool UInventoryComponent::IsItemRegistered(FName itemId) const
 {
-    const UItemDatabaseSubsystem* database = itemDatabase ? itemDatabase.Get() : UItemDatabaseSubsystem::Get(this);
-    if (!database)
-        return false;
+	const UItemDatabaseSubsystem* database = itemDatabase ? itemDatabase.Get() : UItemDatabaseSubsystem::Get(this);
+	if (!database)
+		return false;
 
-    return database->HasItem(itemId);
+	return database->HasItem(itemId);
+}
+
+const FItemData* UInventoryComponent::FindItemData(FName itemId) const
+{
+	const UItemDatabaseSubsystem* database = itemDatabase ? itemDatabase.Get() : UItemDatabaseSubsystem::Get(this);
+	return database ? database->FindItemData(itemId) : nullptr;
 }
 
 bool UInventoryComponent::GetItemData(FName itemId, FItemData& outData) const
 {
-    const UItemDatabaseSubsystem* database = itemDatabase ? itemDatabase.Get() : UItemDatabaseSubsystem::Get(this);
-    if (!database)
-        return false;
+	const FItemData* data = FindItemData(itemId);
+	if (!data)
+		return false;
 
-    return database->GetItemData(itemId, outData);
+	outData = *data;
+	return true;
 }
 
 bool UInventoryComponent::IsAmmoItem(FName itemId) const
 {
-    FItemData data;
-    return GetItemData(itemId, data) && data.category == EItemCategory::EIC_Consumable && data.effectType == EItemEffect::EIE_Ammo;
+	const FItemData* data = FindItemData(itemId);
+	return data && data->category == EItemCategory::EIC_Consumable && data->effectType == EItemEffect::EIE_Ammo;
 }
 
 void UInventoryComponent::SaveToRecord(FInventorySaveRecord& outRecord) const
 {
-    outRecord.items = items;
-    outRecord.nextInstanceUID = nextInstanceUID;
-    outRecord.gridWidth = gridWidth;
-    outRecord.gridHeight = gridHeight;
+	outRecord.items = items;
+	outRecord.nextInstanceUID = nextInstanceUID;
+	outRecord.gridWidth = gridWidth;
+	outRecord.gridHeight = gridHeight;
 }
 
 void UInventoryComponent::LoadFromRecord(const FInventorySaveRecord& record)
 {
-    items.Empty();
-    ResetGridMap();
+	items.Empty();
+	ResetGridMap();
 
-    int64 maxUID = record.nextInstanceUID;
-    for (const FItemInstance& inst : record.items)
-        maxUID = FMath::Max(maxUID, inst.instanceUID + 1);
-    
-    nextInstanceUID = FMath::Max<int64>(1, maxUID);
+	int64 maxUID = record.nextInstanceUID;
+	for (const FItemInstance& inst : record.items)
+		maxUID = FMath::Max(maxUID, inst.instanceUID + 1);
+	
+	nextInstanceUID = FMath::Max<int64>(1, maxUID);
 
-    const bool bGridChanged = (record.gridWidth != gridWidth) || (record.gridHeight != gridHeight);
-    if (bGridChanged && record.gridWidth > 0)
-    {
-        UE_LOG(LogWindless, Warning, TEXT("[세이브] 그리드 크기 변경 감지 (%dx%d -> %dx%d) - 자동 재배치 수행"),
-           record.gridWidth, record.gridHeight, gridWidth, gridHeight);
-    }
+	const bool bGridChanged = (record.gridWidth != gridWidth) || (record.gridHeight != gridHeight);
+	if (bGridChanged && record.gridWidth > 0)
+	{
+		UE_LOG(LogWindless, Warning, TEXT("[세이브] 그리드 크기 변경 감지 (%dx%d -> %dx%d) - 자동 재배치 수행"),
+		   record.gridWidth, record.gridHeight, gridWidth, gridHeight);
+	}
 
-    int32 lostCount = 0;
-    for (const FItemInstance& src : record.items)
-    {
-        FItemData data;
-        if (!GetItemData(src.itemId, data))
-        {
-            ++lostCount;
-            continue;
-        }
+	int32 lostCount = 0;
+	for (const FItemInstance& src : record.items)
+	{
+		const FItemData* data = FindItemData(src.itemId);
+		if (!data)
+		{
+			++lostCount;
+			continue;
+		}
 
-        FItemInstance inst = src;
+		FItemInstance inst = src;
 
-        if (!inst.IsOnGrid())
-        {
-            items.Add(inst);
-            continue;
-        }
+		if (!inst.IsOnGrid())
+		{
+			items.Add(inst);
+			continue;
+		}
 
-        if (bGridChanged)
-        {
-            if (!TryAutoPlace(inst))
-            {
-                ++lostCount;
-                continue;
-            }
-        }
-        else
-        {
-            int32 w, h;
-            GetFootprint(data, inst.bIsRotated, w, h);
-            if (grid.CanPlace(inst.gridPosX, inst.gridPosY, w, h))
+		if (bGridChanged)
+		{
+			if (!TryAutoPlace(inst))
+			{
+				++lostCount;
+				continue;
+			}
+		}
+		else
+		{
+			int32 w, h;
+			GetFootprint(*data, inst.bIsRotated, w, h);
+			if (grid.CanPlace(inst.gridPosX, inst.gridPosY, w, h))
 				grid.Fill(inst.gridPosX, inst.gridPosY, w, h);
 
-            else if (!TryAutoPlace(inst))
-            {
-                ++lostCount;
-                continue;
-            }
-        }
+			else if (!TryAutoPlace(inst))
+			{
+				++lostCount;
+				continue;
+			}
+		}
 
-        items.Add(inst);
-    }
+		items.Add(inst);
+	}
 
 	if (lostCount > 0)
 		UE_LOG(LogWindless, Warning, TEXT("[세이브] 불러오지 못한 아이템 %d개"), lostCount);
 
-    RecalculateEquipmentStats();
-    OnEquipmentChanged.Broadcast();
-    BroadcastAllQuickSlots();
-    OnInventoryChanged.Broadcast();
+	RecalculateEquipmentStats();
+	OnEquipmentChanged.Broadcast();
+	BroadcastAllQuickSlots();
+	OnInventoryChanged.Broadcast();
 }
 
 bool UInventoryComponent::TransferInstanceTo(UInventoryComponent* target, int64 instanceUID, int32 targetX, int32 targetY, bool bRotated)
 {
-    if (!target || target == this)
-        return false;
+	if (!target || target == this)
+		return false;
 
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    if (items[idx].bIsEquipped) // 장착 중인 아이템은 먼저 해제해야 함
-    {
-        if (GEngine)
-            GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, TEXT("[이동 실패] 장착 중인 아이템입니다"));
-        return false;
-    }
+	if (items[idx].bIsEquipped) // 장착 중인 아이템은 먼저 해제해야 함
+	{
+		if (GEngine)
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, TEXT("[이동 실패] 장착 중인 아이템입니다"));
+		return false;
+	}
 
-    const FItemInstance snapshot = items[idx];
+	const FItemInstance snapshot = items[idx];
 
-    if (!target->CanAcceptInstanceAt(snapshot, targetX, targetY, bRotated))
-        return false;
+	if (!target->CanAcceptInstanceAt(snapshot, targetX, targetY, bRotated))
+		return false;
 
-    if (!RemoveInstance(instanceUID, snapshot.currentStackCount))
-        return false;
+	if (!RemoveInstance(instanceUID, snapshot.currentStackCount))
+		return false;
 
-    if (!target->PlaceInstanceAt(snapshot, targetX, targetY, bRotated))
-    {
-        int32 restored = 0;
-        AddItemInstance(snapshot, restored);
-        return false;
-    }
+	if (!target->PlaceInstanceAt(snapshot, targetX, targetY, bRotated))
+	{
+		int32 restored = 0;
+		AddItemInstance(snapshot, restored);
+		return false;
+	}
 
-    return true;
+	return true;
 }
 
 bool UInventoryComponent::CanAcceptInstanceAt(const FItemInstance& inst, int32 x, int32 y, bool bRotated) const
 {
-    FItemData data;
-    if (!GetItemData(inst.itemId, data))
-        return false;
+	const FItemData* data = FindItemData(inst.itemId);
+	if (!data)
+		return false;
 
-    /* 소지 한도 확인 */
-    const int32 space = GetRemainingCarrySpace(inst.itemId);
-    if (space < inst.currentStackCount)
-        return false;
+	/* 소지 한도 확인 */
+	const int32 space = GetRemainingCarrySpace(inst.itemId);
+	if (space < inst.currentStackCount)
+		return false;
 
-    int32 w, h;
-    GetFootprint(data, bRotated, w, h);
-    return grid.CanPlace(x, y, w, h);
+	int32 w, h;
+	GetFootprint(*data, bRotated, w, h);
+	return grid.CanPlace(x, y, w, h);
 }
 
 bool UInventoryComponent::PlaceInstanceAt(const FItemInstance& inst, int32 x, int32 y, bool bRotated)
 {
-    if (!CanAcceptInstanceAt(inst, x, y, bRotated))
-        return false;
+	if (!CanAcceptInstanceAt(inst, x, y, bRotated))
+		return false;
 
-    FItemInstance placed = inst;
-    placed.instanceUID = GenerateInstanceUID();
-    placed.gridPosX = x;
-    placed.gridPosY = y;
-    placed.bIsRotated = bRotated;
-    placed.bIsEquipped = false;
-    placed.equipSlot = EEquipSlot::EES_None;
+	FItemInstance placed = inst;
+	placed.instanceUID = GenerateInstanceUID();
+	placed.gridPosX = x;
+	placed.gridPosY = y;
+	placed.bIsRotated = bRotated;
+	placed.bIsEquipped = false;
+	placed.equipSlot = EEquipSlot::EES_None;
 
-    items.Add(placed);
-    OccupyForInstance(placed);
+	items.Add(placed);
+	OccupyForInstance(placed);
 
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 void UInventoryComponent::GetNewInstanceFootprint(FName itemId, bool bRotated, int32& outW, int32& outH) const
 {
-    outW = 1;
-    outH = 1;
+	outW = 1;
+	outH = 1;
 
-    FItemData data;
-    if (GetItemData(itemId, data))
-        GetFootprint(data, bRotated, outW, outH);
+	const FItemData* data = FindItemData(itemId);
+	if (data)
+		GetFootprint(*data, bRotated, outW, outH);
 }
 
 bool UInventoryComponent::QuickTransferTo(UInventoryComponent* target, int64 instanceUID)
 {
-    if (!target || target == this)
-        return false;
+	if (!target || target == this)
+		return false;
 
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
 	if (!items[idx].IsOnGrid()) // 장착 중인 아이템은 이동 불가
-        return false;
+		return false;
 
-    const FItemInstance snapshot = items[idx];
-    int32 movedCount = 0;
-    target->AddItemInstance(snapshot, movedCount);
+	const FItemInstance snapshot = items[idx];
+	int32 movedCount = 0;
+	target->AddItemInstance(snapshot, movedCount);
 
-    if (movedCount <= 0)
-        return false;
+	if (movedCount <= 0)
+		return false;
    
-    RemoveInstance(instanceUID, movedCount);
-    return true;
+	RemoveInstance(instanceUID, movedCount);
+	return true;
 }
 
 bool UInventoryComponent::EquipToQuickSlot(int64 instanceUID, EQuickSlot quickSlot)
 {
-    int32 srcIdx = FindInstanceIndex(instanceUID);
-    if (srcIdx == INDEX_NONE || items[srcIdx].bIsEquipped)
-        return false;
+	int32 srcIdx = FindInstanceIndex(instanceUID);
+	if (srcIdx == INDEX_NONE || items[srcIdx].bIsEquipped)
+		return false;
 
-    if (items[srcIdx].quickSlot == quickSlot) // 같은 슬롯이면 무시
-        return false;
+	if (items[srcIdx].quickSlot == quickSlot) // 같은 슬롯이면 무시
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[srcIdx].itemId, data))
-        return false;
+	const FItemData* data = FindItemData(items[srcIdx].itemId);
+	if (!data)
+		return false;
 
-    if (!CanAssignToQuickSlot(data.itemId, quickSlot))
-        return false;
+	if (!CanAssignToQuickSlot(data->itemId, quickSlot))
+		return false;
 
-    const int32 maxEquip = GetMaxEquipCount(data.itemId);
-    if (maxEquip <= 0)
-        return false;
+	const int32 maxEquip = GetMaxEquipCount(data->itemId);
+	if (maxEquip <= 0)
+		return false;
 
-    const EQuickSlot fromSlot = items[srcIdx].quickSlot; // 슬롯 간 이동 여부
-    const FItemInstance srcSnapshot = items[srcIdx];
-    const int32 equipCount = FMath::Min(srcSnapshot.currentStackCount, maxEquip);
-    const int32 remainCount = srcSnapshot.currentStackCount - equipCount;
+	const EQuickSlot fromSlot = items[srcIdx].quickSlot; // 슬롯 간 이동 여부
+	const FItemInstance srcSnapshot = items[srcIdx];
+	const int32 equipCount = FMath::Min(srcSnapshot.currentStackCount, maxEquip);
+	const int32 remainCount = srcSnapshot.currentStackCount - equipCount;
 
-    const int32 dstIdx = FindQuickSlotIndex(quickSlot);
+	const int32 dstIdx = FindQuickSlotIndex(quickSlot);
 
-    /* ID 일치 - 중첩 연산 */
-    if (dstIdx != INDEX_NONE && items[dstIdx].itemId == srcSnapshot.itemId)
-    {
-        const int32 space = maxEquip - items[dstIdx].currentStackCount;
-        if (space <= 0)
-            return false;
+	/* ID 일치 - 중첩 연산 */
+	if (dstIdx != INDEX_NONE && items[dstIdx].itemId == srcSnapshot.itemId)
+	{
+		const int32 space = maxEquip - items[dstIdx].currentStackCount;
+		if (space <= 0)
+			return false;
 
-        const int32 moved = FMath::Min(space, srcSnapshot.currentStackCount);
-        items[dstIdx].currentStackCount += moved;
-        RemoveInstance(instanceUID, moved); 
+		const int32 moved = FMath::Min(space, srcSnapshot.currentStackCount);
+		items[dstIdx].currentStackCount += moved;
+		RemoveInstance(instanceUID, moved); 
 
-        OnQuickSlotChanged.Broadcast(quickSlot);
+		OnQuickSlotChanged.Broadcast(quickSlot);
 
-        if (fromSlot != EQuickSlot::EQS_None)
-            OnQuickSlotChanged.Broadcast(fromSlot);
+		if (fromSlot != EQuickSlot::EQS_None)
+			OnQuickSlotChanged.Broadcast(fromSlot);
 
-        return true;
-    }
+		return true;
+	}
 
-    /* 교체 대상 확보 */
-    FItemInstance replaced;
-    const bool bHasReplaced = (dstIdx != INDEX_NONE);
-    if (bHasReplaced)
-        replaced = items[dstIdx];
+	/* 교체 대상 확보 */
+	FItemInstance replaced;
+	const bool bHasReplaced = (dstIdx != INDEX_NONE);
+	if (bHasReplaced)
+		replaced = items[dstIdx];
 
-    /* 원본을 그리드/슬롯에서 분리 */
-    if (remainCount > 0)
-        items[srcIdx].currentStackCount = remainCount;
-    else
-        RemoveInstanceAt(srcIdx);
+	/* 원본을 그리드/슬롯에서 분리 */
+	if (remainCount > 0)
+		items[srcIdx].currentStackCount = remainCount;
+	else
+		RemoveInstanceAt(srcIdx);
 
-    srcIdx = INDEX_NONE;
+	srcIdx = INDEX_NONE;
 
-    /* 교체 대상을 인벤토리로 반환 */
-    if (bHasReplaced)
-    {
-        const int32 replacedIdx = FindQuickSlotIndex(quickSlot);
-        if (items.IsValidIndex(replacedIdx))
-            items.RemoveAt(replacedIdx);
+	/* 교체 대상을 인벤토리로 반환 */
+	if (bHasReplaced)
+	{
+		const int32 replacedIdx = FindQuickSlotIndex(quickSlot);
+		if (items.IsValidIndex(replacedIdx))
+			items.RemoveAt(replacedIdx);
 
-        bool bReturned = false;
+		bool bReturned = false;
 
-        /* 퀵슬롯 간 이동이면 출발 슬롯으로 맞교체 */
-        if (fromSlot != EQuickSlot::EQS_None && CanAssignToQuickSlot(replaced.itemId, fromSlot))
-        {
-            FItemInstance swapped = replaced;
-            swapped.quickSlot = fromSlot;
-            swapped.gridPosX = 0;
-            swapped.gridPosY = 0;
-            swapped.bIsRotated = false;
-            items.Add(swapped);
-            bReturned = true;
-        }
-        else
-        {
-            const bool bSwapInPlace = (remainCount == 0 && fromSlot == EQuickSlot::EQS_None);
-            bReturned = bSwapInPlace
-                ? ReturnInstanceToGridAt(replaced, srcSnapshot.gridPosX, srcSnapshot.gridPosY, srcSnapshot.bIsRotated)
-                : ReturnInstanceToGrid(replaced);
-        }
+		/* 퀵슬롯 간 이동이면 출발 슬롯으로 맞교체 */
+		if (fromSlot != EQuickSlot::EQS_None && CanAssignToQuickSlot(replaced.itemId, fromSlot))
+		{
+			FItemInstance swapped = replaced;
+			swapped.quickSlot = fromSlot;
+			swapped.gridPosX = 0;
+			swapped.gridPosY = 0;
+			swapped.bIsRotated = false;
+			items.Add(swapped);
+			bReturned = true;
+		}
+		else
+		{
+			const bool bSwapInPlace = (remainCount == 0 && fromSlot == EQuickSlot::EQS_None);
+			bReturned = bSwapInPlace
+				? ReturnInstanceToGridAt(replaced, srcSnapshot.gridPosX, srcSnapshot.gridPosY, srcSnapshot.bIsRotated)
+				: ReturnInstanceToGrid(replaced);
+		}
 
-        if (!bReturned) 
-        {
-            items.Add(replaced);
+		if (!bReturned) 
+		{
+			items.Add(replaced);
 
-            if (remainCount > 0)
-            {
-                const int32 restoreIdx = FindInstanceIndex(instanceUID);
-                if (items.IsValidIndex(restoreIdx))
-                    items[restoreIdx].currentStackCount = srcSnapshot.currentStackCount;
-            }
-            else
-                ReturnInstanceToGridAt(srcSnapshot, srcSnapshot.gridPosX, srcSnapshot.gridPosY, srcSnapshot.bIsRotated);
+			if (remainCount > 0)
+			{
+				const int32 restoreIdx = FindInstanceIndex(instanceUID);
+				if (items.IsValidIndex(restoreIdx))
+					items[restoreIdx].currentStackCount = srcSnapshot.currentStackCount;
+			}
+			else
+				ReturnInstanceToGridAt(srcSnapshot, srcSnapshot.gridPosX, srcSnapshot.gridPosY, srcSnapshot.bIsRotated);
 
-            OnInventoryChanged.Broadcast();
-            return false;
-        }
-    }
+			OnInventoryChanged.Broadcast();
+			return false;
+		}
+	}
 
-    /* 장착 인스턴스 생성 */
-    FItemInstance equipped = srcSnapshot;
-    equipped.instanceUID = (remainCount > 0) ? GenerateInstanceUID() : srcSnapshot.instanceUID;
-    equipped.currentStackCount = equipCount;
-    equipped.quickSlot = quickSlot;
-    equipped.bIsEquipped = false;
-    equipped.equipSlot = EEquipSlot::EES_None;
-    equipped.gridPosX = 0;
-    equipped.gridPosY = 0;
-    equipped.bIsRotated = false;
+	/* 장착 인스턴스 생성 */
+	FItemInstance equipped = srcSnapshot;
+	equipped.instanceUID = (remainCount > 0) ? GenerateInstanceUID() : srcSnapshot.instanceUID;
+	equipped.currentStackCount = equipCount;
+	equipped.quickSlot = quickSlot;
+	equipped.bIsEquipped = false;
+	equipped.equipSlot = EEquipSlot::EES_None;
+	equipped.gridPosX = 0;
+	equipped.gridPosY = 0;
+	equipped.bIsRotated = false;
 
-    items.Add(equipped);
+	items.Add(equipped);
 
-    OnQuickSlotChanged.Broadcast(quickSlot);
-    if (fromSlot != EQuickSlot::EQS_None)
-        OnQuickSlotChanged.Broadcast(fromSlot);
+	OnQuickSlotChanged.Broadcast(quickSlot);
+	if (fromSlot != EQuickSlot::EQS_None)
+		OnQuickSlotChanged.Broadcast(fromSlot);
 
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::QuickEquipToQuickSlot(int64 instanceUID)
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data) || data.category != EItemCategory::EIC_Consumable)
-        return false;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data || data->category != EItemCategory::EIC_Consumable)
+		return false;
 
-    if (items[idx].quickSlot != EQuickSlot::EQS_None) // 이미 등록된 아이템은 해제
-        return UnequipQuickSlot(items[idx].quickSlot);
+	if (items[idx].quickSlot != EQuickSlot::EQS_None) // 이미 등록된 아이템은 해제
+		return UnequipQuickSlot(items[idx].quickSlot);
 
-    if (IsRecoveryData(data)) // 체력 회복 아이템은 회복 슬롯 고정
-        return EquipToQuickSlot(instanceUID, EQuickSlot::EQS_Recovery);
+	if (IsRecoveryData(*data)) // 체력 회복 아이템은 회복 슬롯 고정
+		return EquipToQuickSlot(instanceUID, EQuickSlot::EQS_Recovery);
 
-    /* 빈 소모품 슬롯을 1~4 순서로 우선 탐색 */
-    for (uint8 i = (uint8)EQuickSlot::EQS_Consume1; i <= (uint8)EQuickSlot::EQS_Consume4; ++i)
-    {
-        const EQuickSlot candidate = (EQuickSlot)i;
-        if (FindQuickSlotIndex(candidate) == INDEX_NONE)
-            return EquipToQuickSlot(instanceUID, candidate);
-    }
+	/* 빈 소모품 슬롯을 1~4 순서로 우선 탐색 */
+	for (uint8 i = (uint8)EQuickSlot::EQS_Consume1; i <= (uint8)EQuickSlot::EQS_Consume4; ++i)
+	{
+		const EQuickSlot candidate = (EQuickSlot)i;
+		if (FindQuickSlotIndex(candidate) == INDEX_NONE)
+			return EquipToQuickSlot(instanceUID, candidate);
+	}
 
-    /* 모두 채워져 있으면 1번 슬롯과 교체 */
-    return EquipToQuickSlot(instanceUID, EQuickSlot::EQS_Consume1);
+	/* 모두 채워져 있으면 1번 슬롯과 교체 */
+	return EquipToQuickSlot(instanceUID, EQuickSlot::EQS_Consume1);
 }
 
 bool UInventoryComponent::UnequipQuickSlot(EQuickSlot quickSlot)
 {
-    if (quickSlot == EQuickSlot::EQS_Recovery) // 회복 슬롯은 고정 슬롯
-        return false;
+	if (quickSlot == EQuickSlot::EQS_Recovery) // 회복 슬롯은 고정 슬롯
+		return false;
 
-    const int32 idx = FindQuickSlotIndex(quickSlot);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindQuickSlotIndex(quickSlot);
+	if (idx == INDEX_NONE)
+		return false;
 
-    const FItemInstance snapshot = items[idx];
-    items.RemoveAt(idx);
+	const FItemInstance snapshot = items[idx];
+	items.RemoveAt(idx);
 
-    if (!ReturnInstanceToGrid(snapshot))
-    {
-        items.Add(snapshot);
-        return false;
-    }
+	if (!ReturnInstanceToGrid(snapshot))
+	{
+		items.Add(snapshot);
+		return false;
+	}
 
-    OnQuickSlotChanged.Broadcast(quickSlot);
-    OnInventoryChanged.Broadcast();
-    return true;
+	OnQuickSlotChanged.Broadcast(quickSlot);
+	OnInventoryChanged.Broadcast();
+	return true;
 }
 
 bool UInventoryComponent::UseQuickSlot(EQuickSlot quickSlot, EBodyPart targetPart)
 {
-    const int32 idx = FindQuickSlotIndex(quickSlot);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindQuickSlotIndex(quickSlot);
+	if (idx == INDEX_NONE)
+		return false;
 
-    const int64 uid = items[idx].instanceUID;
-    const bool bResult = (targetPart == EBodyPart::EBP_None)
-        ? UseItem(uid)
-        : UseItemOnPart(uid, targetPart);
+	const int64 uid = items[idx].instanceUID;
+	const bool bResult = (targetPart == EBodyPart::EBP_None)
+		? UseItem(uid)
+		: UseItemOnPart(uid, targetPart);
 
-    if (bResult)
-        OnQuickSlotChanged.Broadcast(quickSlot);
+	if (bResult)
+		OnQuickSlotChanged.Broadcast(quickSlot);
 
-    return bResult;
+	return bResult;
 }
 
 int64 UInventoryComponent::GetQuickSlotInstanceUID(EQuickSlot quickSlot) const
 {
-    const int32 idx = FindQuickSlotIndex(quickSlot);
-    return items.IsValidIndex(idx) ? items[idx].instanceUID : 0;
+	const int32 idx = FindQuickSlotIndex(quickSlot);
+	return items.IsValidIndex(idx) ? items[idx].instanceUID : 0;
 }
 
 bool UInventoryComponent::CanAssignToQuickSlot(FName itemId, EQuickSlot quickSlot) const
 {
-    if (quickSlot == EQuickSlot::EQS_None || quickSlot == EQuickSlot::EQS_MAX)
-        return false;
+	if (quickSlot == EQuickSlot::EQS_None || quickSlot == EQuickSlot::EQS_MAX)
+		return false;
 
-    FItemData data;
-    if (!GetItemData(itemId, data) || data.category != EItemCategory::EIC_Consumable)
-        return false;
+	const FItemData* data = FindItemData(itemId);
+	if (!data || data->category != EItemCategory::EIC_Consumable)
+		return false;
 
-    if (data.effectType == EItemEffect::EIE_Ammo)
-        return false;
+	if (data->effectType == EItemEffect::EIE_Ammo)
+		return false;
 
-    return (quickSlot == EQuickSlot::EQS_Recovery) ? IsRecoveryData(data) : !IsRecoveryData(data);
+	return (quickSlot == EQuickSlot::EQS_Recovery) ? IsRecoveryData(*data) : !IsRecoveryData(*data);
 }
 
 int32 UInventoryComponent::GetMaxEquipCount(FName itemId) const
 {
-    FItemData data;
-    if (!GetItemData(itemId, data) || data.category != EItemCategory::EIC_Consumable)
-        return 0;
+	const FItemData* data = FindItemData(itemId);
+	if (!data || data->category != EItemCategory::EIC_Consumable)
+		return 0;
 
-	return WindlessStack::ResolveMaxEquipCount(data.maxEquipCount, data.maxStack, data.bStackable);
+	return WindlessStack::ResolveMaxEquipCount(data->maxEquipCount, data->maxStack, data->bStackable);
 }
 
 EBodyPart UInventoryComponent::GetAutoTargetPart(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return EBodyPart::EBP_None;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return EBodyPart::EBP_None;
 
-    FItemData data;
-    if (!GetItemData(items[idx].itemId, data))
-        return EBodyPart::EBP_None;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (!data)
+		return EBodyPart::EBP_None;
 
-	const FItemEffect* effect = effectRegistry.Find(data.effectType);
+	const FItemEffect* effect = effectRegistry.Find(data->effectType);
 	if (effect && effect->PrefersMostDamagedPart())
 		return ownerBodyParts ? ownerBodyParts->GetLowestHealthPart() : EBodyPart::EBP_None;
 
-    if (!data.bRequiresBodyPart)
-        return EBodyPart::EBP_None;
+	if (!data->bRequiresBodyPart)
+		return EBodyPart::EBP_None;
 
-    TArray<EBodyPart> usableParts;
-    GetUsableBodyParts(instanceUID, usableParts);
-    return (usableParts.Num() > 0) ? usableParts[0] : EBodyPart::EBP_None;
+	TArray<EBodyPart> usableParts;
+	GetUsableBodyParts(instanceUID, usableParts);
+	return (usableParts.Num() > 0) ? usableParts[0] : EBodyPart::EBP_None;
 }
 
 float UInventoryComponent::GetItemCooldown(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return 0.f;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return 0.f;
 
-    FItemData data;
-    return GetItemData(items[idx].itemId, data) ? data.cooldown : 0.f;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	return data ? data->cooldown : 0.f;
 }
 
 int32 UInventoryComponent::GetItemConditionCode(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return 0;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return 0;
 
-    FItemData data;
-    return GetItemData(items[idx].itemId, data) ? data.conditionCode : 0;
+	const FItemData* data = FindItemData(items[idx].itemId);
+	return data ? data->conditionCode : 0;
 }
 
 bool UInventoryComponent::IsRecoveryInstance(int64 instanceUID) const
 {
-    const int32 idx = FindInstanceIndex(instanceUID);
-    if (idx == INDEX_NONE)
-        return false;
+	const int32 idx = FindInstanceIndex(instanceUID);
+	if (idx == INDEX_NONE)
+		return false;
 
-    FItemData data;
-    return GetItemData(items[idx].itemId, data) && IsRecoveryData(data);
+	const FItemData* data = FindItemData(items[idx].itemId);
+	return data && IsRecoveryData(*data);
 }
 
 void UInventoryComponent::BroadcastAllQuickSlots()
 {
-    for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
-        OnQuickSlotChanged.Broadcast((EQuickSlot)i);
+	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
+		OnQuickSlotChanged.Broadcast((EQuickSlot)i);
 }
 
 int64 UInventoryComponent::FindFirstUnequippedUID(FName itemId) const
 {
-    for (const FItemInstance& inst : items)
-    {
-        if (!inst.bIsEquipped && inst.itemId == itemId)
-            return inst.instanceUID;
-    }
-    return 0;
+	for (const FItemInstance& inst : items)
+	{
+		if (!inst.bIsEquipped && inst.itemId == itemId)
+			return inst.instanceUID;
+	}
+	return 0;
 }
 
 void UInventoryComponent::PrintInventoryDebug() const
 {
-    if (!GEngine)
-        return;
+	if (!GEngine)
+		return;
 
-    GEngine->AddOnScreenDebugMessage(200, 6.f, FColor::White,
-        FString::Printf(TEXT("===== 인벤토리 (%dx%d) ====="), gridWidth, gridHeight));
+	GEngine->AddOnScreenDebugMessage(200, 6.f, FColor::White,
+		FString::Printf(TEXT("===== 인벤토리 (%dx%d) ====="), gridWidth, gridHeight));
 
-    int32 line = 0;
-    for (const FItemInstance& inst : items)
-    {
-        FItemData data;
-        if (!GetItemData(inst.itemId, data))
-            continue;
+	int32 line = 0;
+	for (const FItemInstance& inst : items)
+	{
+		const FItemData* data = FindItemData(inst.itemId);
+		if (!data)
+			continue;
 
-        const FString equipText = inst.bIsEquipped
-            ? FString::Printf(TEXT(" [장착 슬롯 %d]"), (int32)inst.equipSlot)
-            : FString::Printf(TEXT(" (%d,%d)%s"), inst.gridPosX, inst.gridPosY, inst.bIsRotated ? TEXT(" R") : TEXT(""));
+		const FString equipText = inst.bIsEquipped
+			? FString::Printf(TEXT(" [장착 슬롯 %d]"), (int32)inst.equipSlot)
+			: FString::Printf(TEXT(" (%d,%d)%s"), inst.gridPosX, inst.gridPosY, inst.bIsRotated ? TEXT(" R") : TEXT(""));
 
-        const FString durText = (data.maxDurability > 0.f)
-            ? FString::Printf(TEXT(" [내구도 %.0f/%.0f]"), inst.currentDurability, data.maxDurability)
-            : TEXT("");
+		const FString durText = (data->maxDurability > 0.f)
+			? FString::Printf(TEXT(" [내구도 %.0f/%.0f]"), inst.currentDurability, data->maxDurability)
+			: TEXT("");
 
-        GEngine->AddOnScreenDebugMessage(201 + line, 6.f, GetGradeColor(data.grade),
-            FString::Printf(TEXT("#%lld %s x%d%s%s"),
-                inst.instanceUID, *data.itemName.ToString(), inst.currentStackCount, *equipText, *durText));
-        ++line;
-    }
+		GEngine->AddOnScreenDebugMessage(201 + line, 6.f, GetGradeColor(data->grade),
+			FString::Printf(TEXT("#%lld %s x%d%s%s"),
+				inst.instanceUID, *data->itemName.ToString(), inst.currentStackCount, *equipText, *durText));
+		++line;
+	}
 
-    if (line == 0)
-        GEngine->AddOnScreenDebugMessage(201, 6.f, FColor::Silver, TEXT("(비어 있음)"));
+	if (line == 0)
+		GEngine->AddOnScreenDebugMessage(201, 6.f, FColor::Silver, TEXT("(비어 있음)"));
 }
 
 void UInventoryComponent::PrintEquippedDebug() const
 {
-    if (!GEngine)
-        return;
+	if (!GEngine)
+		return;
 
-    static const TCHAR* slotNames[] = {
-        TEXT("None"), TEXT("머리"), TEXT("가슴"), TEXT("왼팔"), TEXT("오른팔"),
-        TEXT("왼다리"), TEXT("오른다리"), TEXT("왼손"), TEXT("오른손") };
+	static const TCHAR* slotNames[] = {
+		TEXT("None"), TEXT("머리"), TEXT("가슴"), TEXT("왼팔"), TEXT("오른팔"),
+		TEXT("왼다리"), TEXT("오른다리"), TEXT("왼손"), TEXT("오른손") };
 
-    GEngine->AddOnScreenDebugMessage(300, 6.f, FColor::Cyan,
-        FString::Printf(TEXT("===== 장착 현황 (ATK+%.0f / LimbHP+%.0f) ====="), totalAttackBonus, totalLimbHPBonus));
+	GEngine->AddOnScreenDebugMessage(300, 6.f, FColor::Cyan,
+		FString::Printf(TEXT("===== 장착 현황 (ATK+%.0f / LimbHP+%.0f) ====="), totalAttackBonus, totalLimbHPBonus));
 
-    int32 line = 0;
-    for (const FItemInstance& inst : items)
-    {
-        if (!inst.bIsEquipped)
-            continue;
+	int32 line = 0;
+	for (const FItemInstance& inst : items)
+	{
+		if (!inst.bIsEquipped)
+			continue;
 
-        FItemData data;
-        if (!GetItemData(inst.itemId, data))
-            continue;
+		const FItemData* data = FindItemData(inst.itemId);
+		if (!data)
+			continue;
 
-        const int32 s = (int32)inst.equipSlot;
-        const FString name = (s >= 0 && s <= 8) ? slotNames[s] : TEXT("?");
-        GEngine->AddOnScreenDebugMessage(301 + line, 6.f, GetGradeColor(data.grade),
-            FString::Printf(TEXT("%s : %s"), *name, *data.itemName.ToString()));
-        ++line;
-    }
+		const int32 s = (int32)inst.equipSlot;
+		const FString name = (s >= 0 && s <= 8) ? slotNames[s] : TEXT("?");
+		GEngine->AddOnScreenDebugMessage(301 + line, 6.f, GetGradeColor(data->grade),
+			FString::Printf(TEXT("%s : %s"), *name, *data->itemName.ToString()));
+		++line;
+	}
 
-    if (line == 0)
-        GEngine->AddOnScreenDebugMessage(301, 6.f, FColor::Silver, TEXT("(장착 없음)"));
+	if (line == 0)
+		GEngine->AddOnScreenDebugMessage(301, 6.f, FColor::Silver, TEXT("(장착 없음)"));
 }
 
 void UInventoryComponent::PrintGridDebug() const
 {
-    UE_LOG(LogWindless, Warning, TEXT("===== 그리드 점유 맵 (%dx%d) ====="), gridWidth, gridHeight);
+	UE_LOG(LogWindless, Warning, TEXT("===== 그리드 점유 맵 (%dx%d) ====="), gridWidth, gridHeight);
 
-    FString header = TEXT("    ");
-    for (int32 x = 0; x < gridWidth; ++x)
-        header += FString::Printf(TEXT("%2d"), x);
-    UE_LOG(LogWindless, Warning, TEXT("%s"), *header);
+	FString header = TEXT("    ");
+	for (int32 x = 0; x < gridWidth; ++x)
+		header += FString::Printf(TEXT("%2d"), x);
+	UE_LOG(LogWindless, Warning, TEXT("%s"), *header);
 
-    int32 used = 0;
-    for (int32 y = 0; y < gridHeight; ++y)
-    {
-        FString row = FString::Printf(TEXT("Y%d |"), y);
-        for (int32 x = 0; x < gridWidth; ++x)
-        {
+	int32 used = 0;
+	for (int32 y = 0; y < gridHeight; ++y)
+	{
+		FString row = FString::Printf(TEXT("Y%d |"), y);
+		for (int32 x = 0; x < gridWidth; ++x)
+		{
 			const bool bOccupied = grid.IsOccupied(x, y);
-            row += bOccupied ? TEXT(" #") : TEXT(" .");
-            used += bOccupied ? 1 : 0;
-        }
-        UE_LOG(LogWindless, Warning, TEXT("%s"), *row);
-    }
+			row += bOccupied ? TEXT(" #") : TEXT(" .");
+			used += bOccupied ? 1 : 0;
+		}
+		UE_LOG(LogWindless, Warning, TEXT("%s"), *row);
+	}
 
 	UE_LOG(LogWindless, Warning, TEXT("점유 %d / 전체 %d 칸"), used, grid.Num());
 }
 
 void UInventoryComponent::PrintCarryLimitDebug() const
 {
-    UE_LOG(LogWindless, Warning, TEXT("===== 소지 개수 제한 현황 (기본 한도: %d) ====="), defaultInjuryCureCarryLimit);
+	UE_LOG(LogWindless, Warning, TEXT("===== 소지 개수 제한 현황 (기본 한도: %d) ====="), defaultInjuryCureCarryLimit);
 
-    TSet<FName> printed;
-    for (const FItemInstance& inst : items)
-    {
-        if (printed.Contains(inst.itemId))
-            continue;
+	TSet<FName> printed;
+	for (const FItemInstance& inst : items)
+	{
+		if (printed.Contains(inst.itemId))
+			continue;
 
-        printed.Add(inst.itemId);
-        const int32 limit = GetCarryLimit(inst.itemId);
-        if (limit <= 0)
-            continue;
+		printed.Add(inst.itemId);
+		const int32 limit = GetCarryLimit(inst.itemId);
+		if (limit <= 0)
+			continue;
 
-        FItemData data;
-        if (!GetItemData(inst.itemId, data))
-            continue;
+		const FItemData* data = FindItemData(inst.itemId);
+		if (!data)
+			continue;
 
-        UE_LOG(LogWindless, Warning, TEXT("%s (%s) : %d / %d"), *data.itemName.ToString(), *inst.itemId.ToString(), GetItemTotalCount(inst.itemId), limit);
-    }
+		UE_LOG(LogWindless, Warning, TEXT("%s (%s) : %d / %d"), *data->itemName.ToString(), *inst.itemId.ToString(), GetItemTotalCount(inst.itemId), limit);
+	}
 }
 
 void UInventoryComponent::BeginPlay()
 {
 	Super::BeginPlay();
-    if (AActor* owner = GetOwner())
-    {
-        ownerAttributes = owner->FindComponentByClass<UAttributeComponent>();
-        ownerBodyParts = owner->FindComponentByClass<UBodyPartComponent>();
-    }
+	if (AActor* owner = GetOwner())
+	{
+		ownerAttributes = owner->FindComponentByClass<UAttributeComponent>();
+		ownerBodyParts = owner->FindComponentByClass<UBodyPartComponent>();
+	}
 
-    itemDatabase = UItemDatabaseSubsystem::Get(this);
-    ResetGridMap();
+	itemDatabase = UItemDatabaseSubsystem::Get(this);
+	ResetGridMap();
 }
 
 int64 UInventoryComponent::GenerateInstanceUID()
 {
-    return nextInstanceUID++;
+	return nextInstanceUID++;
 }
 
 void UInventoryComponent::ResetGridMap()
@@ -1708,55 +1693,55 @@ void UInventoryComponent::ResetGridMap()
 
 void UInventoryComponent::GetFootprint(const FItemData& data, bool bRotated, int32& outW, int32& outH) const
 {
-    if (bRotated)
-    {
-        outW = data.height;
-        outH = data.width;
-    }
-    else
-    {
-        outW = data.width;
-        outH = data.height;
-    }
+	if (bRotated)
+	{
+		outW = data.height;
+		outH = data.width;
+	}
+	else
+	{
+		outW = data.width;
+		outH = data.height;
+	}
 }
 
 void UInventoryComponent::OccupyForInstance(const FItemInstance& inst)
 {
-    if (!inst.IsOnGrid()) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
-        return;
+	if (!inst.IsOnGrid()) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
+		return;
 
-    FItemData data;
-    if (!GetItemData(inst.itemId, data))
-        return;
+	const FItemData* data = FindItemData(inst.itemId);
+	if (!data)
+		return;
 
-    int32 w, h;
-    GetFootprint(data, inst.bIsRotated, w, h);
+	int32 w, h;
+	GetFootprint(*data, inst.bIsRotated, w, h);
 	grid.Fill(inst.gridPosX, inst.gridPosY, w, h);
 }
 
 void UInventoryComponent::FreeForInstance(const FItemInstance& inst)
 {
-    if (!inst.IsOnGrid()) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
-        return;
+	if (!inst.IsOnGrid()) // 장착 슬롯 및 퀵슬롯 등록 아이템 무시
+		return;
 
-    FItemData data;
-    if (!GetItemData(inst.itemId, data))
-        return;
+	const FItemData* data = FindItemData(inst.itemId);
+	if (!data)
+		return;
 
-    int32 w, h;
-    GetFootprint(data, inst.bIsRotated, w, h);
+	int32 w, h;
+	GetFootprint(*data, inst.bIsRotated, w, h);
 	grid.Clear(inst.gridPosX, inst.gridPosY, w, h);
 }
 
 bool UInventoryComponent::TryAutoPlace(FItemInstance& inst)
 {
-	FItemData data;
-	if (!GetItemData(inst.itemId, data))
+	const FItemData* data = FindItemData(inst.itemId);
+	if (!data)
 		return false;
 
 	int32 x, y;
 	bool bRotated;
-	if (!grid.FindAutoPlacement(data.width, data.height, bAllowAutoRotate, x, y, bRotated))
+	if (!grid.FindAutoPlacement(data->width, data->height, bAllowAutoRotate, x, y, bRotated))
 		return false;
 
 	inst.gridPosX = x;
@@ -1764,29 +1749,29 @@ bool UInventoryComponent::TryAutoPlace(FItemInstance& inst)
 	inst.bIsRotated = bRotated;
 
 	int32 w, h;
-	GetFootprint(data, bRotated, w, h);
+	GetFootprint(*data, bRotated, w, h);
 	grid.Fill(x, y, w, h);
 	return true;
 }
 
 int32 UInventoryComponent::FindInstanceIndex(int64 instanceUID) const
 {
-    for (int32 i = 0; i < items.Num(); ++i)
-    {
-        if (items[i].instanceUID == instanceUID)
-            return i;
-    }
-    return INDEX_NONE;
+	for (int32 i = 0; i < items.Num(); ++i)
+	{
+		if (items[i].instanceUID == instanceUID)
+			return i;
+	}
+	return INDEX_NONE;
 }
 
 int32 UInventoryComponent::FindEquippedIndex(EEquipSlot slot) const
 {
-    for (int32 i = 0; i < items.Num(); ++i)
-    {
-        if (items[i].bIsEquipped && items[i].equipSlot == slot)
-            return i;
-    }
-    return INDEX_NONE;
+	for (int32 i = 0; i < items.Num(); ++i)
+	{
+		if (items[i].bIsEquipped && items[i].equipSlot == slot)
+			return i;
+	}
+	return INDEX_NONE;
 }
 
 int32 UInventoryComponent::FindInstanceAtCell(int32 x, int32 y) const
@@ -1794,25 +1779,25 @@ int32 UInventoryComponent::FindInstanceAtCell(int32 x, int32 y) const
 	if (!grid.IsInside(x, y))
 		return INDEX_NONE;
 
-    for (int32 i = 0; i < items.Num(); ++i)
-    {
+	for (int32 i = 0; i < items.Num(); ++i)
+	{
 		if (!items[i].IsOnGrid())
-            continue;
+			continue;
 
-        FItemData data;
-        if (!GetItemData(items[i].itemId, data))
-            continue;
+		const FItemData* data = FindItemData(items[i].itemId);
+		if (!data)
+			continue;
 
-        int32 w, h;
-        GetFootprint(data, items[i].bIsRotated, w, h);
+		int32 w, h;
+		GetFootprint(*data, items[i].bIsRotated, w, h);
 
-        const int32 sx = items[i].gridPosX;
-        const int32 sy = items[i].gridPosY;
+		const int32 sx = items[i].gridPosX;
+		const int32 sy = items[i].gridPosY;
 
-        if (x >= sx && x < sx + w && y >= sy && y < sy + h)
-            return i;
-    }
-    return INDEX_NONE;
+		if (x >= sx && x < sx + w && y >= sy && y < sy + h)
+			return i;
+	}
+	return INDEX_NONE;
 }
 
 void UInventoryComponent::CollectFillableStacks(FName itemId, TArray<int32>& outIndices, TArray<int32>& outCounts) const
@@ -1829,25 +1814,25 @@ void UInventoryComponent::CollectFillableStacks(FName itemId, TArray<int32>& out
 
 bool UInventoryComponent::IsEquipSlotChangeAllowed(EEquipSlot slot) const
 {
-    return !canChangeEquipSlot.IsBound() || canChangeEquipSlot.Execute(slot);
+	return !canChangeEquipSlot.IsBound() || canChangeEquipSlot.Execute(slot);
 }
 
 bool UInventoryComponent::ReleaseEquippedToGrid(EEquipSlot slot)
 {
-    const int32 idx = FindEquippedIndex(slot);
-    if (idx == INDEX_NONE)
-        return true;
+	const int32 idx = FindEquippedIndex(slot);
+	if (idx == INDEX_NONE)
+		return true;
 
-    items[idx].bIsEquipped = false;
-    items[idx].equipSlot = EEquipSlot::EES_None;
+	items[idx].bIsEquipped = false;
+	items[idx].equipSlot = EEquipSlot::EES_None;
 
-    if (!TryAutoPlace(items[idx])) // 공간이 없으면 원상 복구
-    {
-        items[idx].bIsEquipped = true;
-        items[idx].equipSlot = slot;
-        return false;
-    }
-    return true;
+	if (!TryAutoPlace(items[idx])) // 공간이 없으면 원상 복구
+	{
+		items[idx].bIsEquipped = true;
+		items[idx].equipSlot = slot;
+		return false;
+	}
+	return true;
 }
 
 bool UInventoryComponent::IsEquipSlotEmpty(EEquipSlot slot) const
@@ -1861,8 +1846,8 @@ WindlessEquip::EHandOccupant UInventoryComponent::GetHandOccupant(EEquipSlot slo
 	if (idx == INDEX_NONE)
 		return WindlessEquip::EHandOccupant::Empty;
 
-	FItemData data;
-	if (GetItemData(items[idx].itemId, data) && WindlessEquip::IsTwoHanded(data.equipSlot, data.weaponType))
+	const FItemData* data = FindItemData(items[idx].itemId);
+	if (data && WindlessEquip::IsTwoHanded(data->equipSlot, data->weaponType))
 		return WindlessEquip::EHandOccupant::TwoHanded;
 
 	return WindlessEquip::EHandOccupant::Normal;
@@ -1876,44 +1861,44 @@ bool UInventoryComponent::ApplyConsumableEffect(const FItemData& data, EBodyPart
 
 void UInventoryComponent::RecalculateEquipmentStats()
 {
-    totalAttackBonus = 0.f;
-    totalLimbHPBonus = 0.f;
+	totalAttackBonus = 0.f;
+	totalLimbHPBonus = 0.f;
 
-    TMap<EBodyPart, float> partBonus;
+	TMap<EBodyPart, float> partBonus;
 
-    for (const FItemInstance& item : items)
-    {
-        if (!item.bIsEquipped)
-            continue;
+	for (const FItemInstance& item : items)
+	{
+		if (!item.bIsEquipped)
+			continue;
 
-        FItemData data;
-        if (!GetItemData(item.itemId, data))
-            continue;
+		const FItemData* data = FindItemData(item.itemId);
+		if (!data)
+			continue;
 
-        if (data.maxDurability > 0.f && item.currentDurability <= 0.f)
-            continue;
+		if (data->maxDurability > 0.f && item.currentDurability <= 0.f)
+			continue;
 
 		if (!WindlessEquip::IsHandSlot(item.equipSlot))
-            totalAttackBonus += data.attackPowerBonus;
+			totalAttackBonus += data->attackPowerBonus;
 
-        totalLimbHPBonus += data.maxLimbHPBonus;
+		totalLimbHPBonus += data->maxLimbHPBonus;
 
-        const EBodyPart part = WindlessEquip::SlotToBodyPart(item.equipSlot);
-        if (part != EBodyPart::EBP_None)
-            partBonus.FindOrAdd(part) += data.maxLimbHPBonus;
-    }
+		const EBodyPart part = WindlessEquip::SlotToBodyPart(item.equipSlot);
+		if (part != EBodyPart::EBP_None)
+			partBonus.FindOrAdd(part) += data->maxLimbHPBonus;
+	}
 
-    if (ownerAttributes)
-        ownerAttributes->SetEquipmentAttackBonus(totalAttackBonus);
+	if (ownerAttributes)
+		ownerAttributes->SetEquipmentAttackBonus(totalAttackBonus);
 
-    if (ownerBodyParts)
-    {
-        for (int32 i = (int32)EBodyPart::EBP_Head; i <= (int32)EBodyPart::EBP_RightLeg; ++i)
-        {
-            const EBodyPart part = (EBodyPart)i;
-            ownerBodyParts->SetEquipmentMaxHealthBonus(part, partBonus.FindRef(part));
-        }
-    }
+	if (ownerBodyParts)
+	{
+		for (int32 i = (int32)EBodyPart::EBP_Head; i <= (int32)EBodyPart::EBP_RightLeg; ++i)
+		{
+			const EBodyPart part = (EBodyPart)i;
+			ownerBodyParts->SetEquipmentMaxHealthBonus(part, partBonus.FindRef(part));
+		}
+	}
 }
 
 FPartStatus UInventoryComponent::ReadPartStatus(EBodyPart part, const FItemData& data) const
@@ -1931,9 +1916,9 @@ FPartStatus UInventoryComponent::ReadPartStatus(EBodyPart part, const FItemData&
 
 bool UInventoryComponent::IsInjuryCureData(const FItemData& data)
 {
-    return data.category == EItemCategory::EIC_Consumable
-        && data.effectType == EItemEffect::EIE_CureInjury
-        && data.targetInjury != EInjuryType::EIT_None;
+	return data.category == EItemCategory::EIC_Consumable
+		&& data.effectType == EItemEffect::EIE_CureInjury
+		&& data.targetInjury != EInjuryType::EIT_None;
 }
 
 int32 UInventoryComponent::GetCarryLimitFromData(const FItemData& data) const
@@ -1943,109 +1928,109 @@ int32 UInventoryComponent::GetCarryLimitFromData(const FItemData& data) const
 
 void UInventoryComponent::NotifyCarryLimitBlocked(const FItemData& data, int32 addedCount) const
 {
-    const int32 limit = GetCarryLimitFromData(data);
-    const int32 current = GetItemTotalCount(data.itemId); // 획득 반영 후 호출되어야 정확한 수치
+	const int32 limit = GetCarryLimitFromData(data);
+	const int32 current = GetItemTotalCount(data.itemId);
 
-    const FString message = (addedCount > 0)
-        ? FString::Printf(TEXT("[소지 한도] %s %d개만 획득했습니다 (%d/%d)"), *data.itemName.ToString(), addedCount, current, limit)
-        : FString::Printf(TEXT("[소지 한도] %s 은(는) 최대 %d개까지만 소지할 수 있습니다 (%d/%d)"), *data.itemName.ToString(), limit, current, limit);
+	const FString message = (addedCount > 0)
+		? FString::Printf(TEXT("[소지 한도] %s %d개만 획득했습니다 (%d/%d)"), *data.itemName.ToString(), addedCount, current, limit)
+		: FString::Printf(TEXT("[소지 한도] %s 은(는) 최대 %d개까지만 소지할 수 있습니다 (%d/%d)"), *data.itemName.ToString(), limit, current, limit);
 
-    if (GEngine)
-        GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, message);
+	if (GEngine)
+		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, message);
 
-    UE_LOG(LogWindless, Log, TEXT("[소지 한도] %s : %d개 획득 (%d/%d)"), *data.itemId.ToString(), addedCount, current, limit);
+	UE_LOG(LogWindless, Log, TEXT("[소지 한도] %s : %d개 획득 (%d/%d)"), *data.itemId.ToString(), addedCount, current, limit);
 }
 
 int32 UInventoryComponent::FindQuickSlotIndex(EQuickSlot quickSlot) const
 {
-    if (quickSlot == EQuickSlot::EQS_None)
-        return INDEX_NONE;
+	if (quickSlot == EQuickSlot::EQS_None)
+		return INDEX_NONE;
 
-    for (int32 i = 0; i < items.Num(); ++i)
-    {
-        if (items[i].quickSlot == quickSlot)
-            return i;
-    }
-    return INDEX_NONE;
+	for (int32 i = 0; i < items.Num(); ++i)
+	{
+		if (items[i].quickSlot == quickSlot)
+			return i;
+	}
+	return INDEX_NONE;
 }
 
 bool UInventoryComponent::IsRecoveryData(const FItemData& data)
 {
-    return data.effectType == EItemEffect::EIE_HealHP;
+	return data.effectType == EItemEffect::EIE_HealHP;
 }
 
 bool UInventoryComponent::ReturnInstanceToGrid(FItemInstance inst)
 {
-    inst.quickSlot = EQuickSlot::EQS_None;
-    inst.bIsEquipped = false;
-    inst.equipSlot = EEquipSlot::EES_None;
+	inst.quickSlot = EQuickSlot::EQS_None;
+	inst.bIsEquipped = false;
+	inst.equipSlot = EEquipSlot::EES_None;
 
-    if (!TryAutoPlace(inst))
-        return false;
+	if (!TryAutoPlace(inst))
+		return false;
 
-    items.Add(inst);
-    return true;
+	items.Add(inst);
+	return true;
 }
 
 bool UInventoryComponent::ReturnInstanceToGridAt(FItemInstance inst, int32 x, int32 y, bool bRotated)
 {
-    FItemData data;
-    if (!GetItemData(inst.itemId, data))
-        return false;
+	const FItemData* data = FindItemData(inst.itemId);
+	if (!data)
+		return false;
 
-    int32 w, h;
-    GetFootprint(data, bRotated, w, h);
+	int32 w, h;
+	GetFootprint(*data, bRotated, w, h);
 
-    if (!grid.CanPlace(x, y, w, h))
-        return ReturnInstanceToGrid(inst);
+	if (!grid.CanPlace(x, y, w, h))
+		return ReturnInstanceToGrid(inst);
 
-    inst.quickSlot = EQuickSlot::EQS_None;
-    inst.bIsEquipped = false;
-    inst.equipSlot = EEquipSlot::EES_None;
-    inst.gridPosX = x;
-    inst.gridPosY = y;
-    inst.bIsRotated = bRotated;
+	inst.quickSlot = EQuickSlot::EQS_None;
+	inst.bIsEquipped = false;
+	inst.equipSlot = EEquipSlot::EES_None;
+	inst.gridPosX = x;
+	inst.gridPosY = y;
+	inst.bIsRotated = bRotated;
 
 	grid.Fill(x, y, w, h);
-    items.Add(inst);
-    return true;
+	items.Add(inst);
+	return true;
 }
 
 void UInventoryComponent::RefillRecoveryItem(int32 charges)
 {
-    int32 idx = FindQuickSlotIndex(EQuickSlot::EQS_Recovery);
-    if (idx == INDEX_NONE && AddItemById(recoveryItemId, 1))
-        idx = FindQuickSlotIndex(EQuickSlot::EQS_Recovery);
-    if (idx == INDEX_NONE)
-        return;
+	int32 idx = FindQuickSlotIndex(EQuickSlot::EQS_Recovery);
+	if (idx == INDEX_NONE && AddItemById(recoveryItemId, 1))
+		idx = FindQuickSlotIndex(EQuickSlot::EQS_Recovery);
+	if (idx == INDEX_NONE)
+		return;
 
-    items[idx].currentStackCount = FMath::Max(1, charges);
-    OnQuickSlotChanged.Broadcast(EQuickSlot::EQS_Recovery);
+	items[idx].currentStackCount = FMath::Max(1, charges);
+	OnQuickSlotChanged.Broadcast(EQuickSlot::EQS_Recovery);
 }
 
 void UInventoryComponent::TryAutoEquipRecoveryItem(FName itemId)
 {
-    const int32 slotIdx = FindQuickSlotIndex(EQuickSlot::EQS_Recovery);
+	const int32 slotIdx = FindQuickSlotIndex(EQuickSlot::EQS_Recovery);
 
-    /* 다른 회복 아이템이 이미 고정되어 있으면 유지 */
-    if (slotIdx != INDEX_NONE && items[slotIdx].itemId != itemId)
-        return;
+	/* 다른 회복 아이템이 이미 고정되어 있으면 유지 */
+	if (slotIdx != INDEX_NONE && items[slotIdx].itemId != itemId)
+		return;
 
-    const int32 maxEquip = GetMaxEquipCount(itemId);
-    if (slotIdx != INDEX_NONE && items[slotIdx].currentStackCount >= maxEquip)
-        return;
+	const int32 maxEquip = GetMaxEquipCount(itemId);
+	if (slotIdx != INDEX_NONE && items[slotIdx].currentStackCount >= maxEquip)
+		return;
 
-    /* 그리드에 남아 있는 동일 아이템의 UID를 먼저 확보 */
-    int64 targetUID = 0;
-    for (const FItemInstance& inst : items)
-    {
+	/* 그리드에 남아 있는 동일 아이템의 UID를 먼저 확보 */
+	int64 targetUID = 0;
+	for (const FItemInstance& inst : items)
+	{
 		if (inst.IsOnGrid() && inst.itemId == itemId)
-        {
-            targetUID = inst.instanceUID;
-            break;
-        }
-    }
+		{
+			targetUID = inst.instanceUID;
+			break;
+		}
+	}
 
-    if (targetUID != 0)
-        EquipToQuickSlot(targetUID, EQuickSlot::EQS_Recovery); // 배열이 변경되므로 순회 밖에서 호출
+	if (targetUID != 0)
+		EquipToQuickSlot(targetUID, EQuickSlot::EQS_Recovery); // 배열이 변경되므로 순회 밖에서 호출
 }

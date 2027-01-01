@@ -85,3 +85,11 @@ int32 WindlessStack::ResolveMaxEquipCount(int32 dataMaxEquipCount, int32 maxStac
 
 	return bStackable ? FMath::Max(1, maxStack) : 1;
 }
+
+int32 WindlessStack::QuickSlotEquipCount(int32 sourceCount, int32 maxEquip, bool bFromQuickSlot)
+{
+	if (bFromQuickSlot) // 퀵슬롯끼리 옮길 때는 전량 이동
+		return sourceCount;
+
+	return FMath::Clamp(sourceCount, 0, maxEquip);
+}

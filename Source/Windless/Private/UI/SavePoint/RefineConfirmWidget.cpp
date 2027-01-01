@@ -15,17 +15,16 @@ void URefineConfirmWidget::InitializeConfirm(UInventoryComponent* inventory, int
 		return;
 
 	const FItemInstance inst = inventory->FindInstance(instanceUID);
-	FItemData data;
-	inventory->GetItemData(inst.itemId, data);
+	const FItemData* data = inventory->FindItemData(inst.itemId);
 
 	const int32 value = refine->GetRefineValue(inventory, instanceUID);
 	const int32 count = FMath::Max(1, inst.currentStackCount);
 
-	if (messageText)
+	if (messageText && data)
 	{
 		messageText->SetText(FText::FromString(FString::Printf(
 			TEXT("%s x%d 을(를) 정제합니다.\n탈피석 %d 을(를) 얻습니다.\n되돌릴 수 없습니다."),
-			*data.itemName.ToString(), count, value)));
+			*data->itemName.ToString(), count, value)));
 	}
 
 	if (cancelButton)

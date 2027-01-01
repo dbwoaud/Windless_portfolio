@@ -51,8 +51,8 @@ WindlessItemSlot::FItemSlotView WindlessItemSlot::ReadView(const UInventoryCompo
 		return FItemSlotView();
 
 	const FItemInstance inst = inventory->FindInstance(uid);
-	FItemData data;
-	if (!inst.IsValid() || !inventory->GetItemData(inst.itemId, data))
+	const FItemData* data = inventory->FindItemData(inst.itemId);
+	if (!inst.IsValid() || !data)
 		return FItemSlotView();
 
 	FItemSlotSource source;
@@ -61,7 +61,7 @@ WindlessItemSlot::FItemSlotView WindlessItemSlot::ReadView(const UInventoryCompo
 	source.bRotated = inst.bIsRotated;
 	source.carryCount = inventory->GetItemTotalCount(inst.itemId);
 	source.carryLimit = inventory->GetCarryLimit(inst.itemId);
-	return MakeView(data, source);
+	return MakeView(*data, source);
 }
 
 void WindlessItemSlot::ApplyIcon(UUserWidget* owner, UImage* icon, const FItemSlotView& view)

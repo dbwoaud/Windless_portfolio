@@ -203,7 +203,6 @@ public:
 	bool IsItemRegistered(FName itemId) const; // 아이템 원본이 데이터베이스에 등록되어 있는지 확인하는 함수
 	
 	const FItemData* FindItemData(FName itemId) const; // 아이템 ID로 원본 데이터의 포인터를 반환하는 함수
-	bool GetItemData(FName itemId, FItemData& outData) const; // 아이템 ID로 아이템 원본 데이터를 반환하는 함수
 
 	UFUNCTION(BlueprintPure, Category = "Inventory|Query")
 	bool IsAmmoItem(FName itemId) const; // 탄약 아이템인지 확인하는 함수
@@ -376,6 +375,10 @@ private:
 	static bool IsRecoveryData(const FItemData& data); // 체력 회복 아이템인지 판별하는 함수
 	bool ReturnInstanceToGrid(FItemInstance inst); // 인스턴스를 인벤토리 그리드로 되돌리는 함수
 	bool ReturnInstanceToGridAt(FItemInstance inst, int32 x, int32 y, bool bRotated); // 지정 좌표 우선으로 되돌리는 함수
+	bool MergeIntoQuickSlot(int32 srcIdx, int32 dstIdx); // 퀵슬롯에 수량을 합치는 함수
+	bool ReplaceQuickSlot(int32 srcIdx, int32 dstIdx, EQuickSlot quickSlot); // 퀵슬롯을 교체하는 함수
+	bool ReleaseReplacedItem(int64 replacedUID, const FItemInstance& source, bool bSourceEmptied); // 교체된 아이템을 내보내는 함수
+	FItemInstance TakeFromInstance(int32 idx, int32 count); // 인스턴스에서 아이템을 가져오는 함수
 	void TryAutoEquipRecoveryItem(FName itemId); // 회복 아이템을 회복 슬롯에 자동 등록하는 함수
 
 public:

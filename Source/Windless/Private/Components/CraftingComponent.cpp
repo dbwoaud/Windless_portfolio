@@ -43,20 +43,18 @@ TArray<FCraftRecipeEntry> UCraftingComponent::GetRecipeEntries(ECraftCategory ca
 		}
 		else
 		{
-			FItemData resultData;
-			if (inventory->GetItemData(recipe.resultItemId, resultData))
+			const FItemData* resultData = inventory->FindItemData(recipe.resultItemId);
+			if (resultData)
 				entry.resultSummary = FText::FromString(FString::Printf(TEXT("%s x%d"),
-					*resultData.itemName.ToString(), recipe.resultCount));
+					*resultData->itemName.ToString(), recipe.resultCount));
 		}
 
 		// 재료 요약
 		TArray<FString> parts;
 		for (const FCraftIngredient& ing : recipe.ingredients)
 		{
-			FItemData ingData;
-			const FString name = inventory->GetItemData(ing.itemId, ingData)
-				? ingData.itemName.ToString()
-				: ing.itemId.ToString();
+			const FItemData* ingredientData = inventory->FindItemData(ing.itemId);
+			const FString name = ingredientData ? ingredientData->itemName.ToString() : ing.itemId.ToString();
 
 			parts.Add(FString::Printf(TEXT("%s %d/%d"), *name, inventory->GetRemovableCount(ing.itemId), ing.quantity));
 		}

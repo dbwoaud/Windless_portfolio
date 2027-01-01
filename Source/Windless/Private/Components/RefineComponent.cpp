@@ -18,11 +18,11 @@ bool URefineComponent::CanRefine(UInventoryComponent* inventory, int64 instanceU
 	if (inst.instanceUID == 0)
 		return false;
 
-	FItemData data;
-	if (!inventory->GetItemData(inst.itemId, data))
+	const FItemData* data = inventory->FindItemData(inst.itemId);
+	if (!data)
 		return false;
 
-	return data.bDroppable;
+	return data->bDroppable;
 }
 
 int32 URefineComponent::GetRefineValue(UInventoryComponent* inventory, int64 instanceUID, int32 quantity) const
@@ -32,12 +32,12 @@ int32 URefineComponent::GetRefineValue(UInventoryComponent* inventory, int64 ins
 
 	const FItemInstance inst = inventory->FindInstance(instanceUID);
 
-	FItemData data;
-	if (!inventory->GetItemData(inst.itemId, data))
+	const FItemData* data = inventory->FindItemData(inst.itemId);
+	if (!data)
 		return 0;
 
 	const int32 count = (quantity < 0) ? FMath::Max(1, inst.currentStackCount) : FMath::Clamp(quantity, 1, FMath::Max(1, inst.currentStackCount));
-	return GetRefineValueForGrade(data.grade) * count;
+	return GetRefineValueForGrade(data->grade) * count;
 }
 
 bool URefineComponent::Refine(UInventoryComponent* inventory, int64 instanceUID, int32 quantity)

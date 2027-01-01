@@ -65,7 +65,7 @@ private:
 
 
 	/* 검증 */
-	bool ValidateSlotCall(EQuickSlot quickSlot, int64& outUID, FItemData& outData) const; // 퀵슬롯 호출 검증을 수행하는 함수
+	bool ValidateSlotCall(EQuickSlot quickSlot, int64& outUID) const; // 퀵슬롯 호출 검증을 수행하는 함수
 	bool PassesUseCondition(const FItemData& data) const; // 사용 조건 검증값을 판정하는 함수
 
 

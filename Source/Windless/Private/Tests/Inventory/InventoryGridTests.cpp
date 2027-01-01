@@ -119,4 +119,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryGridPlacementsTest, "Windless.Invento
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryGridBackupTest, "Windless.Inventory.Grid.Backup",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	bool FInventoryGridBackupTest::RunTest(const FString& Parameters)
+{
+	FInventoryGrid grid;
+	grid.Init(3, 3);
+	grid.Fill(0, 0, 2, 1);
+
+	const FInventoryGrid backup = grid;
+	grid.Clear(0, 0, 2, 1);
+	grid.Fill(2, 2, 1, 1);
+	TestTrue(TEXT("복사본은 원본 변경에 영향받지 않음"), backup.IsOccupied(0, 0));
+
+	grid = backup;
+	TestTrue(TEXT("복원 후 점유 칸 복구"), grid.IsOccupied(0, 0) && grid.IsOccupied(1, 0));
+	TestFalse(TEXT("복원 후 나중에 채운 칸은 비어 있음"), grid.IsOccupied(2, 2));
+	TestEqual(TEXT("빈칸 수 복구"), grid.CountFree(), 7);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

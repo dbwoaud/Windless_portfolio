@@ -31,4 +31,5 @@ namespace WindlessStack
 	WINDLESS_API int32 StackSpace(int32 currentCount, int32 maxStack); // 스택 여유 수량을 반환하는 함수
 	WINDLESS_API bool CanSplit(int32 currentCount, int32 splitAmount, bool bStackable); // 스택을 나눌 수 있는지 확인하는 함수
 	WINDLESS_API int32 ResolveMaxEquipCount(int32 dataMaxEquipCount, int32 maxStack, bool bStackable); // 퀵슬롯에 장착할 수 있는 최대 수량을 결정하는 함수
+	WINDLESS_API int32 QuickSlotEquipCount(int32 sourceCount, int32 maxEquip, bool bFromQuickSlot); // 퀵슬롯에 장착할 수량을 결정하는 함수
 }

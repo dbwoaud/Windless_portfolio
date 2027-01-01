@@ -29,8 +29,8 @@ void UMyItemContextMenuWidget::SetupContextMenu(UInventoryWidget* inOwnerWidget,
 	}
 
 	const FItemInstance inst = owningInventory->FindInstance(targetUID);
-	FItemData data;
-	if (!inst.IsValid() || !owningInventory->GetItemData(inst.itemId, data))
+	const FItemData* data = owningInventory->FindItemData(inst.itemId);
+	if (!inst.IsValid() || !data)
 	{
 		CloseMenu();
 		return;
@@ -38,11 +38,11 @@ void UMyItemContextMenuWidget::SetupContextMenu(UInventoryWidget* inOwnerWidget,
 
 	if (headerText)
 	{
-		headerText->SetText(data.itemName);
-		headerText->SetColorAndOpacity(FSlateColor(FLinearColor(owningInventory->GetGradeColor(data.grade))));
+		headerText->SetText(data->itemName);
+		headerText->SetColorAndOpacity(FSlateColor(FLinearColor(owningInventory->GetGradeColor(data->grade))));
 	}
 
-	BuildActions(inst, data);
+	BuildActions(inst, *data);
 	PlaceMenuAtCursor();
 	SetKeyboardFocus();
 }
@@ -239,9 +239,9 @@ void UMyItemContextMenuWidget::HandleActionClicked(EItemContextAction action, EB
 
 		case EItemContextAction::EICA_Back:
 		{
-			FItemData data;
-			if (owningInventory->GetItemData(inst.itemId, data))
-				BuildActions(inst, data);
+			const FItemData* data = owningInventory->FindItemData(inst.itemId);
+			if (data)
+				BuildActions(inst, *data);
 			PlaceMenuAtCursor();
 			return;
 		}

@@ -74,8 +74,7 @@ void UQuickSlotComponent::HandleSlotPressed(EQuickSlot quickSlot)
 		return;
 
 	int64 uid = 0;
-	FItemData data;
-	if (!ValidateSlotCall(quickSlot, uid, data))
+	if (!ValidateSlotCall(quickSlot, uid))
 		return;
 
 	if (!inventory->RequiresBodyPartSelection(uid))
@@ -158,9 +157,9 @@ void UQuickSlotComponent::ForceCancel()
 
 void UQuickSlotComponent::NotifyItemUsed(FName itemId)
 {
-	FItemData data;
-	if (inventory && inventory->GetItemData(itemId, data) && data.cooldown > 0.f)
-		StartCooldown(itemId, data.cooldown);
+	const FItemData* data = inventory ? inventory->FindItemData(itemId) : nullptr;
+	if (data && data->cooldown > 0.f)
+		StartCooldown(itemId, data->cooldown);
 }
 
 float UQuickSlotComponent::GetCooldownRemaining(FName itemId) const
@@ -209,7 +208,7 @@ void UQuickSlotComponent::OnCancelInputTriggered()
 	HandleCancelInput();
 }
 
-bool UQuickSlotComponent::ValidateSlotCall(EQuickSlot quickSlot, int64& outUID, FItemData& outData) const
+bool UQuickSlotComponent::ValidateSlotCall(EQuickSlot quickSlot, int64& outUID) const
 {
 	if (!inventory)
 		return false;
@@ -219,16 +218,8 @@ bool UQuickSlotComponent::ValidateSlotCall(EQuickSlot quickSlot, int64& outUID, 
 		return false;
 
 	const FItemInstance inst = inventory->FindInstance(outUID);
-	if (!inventory->GetItemData(inst.itemId, outData))
-		return false;
-
-	if (GetCooldownRemaining(outData.itemId) > 0.f)
-		return false;
-
-	if (!PassesUseCondition(outData))
-		return false;
-
-	return true;
+	const FItemData* data = inventory->FindItemData(inst.itemId);
+	return data && GetCooldownRemaining(data->itemId) <= 0.f && PassesUseCondition(*data);
 }
 
 bool UQuickSlotComponent::PassesUseCondition(const FItemData& data) const
@@ -300,8 +291,7 @@ void UQuickSlotComponent::CloseRadial()
 void UQuickSlotComponent::SwapPendingItem(EQuickSlot quickSlot)
 {
 	int64 uid = 0;
-	FItemData data;
-	if (!ValidateSlotCall(quickSlot, uid, data))
+	if (!ValidateSlotCall(quickSlot, uid))
 		return;
 
 	if (!inventory->RequiresBodyPartSelection(uid))
@@ -410,8 +400,7 @@ void UQuickSlotComponent::ConfirmUse()
 void UQuickSlotComponent::UseWithPart(EQuickSlot quickSlot, EBodyPart part)
 {
 	int64 uid = 0;
-	FItemData data;
-	if (!ValidateSlotCall(quickSlot, uid, data))
+	if (!ValidateSlotCall(quickSlot, uid))
 		return;
 
 	if (!character)

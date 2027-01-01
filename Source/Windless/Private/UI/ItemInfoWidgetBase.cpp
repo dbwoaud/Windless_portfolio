@@ -15,15 +15,15 @@ void UItemInfoWidgetBase::SetupInfo(UInventoryWidget* inOwnerWidget, UInventoryC
 
 void UItemInfoWidgetBase::RefreshInfo()
 {
-	FItemData data;
 	WindlessItemInfo::FItemInfoSource source;
-	if (!ReadTargetItem(data, source))
+	const FItemData* data = ReadTargetItem(source);
+	if (!data)
 	{
 		HandleInvalidTarget();
 		return;
 	}
 
-	ApplyItemInfo(WindlessItemInfo::MakeView(data, source));
+	ApplyItemInfo(WindlessItemInfo::MakeView(*data, source));
 }
 
 void UItemInfoWidgetBase::ApplyItemInfo(const WindlessItemInfo::FItemInfoView& view)
@@ -46,19 +46,20 @@ void UItemInfoWidgetBase::HandleInvalidTarget()
 	RemoveFromParent();
 }
 
-bool UItemInfoWidgetBase::ReadTargetItem(FItemData& outData, WindlessItemInfo::FItemInfoSource& outSource) const
+const FItemData* UItemInfoWidgetBase::ReadTargetItem(WindlessItemInfo::FItemInfoSource& outSource) const
 {
 	if (!owningInventory)
-		return false;
+		return nullptr;
 
 	const FItemInstance inst = owningInventory->FindInstance(targetUID);
-	if (!inst.IsValid() || !owningInventory->GetItemData(inst.itemId, outData))
-		return false;
+	const FItemData* data = owningInventory->FindItemData(inst.itemId);
+	if (!inst.IsValid() || !data)
+		return nullptr;
 
 	outSource.durability = inst.currentDurability;
 	outSource.stackCount = inst.currentStackCount;
 	outSource.castTime = owningInventory->GetItemCastTime(targetUID);
 	outSource.carryCount = owningInventory->GetItemTotalCount(inst.itemId);
 	outSource.carryLimit = owningInventory->GetCarryLimit(inst.itemId);
-	return true;
+	return data;
 }

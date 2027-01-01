@@ -176,15 +176,15 @@ bool UEquipmentSlotWidget::NativeOnDragOver(const FGeometry& InGeometry, const F
 		owningInventoryWidget->HideAllPlacementHighlights();
 
 	const FItemInstance inst = owningInventory->FindInstance(op->instanceUID);
-	FItemData data;
+	const FItemData* data = owningInventory->FindItemData(inst.itemId);
 
-	if (owningInventory->GetItemData(inst.itemId, data))
+	if (data)
 	{
 		bool bCanAccept = false;
-		if (data.category == EItemCategory::EIC_Equipment)
-			bCanAccept = owningInventory->CanEquipToSlot(data.itemId, slotType);
+		if (data->category == EItemCategory::EIC_Equipment)
+			bCanAccept = owningInventory->CanEquipToSlot(data->itemId, slotType);
 
-		else if (data.category == EItemCategory::EIC_Consumable && data.effectType != EItemEffect::EIE_Ammo)
+		else if (data->category == EItemCategory::EIC_Consumable && data->effectType != EItemEffect::EIE_Ammo)
 			bCanAccept = (owningInventory->GetBodyPartForSlot(slotType) != EBodyPart::EBP_None);
 
 		SetSlotHighlight(bCanAccept);
@@ -238,17 +238,17 @@ bool UEquipmentSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
 	ClearSlotHighlight();
 
 	const FItemInstance inst = owningInventory->FindInstance(op->instanceUID);
-	FItemData data;
-	if (!owningInventory->GetItemData(inst.itemId, data))
+	const FItemData* data = owningInventory->FindItemData(inst.itemId);
+	if (!data)
 		return false;
 
-	if (data.category == EItemCategory::EIC_Equipment)
+	if (data->category == EItemCategory::EIC_Equipment)
 	{
 		owningInventory->EquipItem(op->instanceUID, slotType);
 		return true;
 	}
 
-	if (data.category == EItemCategory::EIC_Consumable && data.effectType != EItemEffect::EIE_Ammo)
+	if (data->category == EItemCategory::EIC_Consumable && data->effectType != EItemEffect::EIE_Ammo)
 	{
 		const EBodyPart part = owningInventory->GetBodyPartForSlot(slotType);
 		if (part != EBodyPart::EBP_None)

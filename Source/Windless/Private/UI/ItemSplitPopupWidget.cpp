@@ -25,8 +25,8 @@ void UItemSplitPopupWidget::SetupPopup(UInventoryWidget* inOwnerWidget, UInvento
 	}
 
 	const FItemInstance inst = owningInventory->FindInstance(targetUID);
-	FItemData data;
-	if (!inst.IsValid() || !owningInventory->GetItemData(inst.itemId, data))
+	const FItemData* data = owningInventory->FindItemData(inst.itemId);
+	if (!inst.IsValid() || !data)
 	{
 		ClosePopup();
 		return;
@@ -36,7 +36,7 @@ void UItemSplitPopupWidget::SetupPopup(UInventoryWidget* inOwnerWidget, UInvento
 	splitAmount = FMath::Max(1, inst.currentStackCount / 2);
 
 	if (headerText)
-		headerText->SetText(data.itemName);
+		headerText->SetText(data->itemName);
 
 	if (amountSlider)
 	{

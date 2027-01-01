@@ -109,16 +109,13 @@ UInventoryComponent* URepairComponent::GetOwnerInventory() const
 bool URepairComponent::ReadTool(const FItemInstance& inst, FRepairToolEntry& outEntry) const
 {
 	const UInventoryComponent* inventory = GetOwnerInventory();
-	FItemData data;
-	if (!inventory || inst.instanceUID == 0 || !inventory->GetItemData(inst.itemId, data))
-		return false;
-
-	if (data.effectType != EItemEffect::EIE_RepairTool)
+	const FItemData* data = inventory ? inventory->FindItemData(inst.itemId) : nullptr;
+	if (!data || inst.instanceUID == 0 || data->effectType != EItemEffect::EIE_RepairTool)
 		return false;
 
 	outEntry.instanceUID = inst.instanceUID;
-	outEntry.toolName = data.itemName;
-	outEntry.maxCharge = (data.maxDurability > 0.f) ? data.maxDurability : GetRepairToolMaxCharge(data.grade);
+	outEntry.toolName = data->itemName;
+	outEntry.maxCharge = (data->maxDurability > 0.f) ? data->maxDurability : GetRepairToolMaxCharge(data->grade);
 	outEntry.currentCharge = (inst.currentDurability < 0.f) ? outEntry.maxCharge : inst.currentDurability;
 	return true;
 }
@@ -126,15 +123,15 @@ bool URepairComponent::ReadTool(const FItemInstance& inst, FRepairToolEntry& out
 bool URepairComponent::ReadTarget(const FItemInstance& inst, FRepairTargetEntry& outEntry) const
 {
 	const UInventoryComponent* inventory = GetOwnerInventory();
-	FItemData data;
-	if (!inventory || inst.instanceUID == 0 || !inventory->GetItemData(inst.itemId, data) || data.maxDurability <= 0.f)
+	const FItemData* data = inventory ? inventory->FindItemData(inst.itemId) : nullptr;
+	if (!data || inst.instanceUID == 0 || data->maxDurability <= 0.f)
 		return false;
 
 	outEntry.instanceUID = inst.instanceUID;
 	outEntry.slot = inst.equipSlot;
-	outEntry.equipmentName = data.itemName;
-	outEntry.maxDurability = data.maxDurability;
-	outEntry.currentDurability = (inst.currentDurability < 0.f) ? data.maxDurability : inst.currentDurability;
+	outEntry.equipmentName = data->itemName;
+	outEntry.maxDurability = data->maxDurability;
+	outEntry.currentDurability = (inst.currentDurability < 0.f) ? data->maxDurability : inst.currentDurability;
 	outEntry.requiredCharge = FMath::Max(0.f, outEntry.maxDurability - outEntry.currentDurability);
 	outEntry.bBroken = (outEntry.currentDurability <= 0.f);
 	return true;

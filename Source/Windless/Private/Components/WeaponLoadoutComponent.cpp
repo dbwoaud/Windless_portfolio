@@ -79,11 +79,11 @@ void UWeaponLoadoutComponent::SyncHand(EEquipSlot slot)
 		return;
 
 	const FItemInstance instance = inventory->FindInstance(equippedUID);
-	FItemData data;
-	if (!inventory->GetItemData(instance.itemId, data))
+	const FItemData* data = inventory->FindItemData(instance.itemId);
+	if (!data)
 		return;
 
-	AWeapon* weapon = SpawnHandWeapon(data, slot);
+	AWeapon* weapon = SpawnHandWeapon(*data, slot);
 	if (!weapon)
 		return;
 
@@ -97,7 +97,7 @@ void UWeaponLoadoutComponent::SyncHand(EEquipSlot slot)
 
 	UE_LOG(LogWindless, Log, TEXT("[로드아웃] %s <- %s (%s, 가드수치 %.0f)"),
 		slot == EEquipSlot::EES_LeftHand ? TEXT("왼손") : TEXT("오른손"),
-		*data.itemId.ToString(), *UEnum::GetValueAsString(data.weaponType), data.guardValueBonus);
+		*data->itemId.ToString(), *UEnum::GetValueAsString(data->weaponType), data->guardValueBonus);
 }
 
 AWeapon* UWeaponLoadoutComponent::SpawnHandWeapon(const FItemData& data, EEquipSlot slot)

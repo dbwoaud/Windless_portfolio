@@ -68,19 +68,18 @@ void UItemSlotWidget::GetFootprint(int32& outW, int32& outH) const
 		return;
 
 	const FItemInstance inst = owningInventory->FindInstance(instanceUID);
-	FItemData data;
-	if (!owningInventory->GetItemData(inst.itemId, data))
-		return;
+	const FItemData* data = owningInventory->FindItemData(inst.itemId);
+	if (!data)
 
 	if (inst.bIsRotated)
 	{
-		outW = data.height;
-		outH = data.width;
+		outW = data->height;
+		outH = data->width;
 	}
 	else
 	{
-		outW = data.width;
-		outH = data.height;
+		outW = data->width;
+		outH = data->height;
 	}
 }
 
@@ -101,15 +100,15 @@ FReply UItemSlotWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyE
 	if (key == EKeys::F) // 마우스가 올라간 아이템을 장착
 	{
 		const FItemInstance inst = owningInventory->FindInstance(instanceUID);
-		FItemData data;
-		if (owningInventory->GetItemData(inst.itemId, data))
+		const FItemData* data = owningInventory->FindItemData(inst.itemId);
+		if (data)
 		{
-			if (data.category == EItemCategory::EIC_Equipment) // 장비 아이템 장착
+			if (data->category == EItemCategory::EIC_Equipment) // 장비 아이템 장착
 			{
 				owningInventory->EquipItem(instanceUID);
 				return FReply::Handled();
 			}
-			if (data.category == EItemCategory::EIC_Consumable) // 소모품 아이템 장착
+			if (data->category == EItemCategory::EIC_Consumable) // 소모품 아이템 장착
 			{
 				owningInventory->QuickEquipToQuickSlot(instanceUID);
 				return FReply::Handled();

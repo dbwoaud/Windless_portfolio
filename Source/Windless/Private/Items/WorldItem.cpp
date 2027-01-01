@@ -117,8 +117,8 @@ void AWorldItem::Interact_Implementation(AActor* interactor)
 
 FText AWorldItem::GetInteractionText_Implementation()
 {
-	FItemData data;
-	const FText displayName = LookupItemData(data) ? data.itemName : FText::FromName(itemId);
+	const FItemData* data = FindItemData();
+	const FText displayName = data ? data->itemName : FText::FromName(itemId);
 
 	const APawn* player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (const UInventoryComponent* inventory = player ? player->FindComponentByClass<UInventoryComponent>() : nullptr)
@@ -157,28 +157,18 @@ void AWorldItem::BeginPlay()
 		return;
 	}
 	ApplyPresentation();
-
-	FItemData data;
 }
 
-bool AWorldItem::LookupItemData(FItemData& outData) const
+const FItemData* AWorldItem::FindItemData() const
 {
-	if (itemId.IsNone())
-		return false;
-
 	const UItemDatabaseSubsystem* database = UItemDatabaseSubsystem::Get(this);
-	if (!database)
-		return false;
-
-	return database->GetItemData(itemId, outData);
+	return database ? database->FindItemData(itemId) : nullptr;
 }
 
 void AWorldItem::ApplyPresentation()
 {
-	FItemData data;
-	const bool bFound = LookupItemData(data);
-
-	const EItemGrade grade = bFound ? data.grade : EItemGrade::EIG_Common;
+	const FItemData* data = FindItemData();
+	const EItemGrade grade = data ? data->grade : EItemGrade::EIG_Common;
 	const FLinearColor gradeColor = FLinearColor::FromSRGBColor(GetItemGradeColor(grade));
 
 	if (itemCollision)
@@ -211,7 +201,7 @@ void AWorldItem::ApplyPresentation()
 	/* 필드 메시 */
 	if (itemMesh)
 	{
-		UStaticMesh* mesh = (bFound && !data.fieldMesh.IsNull()) ? data.fieldMesh.LoadSynchronous() : nullptr;
+		UStaticMesh* mesh = (data && !data->fieldMesh.IsNull()) ? data->fieldMesh.LoadSynchronous() : nullptr;
 		itemMesh->SetStaticMesh(mesh);
 		itemMesh->SetRelativeScale3D(FVector(presentationScale));
 		itemMesh->SetVisibility(bShowItemMesh && mesh != nullptr);

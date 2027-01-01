@@ -573,16 +573,15 @@ FReply UInventoryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 
 	if (key == EKeys::F && bPlayerItem) // 장착
 	{
-		FItemData data;
 		const FItemInstance inst = owningInventory->FindInstance(hoveredUID);
-		if (owningInventory->GetItemData(inst.itemId, data))
+		if (const FItemData* data = owningInventory->FindItemData(inst.itemId))
 		{
-			if (data.category == EItemCategory::EIC_Equipment) // 장비 아이템 장착
+			if (data->category == EItemCategory::EIC_Equipment) // 장비 아이템 장착
 			{
 				owningInventory->EquipItem(hoveredUID);
 				return FReply::Handled();
 			}
-			if (data.category == EItemCategory::EIC_Consumable) // 소모성 아이템 장착
+			if (data->category == EItemCategory::EIC_Consumable) // 소모성 아이템 장착
 			{
 				owningInventory->QuickEquipToQuickSlot(hoveredUID);
 				return FReply::Handled();

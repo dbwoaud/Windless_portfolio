@@ -51,7 +51,7 @@ protected:
 	/* UI 갱신 */
 	virtual void ApplyItemInfo(const WindlessItemInfo::FItemInfoView& view); // 공통 정보를 위젯에 적용하는 함수
 	virtual void HandleInvalidTarget(); // 대상 아이템이 유효하지 않을 때 실행되는 함수
-	bool ReadTargetItem(FItemData& outData, WindlessItemInfo::FItemInfoSource& outSource) const; // 대상 아이템의 원본 데이터와 현재 값을 읽는 함수
+	const FItemData* ReadTargetItem(WindlessItemInfo::FItemInfoSource& outSource) const; // 대상 아이템의 원본 데이터와 현재 값을 읽는 함수
 
 public:
 	/* 변수 getter 함수 */

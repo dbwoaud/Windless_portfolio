@@ -122,4 +122,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStackAcquirableTest, "Windless.Inventory.Stack
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStackQuickSlotTest, "Windless.Inventory.Stack.QuickSlotEquip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	bool FStackQuickSlotTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("한도보다 적으면 전량"), QuickSlotEquipCount(2, 5, false), 2);
+	TestEqual(TEXT("한도보다 많으면 한도까지"), QuickSlotEquipCount(8, 5, false), 5);
+	TestEqual(TEXT("한도 0이면 장착 안 함"), QuickSlotEquipCount(3, 0, false), 0);
+	TestEqual(TEXT("퀵슬롯끼리는 전량 이동"), QuickSlotEquipCount(8, 5, true), 8);
+	return true;
+}
+
+
 #endif // WITH_DEV_AUTOMATION_TESTS

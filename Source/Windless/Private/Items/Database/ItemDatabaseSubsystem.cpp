@@ -21,16 +21,6 @@ const FItemData* UItemDatabaseSubsystem::FindItemData(FName itemId) const
 	return itemId.IsNone() ? nullptr : itemDatabase.Find(itemId);
 }
 
-bool UItemDatabaseSubsystem::GetItemData(FName itemId, FItemData& outData) const
-{
-	const FItemData* data = FindItemData(itemId);
-	if (!data)
-		return false;
-
-	outData = *data;
-	return true;
-}
-
 bool UItemDatabaseSubsystem::HasItem(FName itemId) const
 {
 	return !itemId.IsNone() && itemDatabase.Contains(itemId);

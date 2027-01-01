@@ -1063,16 +1063,6 @@ const FItemData* UInventoryComponent::FindItemData(FName itemId) const
 	return database ? database->FindItemData(itemId) : nullptr;
 }
 
-bool UInventoryComponent::GetItemData(FName itemId, FItemData& outData) const
-{
-	const FItemData* data = FindItemData(itemId);
-	if (!data)
-		return false;
-
-	outData = *data;
-	return true;
-}
-
 bool UInventoryComponent::IsAmmoItem(FName itemId) const
 {
 	const FItemData* data = FindItemData(itemId);
@@ -1262,122 +1252,20 @@ bool UInventoryComponent::QuickTransferTo(UInventoryComponent* target, int64 ins
 
 bool UInventoryComponent::EquipToQuickSlot(int64 instanceUID, EQuickSlot quickSlot)
 {
-	int32 srcIdx = FindInstanceIndex(instanceUID);
+	const int32 srcIdx = FindInstanceIndex(instanceUID);
 	if (srcIdx == INDEX_NONE || items[srcIdx].bIsEquipped)
 		return false;
 
-	if (items[srcIdx].quickSlot == quickSlot) // 같은 슬롯이면 무시
+	const FName itemId = items[srcIdx].itemId;
+	const EQuickSlot fromSlot = items[srcIdx].quickSlot;
+	if (fromSlot == quickSlot || !CanAssignToQuickSlot(itemId, quickSlot))
 		return false;
-
-	const FItemData* data = FindItemData(items[srcIdx].itemId);
-	if (!data)
-		return false;
-
-	if (!CanAssignToQuickSlot(data->itemId, quickSlot))
-		return false;
-
-	const int32 maxEquip = GetMaxEquipCount(data->itemId);
-	if (maxEquip <= 0)
-		return false;
-
-	const EQuickSlot fromSlot = items[srcIdx].quickSlot; // 슬롯 간 이동 여부
-	const FItemInstance srcSnapshot = items[srcIdx];
-	const int32 equipCount = FMath::Min(srcSnapshot.currentStackCount, maxEquip);
-	const int32 remainCount = srcSnapshot.currentStackCount - equipCount;
 
 	const int32 dstIdx = FindQuickSlotIndex(quickSlot);
-
-	/* ID 일치 - 중첩 연산 */
-	if (dstIdx != INDEX_NONE && items[dstIdx].itemId == srcSnapshot.itemId)
-	{
-		const int32 space = maxEquip - items[dstIdx].currentStackCount;
-		if (space <= 0)
-			return false;
-
-		const int32 moved = FMath::Min(space, srcSnapshot.currentStackCount);
-		items[dstIdx].currentStackCount += moved;
-		RemoveInstance(instanceUID, moved); 
-
-		OnQuickSlotChanged.Broadcast(quickSlot);
-
-		if (fromSlot != EQuickSlot::EQS_None)
-			OnQuickSlotChanged.Broadcast(fromSlot);
-
-		return true;
-	}
-
-	/* 교체 대상 확보 */
-	FItemInstance replaced;
-	const bool bHasReplaced = (dstIdx != INDEX_NONE);
-	if (bHasReplaced)
-		replaced = items[dstIdx];
-
-	/* 원본을 그리드/슬롯에서 분리 */
-	if (remainCount > 0)
-		items[srcIdx].currentStackCount = remainCount;
-	else
-		RemoveInstanceAt(srcIdx);
-
-	srcIdx = INDEX_NONE;
-
-	/* 교체 대상을 인벤토리로 반환 */
-	if (bHasReplaced)
-	{
-		const int32 replacedIdx = FindQuickSlotIndex(quickSlot);
-		if (items.IsValidIndex(replacedIdx))
-			items.RemoveAt(replacedIdx);
-
-		bool bReturned = false;
-
-		/* 퀵슬롯 간 이동이면 출발 슬롯으로 맞교체 */
-		if (fromSlot != EQuickSlot::EQS_None && CanAssignToQuickSlot(replaced.itemId, fromSlot))
-		{
-			FItemInstance swapped = replaced;
-			swapped.quickSlot = fromSlot;
-			swapped.gridPosX = 0;
-			swapped.gridPosY = 0;
-			swapped.bIsRotated = false;
-			items.Add(swapped);
-			bReturned = true;
-		}
-		else
-		{
-			const bool bSwapInPlace = (remainCount == 0 && fromSlot == EQuickSlot::EQS_None);
-			bReturned = bSwapInPlace
-				? ReturnInstanceToGridAt(replaced, srcSnapshot.gridPosX, srcSnapshot.gridPosY, srcSnapshot.bIsRotated)
-				: ReturnInstanceToGrid(replaced);
-		}
-
-		if (!bReturned) 
-		{
-			items.Add(replaced);
-
-			if (remainCount > 0)
-			{
-				const int32 restoreIdx = FindInstanceIndex(instanceUID);
-				if (items.IsValidIndex(restoreIdx))
-					items[restoreIdx].currentStackCount = srcSnapshot.currentStackCount;
-			}
-			else
-				ReturnInstanceToGridAt(srcSnapshot, srcSnapshot.gridPosX, srcSnapshot.gridPosY, srcSnapshot.bIsRotated);
-
-			OnInventoryChanged.Broadcast();
-			return false;
-		}
-	}
-
-	/* 장착 인스턴스 생성 */
-	FItemInstance equipped = srcSnapshot;
-	equipped.instanceUID = (remainCount > 0) ? GenerateInstanceUID() : srcSnapshot.instanceUID;
-	equipped.currentStackCount = equipCount;
-	equipped.quickSlot = quickSlot;
-	equipped.bIsEquipped = false;
-	equipped.equipSlot = EEquipSlot::EES_None;
-	equipped.gridPosX = 0;
-	equipped.gridPosY = 0;
-	equipped.bIsRotated = false;
-
-	items.Add(equipped);
+	const bool bSameItem = dstIdx != INDEX_NONE && items[dstIdx].itemId == itemId;
+	const bool bChanged = bSameItem ? MergeIntoQuickSlot(srcIdx, dstIdx) : ReplaceQuickSlot(srcIdx, dstIdx, quickSlot);
+	if (!bChanged)
+		return false;
 
 	OnQuickSlotChanged.Broadcast(quickSlot);
 	if (fromSlot != EQuickSlot::EQS_None)
@@ -1994,6 +1882,85 @@ bool UInventoryComponent::ReturnInstanceToGridAt(FItemInstance inst, int32 x, in
 	grid.Fill(x, y, w, h);
 	items.Add(inst);
 	return true;
+}
+
+bool UInventoryComponent::MergeIntoQuickSlot(int32 srcIdx, int32 dstIdx)
+{
+	const int32 space = WindlessStack::StackSpace(items[dstIdx].currentStackCount, GetMaxEquipCount(items[dstIdx].itemId));
+	const int32 moved = FMath::Min(space, items[srcIdx].currentStackCount);
+	if (moved <= 0)
+		return false;
+
+	items[dstIdx].currentStackCount += moved;
+	TakeFromInstance(srcIdx, moved);
+	return true;
+}
+
+bool UInventoryComponent::ReplaceQuickSlot(int32 srcIdx, int32 dstIdx, EQuickSlot quickSlot)
+{
+	/* 실패 시 되돌릴 상태 */
+	const TArray<FItemInstance> itemsBackup = items;
+	const FInventoryGrid gridBackup = grid;
+
+	const FItemInstance source = items[srcIdx];
+	const int64 replacedUID = (dstIdx != INDEX_NONE) ? items[dstIdx].instanceUID : 0;
+
+	/* 장착할 수량 떼어 내기 */
+	const int32 equipCount = WindlessStack::QuickSlotEquipCount(source.currentStackCount, GetMaxEquipCount(source.itemId), !source.IsOnGrid());
+	FItemInstance equipped = TakeFromInstance(srcIdx, equipCount);
+
+	/* 기존 아이템 돌려놓기 */
+	const bool bSourceEmptied = (equipCount == source.currentStackCount);
+	if (replacedUID != 0 && !ReleaseReplacedItem(replacedUID, source, bSourceEmptied))
+	{
+		items = itemsBackup;
+		grid = gridBackup;
+		return false;
+	}
+
+	/* 장착 */
+	equipped.quickSlot = quickSlot;
+	equipped.gridPosX = 0;
+	equipped.gridPosY = 0;
+	equipped.bIsRotated = false;
+	items.Add(equipped);
+	return true;
+}
+
+bool UInventoryComponent::ReleaseReplacedItem(int64 replacedUID, const FItemInstance& source, bool bSourceEmptied)
+{
+	const int32 idx = FindInstanceIndex(replacedUID);
+	if (idx == INDEX_NONE)
+		return false;
+
+	if (!source.IsOnGrid() && CanAssignToQuickSlot(items[idx].itemId, source.quickSlot))
+	{
+		items[idx].quickSlot = source.quickSlot;
+		return true;
+	}
+
+	const FItemInstance replaced = items[idx];
+	items.RemoveAt(idx);
+
+	return (bSourceEmptied && source.IsOnGrid())
+		? ReturnInstanceToGridAt(replaced, source.gridPosX, source.gridPosY, source.bIsRotated)
+		: ReturnInstanceToGrid(replaced);
+}
+
+FItemInstance UInventoryComponent::TakeFromInstance(int32 idx, int32 count)
+{
+	FItemInstance taken = items[idx];
+	if (count < taken.currentStackCount)
+	{
+		items[idx].currentStackCount -= count;
+		taken.instanceUID = GenerateInstanceUID();
+		taken.currentStackCount = count;
+		return taken;
+	}
+
+	FreeForInstance(items[idx]);
+	items.RemoveAt(idx);
+	return taken;
 }
 
 void UInventoryComponent::RefillRecoveryItem(int32 charges)

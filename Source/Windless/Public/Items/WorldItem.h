@@ -65,7 +65,7 @@ protected:
 
 
 	/* 원본 데이터 */
-	bool LookupItemData(FItemData& outData) const; // 원본 데이터를 조회하는 함수
+	const FItemData* FindItemData() const; // 원본 데이터를 조회하는 함수
 
 
 	/* 연출 */

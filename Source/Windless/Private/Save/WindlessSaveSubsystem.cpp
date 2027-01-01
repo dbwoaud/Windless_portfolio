@@ -48,7 +48,7 @@ bool UWindlessSaveSubsystem::SaveGameData(AActor* player, FName savePointId, FVe
 	if (const USoulMarkerSubsystem* markers = GetSoulMarkerSubsystem(player))
 		markers->CollectRecord(save->soulMarker);
 
-	if (const UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(player->GetWorld())) // ★추가
+	if (const UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(player->GetWorld()))
 		worldItems->CollectRecord(save->worldItems);
 
 	if (!UGameplayStatics::SaveGameToSlot(save, saveSlotName, saveUserIndex))
@@ -103,7 +103,7 @@ bool UWindlessSaveSubsystem::ApplyToPlayer(AActor* player)
 	if (USoulMarkerSubsystem* markers = GetSoulMarkerSubsystem(player))
 		markers->ApplyRecord(loadedSave->soulMarker);
 
-	if (UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(player->GetWorld())) // ★추가
+	if (UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(player->GetWorld()))
 		worldItems->ApplyRecord(loadedSave->worldItems);
 
 	if (UPlayerSaveComponent* saveTarget = player->FindComponentByClass<UPlayerSaveComponent>())
@@ -155,7 +155,7 @@ bool UWindlessSaveSubsystem::DeleteSaveData()
 	if (USoulMarkerSubsystem* markers = GetSoulMarkerSubsystem(this))
 		markers->ResetProgress();
 
-	if (UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(GetWorld())) // ★추가
+	if (UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(GetWorld()))
 		worldItems->ResetProgress();
 
 	if (!HasSaveData())

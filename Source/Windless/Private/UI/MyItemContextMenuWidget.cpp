@@ -1,38 +1,26 @@
 ﻿#include "UI/MyItemContextMenuWidget.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/InventoryWidget.h"
-#include "Components/InventoryComponent.h"
-#include "Components/ItemCastComponent.h" 
+#include "Blueprint/SlateBlueprintLibrary.h"
+#include "Components/Border.h"
 #include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
+#include "Components/InventoryComponent.h"
+#include "Components/ItemCastComponent.h"
+#include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
-#include "Components/Border.h"
-#include "Components/TextBlock.h"
-#include "Blueprint/WidgetLayoutLibrary.h"
-#include "Blueprint/SlateBlueprintLibrary.h"
+#include "UI/InventoryWidget.h"
+#include "UI/PopupPlacement.h"
 
 #define LOCTEXT_NAMESPACE "MyItemContextMenu"
 
-void UMyItemContextMenuWidget::SetupContextMenu(UInventoryWidget* inOwnerWidget, UInventoryComponent* inInventory, int64 uid, EEquipSlot slot, const FVector2D& screenPos)
+void UMyItemContextMenuWidget::SetupContextMenu(EEquipSlot slot, const FVector2D& screenPos)
 {
-	owningInventoryWidget = inOwnerWidget;
-	owningInventory = inInventory;
-	targetUID = uid;
 	targetSlot = slot;
 	cursorScreenPos = screenPos;
 
-	if (!owningInventory)
+	const FItemData* data = FindTargetData();
+	if (!data)
 	{
-		CloseMenu();
-		return;
-	}
-
-	const FItemInstance inst = owningInventory->FindInstance(targetUID);
-	const FItemData* data = owningInventory->FindItemData(inst.itemId);
-	if (!inst.IsValid() || !data)
-	{
-		CloseMenu();
+		ClosePopup();
 		return;
 	}
 
@@ -42,9 +30,8 @@ void UMyItemContextMenuWidget::SetupContextMenu(UInventoryWidget* inOwnerWidget,
 		headerText->SetColorAndOpacity(FSlateColor(FLinearColor(owningInventory->GetGradeColor(data->grade))));
 	}
 
-	BuildActions(inst, *data);
+	BuildActions(owningInventory->FindInstance(targetUID), *data);
 	PlaceMenuAtCursor();
-	SetKeyboardFocus();
 }
 
 FText UMyItemContextMenuWidget::GetBodyPartDisplayName(EBodyPart part)
@@ -61,40 +48,9 @@ FText UMyItemContextMenuWidget::GetBodyPartDisplayName(EBodyPart part)
 	}
 }
 
-void UMyItemContextMenuWidget::CloseMenu()
+UWidget* UMyItemContextMenuWidget::GetPopupPanel() const
 {
-	ClearActions();
-	if (owningInventoryWidget)
-		owningInventoryWidget->CloseContextMenu();
-	else
-		RemoveFromParent();
-}
-
-void UMyItemContextMenuWidget::NativeConstruct()
-{
-	Super::NativeConstruct();
-	WindlessUI::StyleTree(this);
-	SetIsFocusable(true);
-}
-
-FReply UMyItemContextMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
-{
-	if (InKeyEvent.GetKey() == EKeys::Escape)
-	{
-		CloseMenu();
-		return FReply::Handled();
-	}
-
-	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
-}
-
-FReply UMyItemContextMenuWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
-{
-	if (menuBorder && menuBorder->GetCachedGeometry().IsUnderLocation(InMouseEvent.GetScreenSpacePosition()))
-		return FReply::Handled();
-
-	CloseMenu();
-	return FReply::Handled();
+	return menuBorder;
 }
 
 void UMyItemContextMenuWidget::ClearActions()
@@ -184,35 +140,17 @@ void UMyItemContextMenuWidget::AddActionButton(EItemContextAction action, const 
 
 void UMyItemContextMenuWidget::PlaceMenuAtCursor()
 {
-	if (!menuBorder)
-		return;
-
-	UCanvasPanelSlot* menuSlot = Cast<UCanvasPanelSlot>(menuBorder->Slot);
-	if (!menuSlot)
-		return;
-
-	menuBorder->ForceLayoutPrepass();
-	const FVector2D menuSize = menuBorder->GetDesiredSize();
 	FVector2D pixelPos = FVector2D::ZeroVector;
 	FVector2D viewportPos = FVector2D::ZeroVector;
 	USlateBlueprintLibrary::AbsoluteToViewport(this, cursorScreenPos, pixelPos, viewportPos);
-
-	const FVector2D viewportSize = UWidgetLayoutLibrary::GetViewportWidgetGeometry(this).GetLocalSize();
-
-	FVector2D finalPos = viewportPos;
-	finalPos.X = FMath::Clamp(finalPos.X, screenEdgePadding.X, FMath::Max(screenEdgePadding.X, viewportSize.X - menuSize.X - screenEdgePadding.X));
-	finalPos.Y = FMath::Clamp(finalPos.Y, screenEdgePadding.Y, FMath::Max(screenEdgePadding.Y, viewportSize.Y - menuSize.Y - screenEdgePadding.Y));
-
-	menuSlot->SetAutoSize(true);
-	menuSlot->SetAlignment(FVector2D::ZeroVector);
-	menuSlot->SetPosition(finalPos);
+	WindlessPopup::PlaceInViewport(menuBorder, viewportPos, screenEdgePadding);
 }
 
 void UMyItemContextMenuWidget::HandleActionClicked(EItemContextAction action, EBodyPart part)
 {
 	if (!owningInventory)
 	{
-		CloseMenu();
+		ClosePopup();
 		return;
 	}
 
@@ -220,55 +158,52 @@ void UMyItemContextMenuWidget::HandleActionClicked(EItemContextAction action, EB
 
 	switch (action)
 	{
-		case EItemContextAction::EICA_Equip:
-			owningInventory->EquipItem(targetUID);
-			break;
+	case EItemContextAction::EICA_Equip:
+		owningInventory->EquipItem(targetUID);
+		break;
 
-		case EItemContextAction::EICA_Unequip:
-			owningInventory->UnequipSlot(inst.bIsEquipped ? inst.equipSlot : targetSlot);
-			break;
+	case EItemContextAction::EICA_Unequip:
+		owningInventory->UnequipSlot(inst.bIsEquipped ? inst.equipSlot : targetSlot);
+		break;
 
-		case EItemContextAction::EICA_Use:
-			RequestItemCast(EBodyPart::EBP_None);
-			break;
+	case EItemContextAction::EICA_Use:
+		RequestItemCast(EBodyPart::EBP_None);
+		break;
 
-		case EItemContextAction::EICA_UsePartMenu:
-			BuildBodyPartActions();
-			PlaceMenuAtCursor();
-			return;
+	case EItemContextAction::EICA_UsePartMenu:
+		BuildBodyPartActions();
+		PlaceMenuAtCursor();
+		return;
 
-		case EItemContextAction::EICA_Back:
-		{
-			const FItemData* data = owningInventory->FindItemData(inst.itemId);
-			if (data)
-				BuildActions(inst, *data);
-			PlaceMenuAtCursor();
-			return;
-		}
+	case EItemContextAction::EICA_Back:
+		if (const FItemData* data = FindTargetData())
+			BuildActions(inst, *data);
+		PlaceMenuAtCursor();
+		return;
 
-		case EItemContextAction::EICA_UsePart:
-			RequestItemCast(part);
-			break;
+	case EItemContextAction::EICA_UsePart:
+		RequestItemCast(part);
+		break;
 
-		case EItemContextAction::EICA_Split:
-			if (owningInventoryWidget)
-				owningInventoryWidget->OpenSplitPopup(owningInventory, targetUID);
-			break;
+	case EItemContextAction::EICA_Split:
+		if (owningInventoryWidget)
+			owningInventoryWidget->OpenSplitPopup(owningInventory, targetUID);
+		break;
 
-		case EItemContextAction::EICA_Drop:
-			owningInventory->DropItem(targetUID);
-			break;
+	case EItemContextAction::EICA_Drop:
+		owningInventory->DropItem(targetUID);
+		break;
 
-		case EItemContextAction::EICA_Info:
-			if (owningInventoryWidget)
-				owningInventoryWidget->OpenInfoPopup(owningInventory, targetUID);
-			break;
+	case EItemContextAction::EICA_Info:
+		if (owningInventoryWidget)
+			owningInventoryWidget->OpenInfoPopup(owningInventory, targetUID);
+		break;
 
-		default:
-			break;
+	default:
+		break;
 	}
 
-	CloseMenu();
+	ClosePopup();
 }
 
 void UMyItemContextMenuWidget::RequestItemCast(EBodyPart part)

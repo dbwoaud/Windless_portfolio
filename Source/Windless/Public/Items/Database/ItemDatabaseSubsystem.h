@@ -16,7 +16,7 @@ public:
 
 
 	/* 조회 */
-	const FItemData* FindItemData(FName itemId) const; // 아이템 원본의 포인터를 반환하는 함
+	const FItemData* FindItemData(FName itemId) const; // 아이템 원본의 포인터를 반환하는 함수
 
 	UFUNCTION(BlueprintPure, Category = "Item|Database")
 	bool HasItem(FName itemId) const; // 아이템 원본이 존재하는지 확인하는 함수

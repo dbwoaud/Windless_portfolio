@@ -1,49 +1,28 @@
 ﻿#include "UI/ItemHoverInfoWidget.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/InventoryWidget.h"
-#include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
-#include "Components/Border.h"
-#include "Brushes/SlateNoResource.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
+#include "Brushes/SlateNoResource.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/TextBlock.h"
+#include "UI/ItemInfoText.h"
+#include "UI/PopupPlacement.h"
+#include "UI/WindlessUIStyle.h"
 
-void UItemHoverInfoWidget::UpdatePosition()
+bool UItemHoverInfoWidget::SetupInfo(const UInventoryComponent* inventory, int64 uid)
 {
-	if (!popupBorder)
-		return;
+	WindlessItemInfo::FItemInfoView view;
+	if (!WindlessItemInfo::ReadView(inventory, uid, view))
+		return false;
 
-	UCanvasPanelSlot* borderSlot = Cast<UCanvasPanelSlot>(popupBorder->Slot);
-	if (!borderSlot)
-		return;
-
-	if (bDocked)
-	{
-		popupBorder->SetBrush(FSlateNoResource()); // 설명 칸에 붙을 때는 팝업 틀을 그리지 않는다
-		popupBorder->SetPadding(FMargin(0.f));
-		borderSlot->SetAutoSize(true);
-		borderSlot->SetAlignment(FVector2D::ZeroVector);
-		borderSlot->SetPosition(FVector2D::ZeroVector);
-		return;
-	}
-
-	popupBorder->ForceLayoutPrepass();
-
-	const FVector2D popupSize = popupBorder->GetDesiredSize();
-	const FVector2D mousePos = UWidgetLayoutLibrary::GetMousePositionOnViewport(this);
-	const FVector2D viewportSize = UWidgetLayoutLibrary::GetViewportWidgetGeometry(this).GetLocalSize();
-
-	FVector2D finalPos = mousePos + cursorOffset;
-	finalPos.X = FMath::Clamp(finalPos.X, screenEdgePadding.X, FMath::Max(screenEdgePadding.X, viewportSize.X - popupSize.X - screenEdgePadding.X));
-	finalPos.Y = FMath::Clamp(finalPos.Y, screenEdgePadding.Y, FMath::Max(screenEdgePadding.Y, viewportSize.Y - popupSize.Y - screenEdgePadding.Y));
-
-	borderSlot->SetAutoSize(true);
-	borderSlot->SetAlignment(FVector2D::ZeroVector);
-	borderSlot->SetPosition(finalPos);
+	WindlessItemInfo::ApplyTexts(itemNameText, categoryText, statText, view);
+	UpdatePosition();
+	return true;
 }
 
 void UItemHoverInfoWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+
 	WindlessUI::StyleTree(this);
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 	SetIsFocusable(false);
@@ -58,10 +37,19 @@ void UItemHoverInfoWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		UpdatePosition();
 }
 
-void UItemHoverInfoWidget::HandleInvalidTarget()
+void UItemHoverInfoWidget::UpdatePosition()
 {
-	if (owningInventoryWidget)
-		owningInventoryWidget->CancelHoverInfo();
-	else
-		RemoveFromParent();
+	if (!popupBorder)
+		return;
+
+	if (bDocked)
+	{
+		popupBorder->SetBrush(FSlateNoResource());
+		popupBorder->SetPadding(FMargin(0.f));
+		WindlessPopup::PlaceOnCanvas(popupBorder, FVector2D::ZeroVector);
+		return;
+	}
+
+	const FVector2D mousePos = UWidgetLayoutLibrary::GetMousePositionOnViewport(this);
+	WindlessPopup::PlaceInViewport(popupBorder, mousePos + cursorOffset, screenEdgePadding);
 }

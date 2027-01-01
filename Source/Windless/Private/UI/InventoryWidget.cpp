@@ -26,6 +26,7 @@
 #include "UI/ItemSplitPopupWidget.h"
 #include "UI/ItemInfoPopupWidget.h" 
 #include "UI/ItemHoverInfoWidget.h"
+#include "UI/InventoryPopupWidget.h" 
 #include "UI/QuickSlot/ConsumableSlotWidget.h"
 #include "UI/ItemGridWidget.h"
 #include "UI/BodyPart/BodyPartSlotWidget.h"
@@ -228,101 +229,58 @@ void UInventoryWidget::SetStatText(int32 index, const FText& text)
 
 void UInventoryWidget::OpenContextMenu(UInventoryComponent* inventory, int64 uid, EEquipSlot slot, const FVector2D& screenPos)
 {
-	if (!inventory || !contextMenuClass || uid == 0)
-		return;
-
-	CloseAllPopups();
-
-	popupInventory = inventory;
-
-	contextMenu = CreateWidget<UMyItemContextMenuWidget>(GetOwningPlayer(), contextMenuClass);
-	if (!contextMenu)
-		return;
-
-	contextMenu->AddToViewport(popupZOrder);
-	contextMenu->SetupContextMenu(this, inventory, uid, slot, screenPos);
-}
-
-
-void UInventoryWidget::CloseContextMenu()
-{
-	if (!contextMenu)
-		return;
-
-	contextMenu->RemoveFromParent();
-	contextMenu = nullptr;
-
-	SetKeyboardFocus();
+	if (UMyItemContextMenuWidget* popup = Cast<UMyItemContextMenuWidget>(OpenPopup(contextMenuClass, inventory, uid)))
+		popup->SetupContextMenu(slot, screenPos);
 }
 
 void UInventoryWidget::OpenSplitPopup(UInventoryComponent* inventory, int64 uid, int32 targetX, int32 targetY, bool bRotated)
 {
-	if (!inventory || !splitPopupClass || uid == 0)
-		return;
-
-	CloseSplitPopup();
-
-	popupInventory = inventory;
-
-	splitPopup = CreateWidget<UItemSplitPopupWidget>(GetOwningPlayer(), splitPopupClass);
-	if (!splitPopup)
-		return;
-
-	splitPopup->AddToViewport(popupZOrder + 1);
-	splitPopup->SetupPopup(this, inventory, uid, targetX, targetY, bRotated);
-}
-
-void UInventoryWidget::CloseSplitPopup()
-{
-	if (!splitPopup)
-		return;
-
-	splitPopup->RemoveFromParent();
-	splitPopup = nullptr;
-
-	SetKeyboardFocus();
+	if (UItemSplitPopupWidget* popup = Cast<UItemSplitPopupWidget>(OpenPopup(splitPopupClass, inventory, uid)))
+		popup->SetupPopup(targetX, targetY, bRotated);
 }
 
 void UInventoryWidget::OpenInfoPopup(UInventoryComponent* inventory, int64 uid)
 {
-	if (!inventory || !infoPopupClass || uid == 0)
-		return;
-
-	CloseInfoPopup();
-
-	popupInventory = inventory;
-
-	infoPopup = CreateWidget<UItemInfoPopupWidget>(GetOwningPlayer(), infoPopupClass);
-	if (!infoPopup)
-		return;
-
-	infoPopup->AddToViewport(popupZOrder + 1);
-	infoPopup->SetupInfo(this, inventory, uid);
+	if (UItemInfoPopupWidget* popup = Cast<UItemInfoPopupWidget>(OpenPopup(infoPopupClass, inventory, uid)))
+		popup->SetupInfo();
 }
 
-void UInventoryWidget::CloseInfoPopup()
+UInventoryPopupWidget* UInventoryWidget::OpenPopup(TSubclassOf<UInventoryPopupWidget> popupClass, UInventoryComponent* inventory, int64 uid)
 {
-	if (!infoPopup)
+	if (!popupClass || !inventory || uid == 0)
+		return nullptr;
+
+	CloseAllPopups();
+
+	activePopup = CreateWidget<UInventoryPopupWidget>(GetOwningPlayer(), popupClass);
+	if (!activePopup)
+		return nullptr;
+
+	activePopup->SetTarget(this, inventory, uid);
+	activePopup->AddToViewport(popupZOrder);
+	activePopup->SetKeyboardFocus();
+	return activePopup;
+}
+
+void UInventoryWidget::ClosePopup(UInventoryPopupWidget* popup)
+{
+	if (!activePopup || activePopup != popup)
 		return;
 
-	infoPopup->RemoveFromParent();
-	infoPopup = nullptr;
-
+	activePopup->RemoveFromParent();
+	activePopup = nullptr;
 	SetKeyboardFocus();
 }
 
 void UInventoryWidget::CloseAllPopups()
 {
 	CancelHoverInfo();
-	CloseInfoPopup();
-	CloseSplitPopup();
-	CloseContextMenu();
-	popupInventory = nullptr;
+	ClosePopup(activePopup);
 }
 
 bool UInventoryWidget::IsAnyPopupOpen() const
 {
-	return contextMenu != nullptr || splitPopup != nullptr || infoPopup != nullptr;
+	return activePopup != nullptr;
 }
 
 void UInventoryWidget::SetHoveredItem(UInventoryComponent* inventory, int64 uid)
@@ -522,7 +480,6 @@ void UInventoryWidget::NativeConstruct()
 
 void UInventoryWidget::NativeDestruct()
 {
-	CancelHoverInfo();
 	CloseAllPopups();
 	SetBodyPartModeActive(false);
 
@@ -649,7 +606,9 @@ void UInventoryWidget::RefreshPendingFields()
 
 	CancelHoverInfo();
 	inventoryViewModel->FlushPendingFields();
-	ValidatePopupTargets();
+
+	if (activePopup && !activePopup->HasValidTarget())
+		ClosePopup(activePopup);
 }
 
 void UInventoryWidget::HandleConsumableDragEnded(UDragDropOperation* operation)
@@ -727,21 +686,6 @@ void UInventoryWidget::CollectBodyPartSlots()
 		});
 }
 
-void UInventoryWidget::ValidatePopupTargets()
-{
-	if (popupInventory)
-	{
-		if (contextMenu && !popupInventory->FindInstance(contextMenu->GetTargetUID()).IsValid())
-			CloseContextMenu();
-
-		if (splitPopup && !popupInventory->FindInstance(splitPopup->GetTargetUID()).IsValid())
-			CloseSplitPopup();
-
-		if (infoPopup && !popupInventory->FindInstance(infoPopup->GetTargetUID()).IsValid())
-			CloseInfoPopup();
-	}
-}
-
 void UInventoryWidget::ShowHoverInfo()
 {
 	if (!pendingHoverInventory || !hoverInfoClass || pendingHoverUID == 0 || IsAnyPopupOpen())
@@ -757,9 +701,9 @@ void UInventoryWidget::ShowHoverInfo()
 		return;
 
 	UBorder* detail = Cast<UBorder>(GetWidgetFromName(TEXT("WI_Detail")));
-	if (detail) // 가방 화면
+	if (detail)
 	{
-		hoverInfo->bDocked = true;
+		hoverInfo->SetDocked(true);
 		detail->SetContent(hoverInfo);
 
 		UTexture2D* detailTexture = WindlessItemSlot::ReadView(pendingHoverInventory, pendingHoverUID).icon;
@@ -775,8 +719,8 @@ void UInventoryWidget::ShowHoverInfo()
 	else
 		hoverInfo->AddToViewport(popupZOrder + 2);
 
-	hoverInfo->SetupInfo(this, pendingHoverInventory, pendingHoverUID);
-	hoverInfo->UpdatePosition();
+	if (!hoverInfo->SetupInfo(pendingHoverInventory, pendingHoverUID))
+		CancelHoverInfo();
 }
 
 void UInventoryWidget::CloseHoverInfo()

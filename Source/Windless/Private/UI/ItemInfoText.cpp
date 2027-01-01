@@ -1,4 +1,6 @@
 ﻿#include "UI/ItemInfoText.h"
+#include "Components/InventoryComponent.h"
+#include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
 #include "Items/StackRules.h"
 
@@ -93,4 +95,40 @@ WindlessItemInfo::FItemInfoView WindlessItemInfo::MakeView(const FItemData& data
 	view.gradeColor = FLinearColor(GetItemGradeColor(data.grade));
 	view.icon = data.icon;
 	return view;
+}
+
+bool WindlessItemInfo::ReadView(const UInventoryComponent* inventory, int64 uid, FItemInfoView& outView)
+{
+	if (!inventory)
+		return false;
+
+	const FItemInstance inst = inventory->FindInstance(uid);
+	const FItemData* data = inventory->FindItemData(inst.itemId);
+	if (!inst.IsValid() || !data)
+		return false;
+
+	FItemInfoSource source;
+	source.durability = inst.currentDurability;
+	source.stackCount = inst.currentStackCount;
+	source.castTime = inventory->GetItemCastTime(uid);
+	source.carryCount = inventory->GetItemTotalCount(inst.itemId);
+	source.carryLimit = inventory->GetCarryLimit(inst.itemId);
+
+	outView = MakeView(*data, source);
+	return true;
+}
+
+void WindlessItemInfo::ApplyTexts(UTextBlock* nameText, UTextBlock* categoryText, UTextBlock* statText, const FItemInfoView& view)
+{
+	if (nameText)
+	{
+		nameText->SetText(view.name);
+		nameText->SetColorAndOpacity(FSlateColor(view.gradeColor));
+	}
+
+	if (categoryText)
+		categoryText->SetText(view.category);
+
+	if (statText)
+		statText->SetText(view.stats);
 }

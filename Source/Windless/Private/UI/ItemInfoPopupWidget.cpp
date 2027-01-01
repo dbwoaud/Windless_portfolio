@@ -1,69 +1,45 @@
 ﻿#include "UI/ItemInfoPopupWidget.h"
-#include "Components/Image.h"
-#include "Components/TextBlock.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/InventoryWidget.h"
+#include "Components/Image.h"
+#include "Components/InventoryComponent.h"
+#include "Components/TextBlock.h"
 
-void UItemInfoPopupWidget::SetupInfo(UInventoryWidget* inOwnerWidget, UInventoryComponent* inInventory, int64 uid)
+void UItemInfoPopupWidget::SetupInfo()
 {
-	Super::SetupInfo(inOwnerWidget, inInventory, uid);
-	SetKeyboardFocus();
-}
+	WindlessItemInfo::FItemInfoView view;
+	if (!WindlessItemInfo::ReadView(owningInventory, targetUID, view))
+	{
+		ClosePopup();
+		return;
+	}
 
-void UItemInfoPopupWidget::ClosePopup()
-{
-	if (owningInventoryWidget)
-		owningInventoryWidget->CloseInfoPopup();
-	else
-		RemoveFromParent();
+	WindlessItemInfo::ApplyTexts(itemNameText, categoryText, statText, view);
+	ApplyDetails(view);
 }
 
 void UItemInfoPopupWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	WindlessUI::StyleTree(this);
-	SetIsFocusable(true);
 
 	if (closeButton)
-		closeButton->OnClicked.AddDynamic(this, &UItemInfoPopupWidget::HandleCloseClicked);
+		closeButton->OnClicked.AddDynamic(this, &UItemInfoPopupWidget::ClosePopup);
 }
 
-FReply UItemInfoPopupWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+UWidget* UItemInfoPopupWidget::GetPopupPanel() const
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape)
-	{
-		ClosePopup();
-		return FReply::Handled();
-	}
-
-	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	return popupBorder;
 }
 
-FReply UItemInfoPopupWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+void UItemInfoPopupWidget::ApplyDetails(const WindlessItemInfo::FItemInfoView& view)
 {
-	if (popupBorder && popupBorder->GetCachedGeometry().IsUnderLocation(InMouseEvent.GetScreenSpacePosition()))
-		return FReply::Handled();
-
-	ClosePopup();
-	return FReply::Handled();
-}
-
-void UItemInfoPopupWidget::ApplyItemInfo(const WindlessItemInfo::FItemInfoView& view)
-{
-	Super::ApplyItemInfo(view); // 이름 / 분류 / 스테이터스
-
 	/* 아이템 아이콘 */
 	if (iconImage)
 	{
 		if (view.icon)
-		{
 			iconImage->SetBrushFromTexture(view.icon);
-			iconImage->SetVisibility(ESlateVisibility::HitTestInvisible);
-		}
-		else
-			iconImage->SetVisibility(ESlateVisibility::Collapsed);
+
+		iconImage->SetVisibility(view.icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 
 	/* 아이콘 등급 테두리 */
@@ -79,14 +55,4 @@ void UItemInfoPopupWidget::ApplyItemInfo(const WindlessItemInfo::FItemInfoView& 
 		descriptionText->SetText(view.description);
 		descriptionText->SetVisibility(view.description.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
-}
-
-void UItemInfoPopupWidget::HandleInvalidTarget()
-{
-	ClosePopup();
-}
-
-void UItemInfoPopupWidget::HandleCloseClicked()
-{
-	ClosePopup();
 }

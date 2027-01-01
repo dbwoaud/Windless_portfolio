@@ -1,39 +1,25 @@
 ﻿#include "UI/ItemSplitPopupWidget.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/InventoryWidget.h"
-#include "Components/InventoryComponent.h"
-#include "Components/Button.h"
-#include "Components/TextBlock.h"
-#include "Components/Slider.h"
 #include "Components/Border.h"
-#include "Engine/Engine.h"
+#include "Components/Button.h"
+#include "Components/InventoryComponent.h"
+#include "Components/Slider.h"
+#include "Components/TextBlock.h"
 
-void UItemSplitPopupWidget::SetupPopup(UInventoryWidget* inOwnerWidget, UInventoryComponent* inInventory, int64 uid, int32 inTargetX, int32 inTargetY, bool bInRotated)
+void UItemSplitPopupWidget::SetupPopup(int32 inTargetX, int32 inTargetY, bool bInRotated)
 {
-	owningInventoryWidget = inOwnerWidget;
-	owningInventory = inInventory;
-	targetUID = uid;
-
 	targetX = inTargetX;
 	targetY = inTargetY;
 	bTargetRotated = bInRotated;
 
-	if (!owningInventory)
+	const FItemData* data = FindTargetData();
+	if (!data)
 	{
 		ClosePopup();
 		return;
 	}
 
-	const FItemInstance inst = owningInventory->FindInstance(targetUID);
-	const FItemData* data = owningInventory->FindItemData(inst.itemId);
-	if (!inst.IsValid() || !data)
-	{
-		ClosePopup();
-		return;
-	}
-
-	maxSplitAmount = FMath::Max(1, inst.currentStackCount - 1);
-	splitAmount = FMath::Max(1, inst.currentStackCount / 2);
+	const int32 stackCount = owningInventory->FindInstance(targetUID).currentStackCount;
+	maxSplitAmount = FMath::Max(1, stackCount - 1);
 
 	if (headerText)
 		headerText->SetText(data->itemName);
@@ -43,33 +29,21 @@ void UItemSplitPopupWidget::SetupPopup(UInventoryWidget* inOwnerWidget, UInvento
 		amountSlider->SetMinValue(1.f);
 		amountSlider->SetMaxValue(static_cast<float>(maxSplitAmount));
 		amountSlider->SetStepSize(1.f);
-		amountSlider->SetValue(static_cast<float>(splitAmount));
 	}
 
-	RefreshAmountText();
-	SetKeyboardFocus();
-}
-
-void UItemSplitPopupWidget::ClosePopup()
-{
-	if (owningInventoryWidget)
-		owningInventoryWidget->CloseSplitPopup();
-	else
-		RemoveFromParent();
+	SetSplitAmount(stackCount / 2);
 }
 
 void UItemSplitPopupWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	WindlessUI::StyleTree(this);
-	SetIsFocusable(true);
 
 	if (amountSlider)
 		amountSlider->OnValueChanged.AddDynamic(this, &UItemSplitPopupWidget::HandleSliderChanged);
 	if (confirmButton)
 		confirmButton->OnClicked.AddDynamic(this, &UItemSplitPopupWidget::HandleConfirmClicked);
 	if (cancelButton)
-		cancelButton->OnClicked.AddDynamic(this, &UItemSplitPopupWidget::HandleCancelClicked);
+		cancelButton->OnClicked.AddDynamic(this, &UItemSplitPopupWidget::ClosePopup);
 	if (minusButton)
 		minusButton->OnClicked.AddDynamic(this, &UItemSplitPopupWidget::HandleMinusClicked);
 	if (plusButton)
@@ -78,15 +52,7 @@ void UItemSplitPopupWidget::NativeConstruct()
 
 FReply UItemSplitPopupWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	const FKey key = InKeyEvent.GetKey();
-
-	if (key == EKeys::Escape)
-	{
-		ClosePopup();
-		return FReply::Handled();
-	}
-
-	if (key == EKeys::Enter)
+	if (InKeyEvent.GetKey() == EKeys::Enter)
 	{
 		HandleConfirmClicked();
 		return FReply::Handled();
@@ -95,13 +61,9 @@ FReply UItemSplitPopupWidget::NativeOnKeyDown(const FGeometry& InGeometry, const
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
-FReply UItemSplitPopupWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+UWidget* UItemSplitPopupWidget::GetPopupPanel() const
 {
-	if (popupBorder && popupBorder->GetCachedGeometry().IsUnderLocation(InMouseEvent.GetScreenSpacePosition()))
-		return FReply::Handled();
-
-	ClosePopup();
-	return FReply::Handled();
+	return popupBorder;
 }
 
 void UItemSplitPopupWidget::HandleSliderChanged(float value)
@@ -112,20 +74,12 @@ void UItemSplitPopupWidget::HandleSliderChanged(float value)
 
 void UItemSplitPopupWidget::HandleMinusClicked()
 {
-	splitAmount = FMath::Clamp(splitAmount - 1, 1, maxSplitAmount);
-	if (amountSlider)
-		amountSlider->SetValue(static_cast<float>(splitAmount));
-
-	RefreshAmountText();
+	SetSplitAmount(splitAmount - 1);
 }
 
 void UItemSplitPopupWidget::HandlePlusClicked()
 {
-	splitAmount = FMath::Clamp(splitAmount + 1, 1, maxSplitAmount);
-	if (amountSlider)
-		amountSlider->SetValue(static_cast<float>(splitAmount));
-
-	RefreshAmountText();
+	SetSplitAmount(splitAmount + 1);
 }
 
 void UItemSplitPopupWidget::HandleConfirmClicked()
@@ -143,20 +97,22 @@ void UItemSplitPopupWidget::HandleConfirmClicked()
 
 	if (!bCanSplit)
 		return;
-	
+
 	const bool bSucceeded = bPositioned
 		? owningInventory->SplitStack(targetUID, splitAmount, targetX, targetY, bTargetRotated)
 		: owningInventory->SplitStackAuto(targetUID, splitAmount);
 
-	if (!bSucceeded)
-		return;
-
-	ClosePopup();
+	if (bSucceeded)
+		ClosePopup();
 }
 
-void UItemSplitPopupWidget::HandleCancelClicked()
+void UItemSplitPopupWidget::SetSplitAmount(int32 amount)
 {
-	ClosePopup();
+	splitAmount = FMath::Clamp(amount, 1, maxSplitAmount);
+	if (amountSlider)
+		amountSlider->SetValue(static_cast<float>(splitAmount));
+
+	RefreshAmountText();
 }
 
 void UItemSplitPopupWidget::RefreshAmountText()

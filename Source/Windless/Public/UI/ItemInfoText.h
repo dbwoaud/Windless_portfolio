@@ -4,6 +4,8 @@
 #include "Items/ItemTypes.h"
 
 class UTexture2D;
+class UInventoryComponent;
+class UTextBlock;
 
 namespace WindlessItemInfo
 {
@@ -38,4 +40,9 @@ namespace WindlessItemInfo
 	WINDLESS_API FString MakeCategoryLine(const FItemData& data); // 분류, 등급, 크기 문구를 만드는 함수
 	WINDLESS_API TArray<FString> MakeStatLines(const FItemData& data, const FItemInfoSource& source); // 스테이터스 문구를 줄 단위로 만드는 함수
 	WINDLESS_API FItemInfoView MakeView(const FItemData& data, const FItemInfoSource& source); // 화면에 표시할 정보를 만드는 함수
+	WINDLESS_API bool ReadView(const UInventoryComponent* inventory, int64 uid, FItemInfoView& outView); // 인벤토리에서 아이템을 읽어 표시할 정보를 만드는 함수
+
+
+	/* 위젯 적용 */
+	WINDLESS_API void ApplyTexts(UTextBlock* nameText, UTextBlock* categoryText, UTextBlock* statText, const FItemInfoView& view); // 이름, 분류, 스테이터스 문구를 적용하는 함수
 }

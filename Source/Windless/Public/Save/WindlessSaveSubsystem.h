@@ -79,7 +79,7 @@ private:
 	/* 슬롯 설정 */
 	static const FString saveSlotName; // 세이브 슬롯 이름
 	static const int32 saveUserIndex = 0; // 세이브 사용자 인덱스
-	static const int32 currentSaveVersion = 7;
+	static const int32 currentSaveVersion = 7; // 현재 지원하는 세이브 버전
 
 
 	/* 버전 이전 / 유틸 */

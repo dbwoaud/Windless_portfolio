@@ -1,31 +1,49 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "UI/ItemInfoWidgetBase.h"
+#include "Blueprint/UserWidget.h"
 #include "ItemHoverInfoWidget.generated.h"
 
+class UBorder;
 class UCanvasPanel;
+class UTextBlock;
+class UInventoryComponent;
 
 UCLASS()
-class WINDLESS_API UItemHoverInfoWidget : public UItemInfoWidgetBase
+class WINDLESS_API UItemHoverInfoWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
 public:
-	/* 배치 */
-	bool bDocked = false; // 가방 화면의 설명 칸에 붙어 있는지 여부(커서를 따라가지 않고 바탕을 그리지 않는다)
-	void UpdatePosition(); // 커서 위치를 기준으로 팝업을 배치하는 함수
+	/* 초기화 함수 */
+	bool SetupInfo(const UInventoryComponent* inventory, int64 uid); // 아이템 정보를 설정하는 함수
+	void SetDocked(bool bInDocked) { bDocked = bInDocked; } // 가방 화면의 설명 칸에 붙일지 설정하는 함수
 
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
-	virtual void HandleInvalidTarget() override; // 대상 아이템이 유효하지 않을 때 실행되는 함수
+
+	/* 배치 */
+	void UpdatePosition(); // 커서 위치를 기준으로 팝업을 배치하는 함
+	bool bDocked = false; // 가방 화면의 설명 칸에 붙어 있는지 여부
 
 
 	/* 바인딩 위젯 */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCanvasPanel> rootCanvas; // 팝업 루트 캔버스
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> popupBorder; // 팝업 상자
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> itemNameText; // 아이템 이름
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> categoryText; // 카테고리/등급 문구
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> statText; // 스테이터스 문구
 
 
 	/* 설정값 */

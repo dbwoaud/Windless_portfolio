@@ -37,25 +37,20 @@ void USharedStorageSubsystem::CollectRecord(FStorageSaveRecord& outRecord)
 void USharedStorageSubsystem::ApplyRecord(const FStorageSaveRecord& record)
 {
 	currentGrade = record.grade;
-	EnsureHolder();
-	ApplyGradeToGrid();
 
 	if (UInventoryComponent* inventory = GetStorageInventory())
+	{
+		inventory->LoadFromRecord(FInventorySaveRecord());
+		ApplyGradeToGrid();
 		inventory->LoadFromRecord(record.inventory);
+	}
 
 	onStorageGradeChanged.Broadcast(currentGrade);
 }
 
 void USharedStorageSubsystem::ResetStorage()
 {
-	currentGrade = EStorageGrade::ESG_Small;
-
-	if (IsValid(holder))
-	{
-		holder->Destroy();
-		holder = nullptr;
-	}
-	EnsureHolder();
+	ApplyRecord(FStorageSaveRecord());
 }
 
 void USharedStorageSubsystem::PrintDebugInfo()
@@ -94,7 +89,6 @@ void USharedStorageSubsystem::EnsureHolder()
 		return;
 
 	FActorSpawnParameters params;
-	params.Name = TEXT("SharedStorageHolder");
 	params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	params.ObjectFlags |= RF_Transient;
 

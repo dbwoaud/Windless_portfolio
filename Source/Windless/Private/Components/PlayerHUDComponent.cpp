@@ -190,6 +190,7 @@ void UPlayerHUDComponent::RefreshQuickSlots()
 		const FItemInstance inst = inventory->FindInstance(uid);
 		const FItemData* data = inventory->FindItemData(inst.itemId);
 		if (!data)
+			continue;
 
 		quickSlotViewModel->SetContent(quickSlot, data->icon, inst.currentStackCount);
 	}

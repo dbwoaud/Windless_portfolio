@@ -1,5 +1,4 @@
 ﻿#include "Items/WorldItem.h"
-#include "Items/Database/ItemDatabaseSubsystem.h"
 #include "Components/InventoryComponent.h"
 #include "Components/InteractionSphereComponent.h"
 #include "Components/SphereComponent.h"
@@ -8,7 +7,10 @@
 #include "Components/PlayerInteractionComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "Items/WorldItemSubsystem.h"
+#include "Items/Database/ItemDatabaseSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
@@ -99,6 +101,7 @@ void AWorldItem::Interact_Implementation(AActor* interactor)
 	if (!bAll)
 	{
 		quantity -= addedCount;
+		RecordRemaining(quantity);
 		OnPickedUpBP();
 		UE_LOG(LogWindless, Log, TEXT("[월드 아이템] 부분 획득: %s %d개 획득 / %d개 잔류"),
 			*itemId.ToString(), addedCount, quantity);
@@ -106,6 +109,7 @@ void AWorldItem::Interact_Implementation(AActor* interactor)
 		return;
 	}
 
+	RecordRemaining(0);
 	UE_LOG(LogWindless, Log, TEXT("[월드 아이템] 획득 완료: %s x%d"), *itemId.ToString(), addedCount);
 
 	OnPickedUpBP();
@@ -150,13 +154,48 @@ void AWorldItem::InitializeItem(FName inItemId, int32 inQuantity, float inDurabi
 void AWorldItem::BeginPlay()
 {
 	Super::BeginPlay();
-	// 회복 아이템은 플레이어 귀속이라 필드에 놓이지 않는다 (사용자 2026-11-17)
 	if (itemId == GetDefault<UInventoryComponent>()->recoveryItemId)
 	{
 		Destroy();
 		return;
 	}
 	ApplyPresentation();
+
+	UWorldItemSubsystem* records = GetWorld()->GetSubsystem<UWorldItemSubsystem>();
+	if (!records || GetRecordKey().IsNone())
+		return;
+
+	placedQuantity = quantity;
+	records->onRecordApplied.AddUObject(this, &AWorldItem::RestoreRemaining);
+	RestoreRemaining();
+}
+
+FName AWorldItem::GetRecordKey() const
+{
+	const UWorld* world = GetWorld();
+	if (!world || !IsNetStartupActor())
+		return NAME_None;
+
+	return FName(*FString::Printf(TEXT("%s.%s"), *UWorld::RemovePIEPrefix(world->GetMapName()), *GetName()));
+}
+
+void AWorldItem::RecordRemaining(int32 remaining) const
+{
+	const UWorld* world = GetWorld();
+	if (UWorldItemSubsystem* records = world ? world->GetSubsystem<UWorldItemSubsystem>() : nullptr)
+		records->RecordRemaining(GetRecordKey(), remaining);
+}
+
+void AWorldItem::RestoreRemaining()
+{
+	const UWorld* world = GetWorld();
+	const UWorldItemSubsystem* records = world ? world->GetSubsystem<UWorldItemSubsystem>() : nullptr;
+	if (!records)
+		return;
+
+	quantity = records->GetRemaining(GetRecordKey(), placedQuantity);
+	if (quantity <= 0)
+		Destroy();
 }
 
 const FItemData* AWorldItem::FindItemData() const

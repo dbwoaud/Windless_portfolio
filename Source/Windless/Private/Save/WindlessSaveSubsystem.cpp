@@ -1,14 +1,15 @@
 ﻿#include "Save/WindlessSaveSubsystem.h"
 #include "Save/WindlessSaveGame.h"
 #include "Components/PlayerSaveComponent.h"
-#include "Windless/DebugMacro.h"
-#include "Kismet/GameplayStatics.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "Items/Storage/SharedStorageSubsystem.h"
+#include "Items/WorldItemSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 #include "Level/SavePointSubsystem.h"
 #include "Level/Landmarks/LandmarkSubsystem.h"
 #include "Level/SoulMarkerSubsystem.h"
-#include "Items/Storage/SharedStorageSubsystem.h"
+#include "Windless/DebugMacro.h"
 
 const FString UWindlessSaveSubsystem::saveSlotName = TEXT("WindlessSlot0");
 
@@ -46,6 +47,9 @@ bool UWindlessSaveSubsystem::SaveGameData(AActor* player, FName savePointId, FVe
 
 	if (const USoulMarkerSubsystem* markers = GetSoulMarkerSubsystem(player))
 		markers->CollectRecord(save->soulMarker);
+
+	if (const UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(player->GetWorld())) // ★추가
+		worldItems->CollectRecord(save->worldItems);
 
 	if (!UGameplayStatics::SaveGameToSlot(save, saveSlotName, saveUserIndex))
 		return false;
@@ -99,6 +103,9 @@ bool UWindlessSaveSubsystem::ApplyToPlayer(AActor* player)
 	if (USoulMarkerSubsystem* markers = GetSoulMarkerSubsystem(player))
 		markers->ApplyRecord(loadedSave->soulMarker);
 
+	if (UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(player->GetWorld())) // ★추가
+		worldItems->ApplyRecord(loadedSave->worldItems);
+
 	if (UPlayerSaveComponent* saveTarget = player->FindComponentByClass<UPlayerSaveComponent>())
 		saveTarget->ApplySaveData(loadedSave->inventory, loadedSave->stats);
 
@@ -147,6 +154,9 @@ bool UWindlessSaveSubsystem::DeleteSaveData()
 
 	if (USoulMarkerSubsystem* markers = GetSoulMarkerSubsystem(this))
 		markers->ResetProgress();
+
+	if (UWorldItemSubsystem* worldItems = UWorld::GetSubsystem<UWorldItemSubsystem>(GetWorld())) // ★추가
+		worldItems->ResetProgress();
 
 	if (!HasSaveData())
 		return false;

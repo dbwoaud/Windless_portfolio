@@ -70,6 +70,7 @@ void UItemSlotWidget::GetFootprint(int32& outW, int32& outH) const
 	const FItemInstance inst = owningInventory->FindInstance(instanceUID);
 	const FItemData* data = owningInventory->FindItemData(inst.itemId);
 	if (!data)
+		return;
 
 	if (inst.bIsRotated)
 	{

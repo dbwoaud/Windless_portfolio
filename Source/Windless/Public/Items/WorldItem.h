@@ -53,6 +53,14 @@ protected:
 	TObjectPtr<UInteractionSphereComponent> interactionSphere; // 아이템 상호작용 감지 컴포넌트
 
 
+	/* 획득 기록 */
+	FName GetRecordKey() const; // 배치된 아이템의 저장용 키를 반환하는 함수
+	void RecordRemaining(int32 remaining) const; // 남은 수량을 기록하는 함수
+	void RestoreRemaining(); // 기록된 남은 수량을 적용하는 함수
+
+	int32 placedQuantity = 1; // 레벨에 배치된 원래 수량
+
+
 	/* 아이템 정보 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "WorldItem|Item")
 	FName itemId = NAME_None; // 원본 아이템 ID

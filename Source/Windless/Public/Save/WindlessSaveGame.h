@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
 #include "Save/WindlessSaveTypes.h"
+#include "Items/WorldItemTypes.h"
 #include "Level/StorageTypes.h"
 #include "Level/Landmarks/LandmarkTypes.h"
 #include "Level/SoulMarkerTypes.h"
@@ -55,4 +56,7 @@ public:
 
 	UPROPERTY(SaveGame)
 	FSoulMarkerRecord soulMarker; // 손실 탈피석 정보 
+
+	UPROPERTY(SaveGame)
+	FWorldItemProgressRecord worldItems; // 배치 아이템 획득 기록
 };

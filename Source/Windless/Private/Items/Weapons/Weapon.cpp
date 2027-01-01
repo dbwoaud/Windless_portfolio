@@ -92,6 +92,13 @@ void AWeapon::PlayGuardSound()
 	}
 }
 
+void AWeapon::SetHitCollision(ECollisionEnabled::Type collisionEnabled)
+{
+	hitActors.Empty();
+	if (weaponBox)
+		weaponBox->SetCollisionEnabled(collisionEnabled);
+}
+
 void AWeapon::SetHitOverride(const FWeaponHitOverride& inHitOverride)
 {
 	hitOverride = inHitOverride;
@@ -222,11 +229,11 @@ void AWeapon::BoxTrace(FHitResult& boxHit)
 	const FVector end = boxTraceEnd->GetComponentLocation();
 
 	TArray<AActor*> actorsToIgnore;
-	actorsToIgnore.Add(this); // 박스 추적을 무시할 액터에 무기 자신을 추가
-	actorsToIgnore.Add(GetOwner()); // 박스 추적을 무시할 액터에 무기 소유자를 추가
+	actorsToIgnore.Add(this);
+	actorsToIgnore.Add(GetOwner());
 
-	for (AActor* actor : ignoreActors)
-		actorsToIgnore.AddUnique(actor); // 박스 추적을 무시할 액터에 사용자가 설정한 액터를 추가
+	for (AActor* actor : hitActors)
+		actorsToIgnore.AddUnique(actor);
 
 	UKismetSystemLibrary::BoxTraceSingle(
 		this,
@@ -240,7 +247,8 @@ void AWeapon::BoxTrace(FHitResult& boxHit)
 		bShowBoxDebug ? EDrawDebugTrace::ForDuration : EDrawDebugTrace::None,
 		boxHit,
 		true
-	);	
+	);
 
-	ignoreActors.AddUnique(boxHit.GetActor()); // 중복 타격을 방지하기 위해 타격 당한 액터를 추가
+	if (AActor* hitActor = boxHit.GetActor())
+		hitActors.AddUnique(hitActor);
 }

@@ -21,6 +21,7 @@ namespace WindlessEquip
 	WINDLESS_API EEquipSlot GetPairedSlot(EEquipSlot slot); // 좌우 짝 슬롯을 반환하는 함수
 	WINDLESS_API EEquipSlot GetLeftSlotOfPair(EEquipSlot slot); // 좌우 짝의 왼쪽 슬롯을 반환하는 함수
 	WINDLESS_API EBodyPart SlotToBodyPart(EEquipSlot slot); // 슬롯과 신체 부위를 연결하는 함수
+	WINDLESS_API FText GetSlotName(EEquipSlot slot); // 슬롯 이름을 반환하는 함수
 
 
 	/* 장착 판정 */

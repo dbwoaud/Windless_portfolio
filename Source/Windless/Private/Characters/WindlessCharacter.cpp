@@ -1395,14 +1395,11 @@ void AWindlessCharacter::GetUpStart()
 
 void AWindlessCharacter::SetWeaponCollisionEnabled(ECollisionEnabled::Type CollisionEnabled)
 {
-	if (aiSignals) 
+	if (aiSignals)
 		aiSignals->NotifyAttackActive(CollisionEnabled != ECollisionEnabled::NoCollision);
 
-	if (currentAttackWeapon && currentAttackWeapon->GetWeaponBox())
-	{
-		currentAttackWeapon->ignoreActors.Empty();
-		currentAttackWeapon->GetWeaponBox()->SetCollisionEnabled(CollisionEnabled);
-	}
+	if (currentAttackWeapon)
+		currentAttackWeapon->SetHitCollision(CollisionEnabled);
 }
 
 void AWindlessCharacter::EKeyPressed()

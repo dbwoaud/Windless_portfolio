@@ -1,12 +1,13 @@
 ﻿#include "Components/BodyPartComponent.h"
+#include "Characters/BodyPartText.h"
+#include "Characters/LevelUpTypes.h"
 #include "Components/AttributeComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Windless/DebugMacro.h"
+#include "Engine/Engine.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
-#include "Engine/Engine.h"
-#include "Characters/LevelUpTypes.h"
+#include "Windless/DebugMacro.h"
 
 UBodyPartComponent::UBodyPartComponent()
 {
@@ -561,21 +562,18 @@ void UBodyPartComponent::ApplyLevelToParts(int32 level)
 
 void UBodyPartComponent::PrintPartsDebug() const
 {
-    static const TCHAR* names[] = { TEXT("None"), TEXT("머리"), TEXT("가슴"),
-    TEXT("왼팔"), TEXT("오른팔"), TEXT("왼다리"), TEXT("오른다리") };
+	UE_LOG(LogWindless, Warning, TEXT("===== 부위 체력 ====="));
+	for (int32 i = (int32)EBodyPart::EBP_Head; i <= (int32)EBodyPart::EBP_RightLeg; ++i)
+	{
+		const FBodyPartState* s = bodyParts.Find((EBodyPart)i);
+		if (!s)
+			continue;
 
-    UE_LOG(LogWindless, Warning, TEXT("===== 부위 체력 ====="));
-    for (int32 i = (int32)EBodyPart::EBP_Head; i <= (int32)EBodyPart::EBP_RightLeg; ++i)
-    {
-        const FBodyPartState* s = bodyParts.Find((EBodyPart)i);
-        if (!s)
-            continue;
-
-        UE_LOG(LogWindless, Warning, TEXT("%-8s 현재 %6.1f / 최대 %6.1f (원본 %.0f, 장비 %+.0f)%s"),
-            names[i], s->health, s->maxHealth, s->baseMaxHealth,
-            s->maxHealth - s->baseMaxHealth,
-            s->bDisabled ? TEXT(" [파괴]") : TEXT(""));
-    }
+		UE_LOG(LogWindless, Warning, TEXT("%-8s 현재 %6.1f / 최대 %6.1f (원본 %.0f, 장비 %+.0f)%s"),
+			*WindlessBodyPart::GetDisplayName((EBodyPart)i).ToString(), s->health, s->maxHealth, s->baseMaxHealth,
+			s->maxHealth - s->baseMaxHealth,
+			s->bDisabled ? TEXT(" [파괴]") : TEXT(""));
+	}
 }
 
 void UBodyPartComponent::BroadcastAllParts()

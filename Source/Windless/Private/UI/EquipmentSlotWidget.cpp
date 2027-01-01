@@ -1,39 +1,32 @@
 ﻿#include "UI/EquipmentSlotWidget.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
-#include "Components/InventoryComponent.h"
-#include "Components/ItemCastComponent.h" 
 #include "Components/Image.h"
-#include "Components/TextBlock.h"
+#include "Components/InventoryComponent.h"
+#include "Components/ItemCastComponent.h"
 #include "Components/ProgressBar.h"
-#include "Components/SizeBox.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/ItemSlotView.h"
-#include "UI/InventoryWidget.h"
 #include "UI/ItemDragDrop.h"
+#include "UI/WindlessUIStyle.h"
 
 void UEquipmentSlotWidget::InitializeSlot(UInventoryComponent* inventory, UInventoryWidget* ownerWidget)
 {
-	owningInventory = inventory;
-	owningInventoryWidget = ownerWidget;
-	ClearSlotHighlight();
-	RefreshSlot();
+	WindlessUI::Bar(durabilityBar);
+	Super::InitializeSlot(inventory, ownerWidget);
 }
 
-void UEquipmentSlotWidget::RefreshSlot()
+int64 UEquipmentSlotWidget::GetItemUID() const
 {
-	if (!owningInventory)
-		return;
+	return owningInventory->GetEquippedInstanceUID(GetEquipSlot());
+}
 
-	const EEquipSlot sourceSlot = GetSourceSlot();
-	const bool bMirrored = (sourceSlot != slotType);
+EEquipSlot UEquipmentSlotWidget::GetEquipSlot() const
+{
+	return owningInventory->GetOccupyingSlot(slotType);
+}
+
+void UEquipmentSlotWidget::ApplyItem(const WindlessItemSlot::FItemSlotView& view)
+{
+	const bool bMirrored = (GetEquipSlot() != slotType);
 	const float displayOpacity = bMirrored ? 0.4f : 1.f;
 
-	WindlessItemSlot::FItemSlotView view = WindlessItemSlot::ReadView(owningInventory, owningInventory->GetEquippedInstanceUID(sourceSlot));
-	if (bMirrored)
-		view.bHasDurability = false;
-
-	/* 아이콘 */
-	WindlessItemSlot::ApplyIcon(this, icon, view);
 	if (icon)
 		icon->SetRenderOpacity(displayOpacity);
 
@@ -44,201 +37,38 @@ void UEquipmentSlotWidget::RefreshSlot()
 		gradeBorder->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.5f));
 		gradeBorder->SetRenderOpacity(displayOpacity);
 	}
-	if (emptyIcon)
-		emptyIcon->SetVisibility(view.bHasItem ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 
 	/* 내구도 */
-	WindlessItemSlot::ApplyDurability(durabilityBar, view);
+	WindlessItemSlot::ApplyDurability(durabilityBar, bMirrored ? WindlessItemSlot::FItemSlotView() : view);
 }
 
-FReply UEquipmentSlotWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+void UEquipmentSlotWidget::SetupDrag(UItemDragDrop* op)
 {
-	if (owningInventory && InKeyEvent.GetKey() == EKeys::F)
-	{
-		const EEquipSlot sourceSlot = GetSourceSlot();
-		if (owningInventory->GetEquippedInstanceUID(sourceSlot) != 0)
-		{
-			owningInventory->UnequipSlot(sourceSlot);
-			return FReply::Handled();
-		}
-	}
-
-	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
-}
-
-FReply UEquipmentSlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
-{
-	if (!owningInventory) 
-		return FReply::Handled();
-
-	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton) // 우클릭 시 팝업 출력
-	{
-		const EEquipSlot sourceSlot = GetSourceSlot();
-		const int64 uid = owningInventory->GetEquippedInstanceUID(sourceSlot);
-		if (uid == 0)
-			return FReply::Handled();
-
-		if (InMouseEvent.IsShiftDown())
-			return FReply::Handled();
-
-		if (owningInventoryWidget)
-			owningInventoryWidget->OpenContextMenu(owningInventory, uid, sourceSlot, InMouseEvent.GetScreenSpacePosition());
-
-		return FReply::Handled();
-	}
-
-	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton) // 좌클릭 시 드래그
-	{
-		if (owningInventory->GetEquippedInstanceUID(GetSourceSlot()) == 0)
-			return FReply::Unhandled();
-		return UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton).NativeReply;
-	}
-
-	return FReply::Unhandled();
-}
-
-void UEquipmentSlotWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
-{
-	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-
-	if (!owningInventory || !owningInventoryWidget)
-		return;
-
-	owningInventoryWidget->BeginHoverInfo(owningInventory, owningInventory->GetEquippedInstanceUID(GetSourceSlot()));
-}
-
-void UEquipmentSlotWidget::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
-{
-	Super::NativeOnMouseLeave(InMouseEvent);
-
-	if (owningInventoryWidget)
-		owningInventoryWidget->CancelHoverInfo();
-}
-
-void UEquipmentSlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
-{
-	if (!owningInventory)
-		return;
-
-	const EEquipSlot sourceSlot = GetSourceSlot();
-	const int64 uid = owningInventory->GetEquippedInstanceUID(sourceSlot);
-	if (uid == 0)
-		return;
-
-	UItemDragDrop* op = Cast<UItemDragDrop>(UWidgetBlueprintLibrary::CreateDragDropOperation(UItemDragDrop::StaticClass()));
-	if (!op)
-		return;
-
-	op->instanceUID = uid;
 	op->sourceType = EDragSource::EDS_EquipSlot;
-	op->sourceSlot = sourceSlot;
-	op->sourceInventory = owningInventory;
-	op->grabOffsetX = 0;
-	op->grabOffsetY = 0;
-	op->bRotated = false;
-	op->Pivot = EDragPivot::MouseDown;
-	const float cellSize = owningInventoryWidget ? owningInventoryWidget->GetCellSize() : 100.f;
-	op->DefaultDragVisual = WindlessItemSlot::MakeDragVisual(this, owningInventory, uid, cellSize);
-
-	OutOperation = op;
+	op->sourceSlot = GetEquipSlot();
 }
 
-bool UEquipmentSlotWidget::NativeOnDragOver(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+bool UEquipmentSlotWidget::CanAcceptItem(const UItemDragDrop* op) const
 {
-	UItemDragDrop* op = Cast<UItemDragDrop>(InOperation);
-	if (!op || !owningInventory)
-		return false;
-
+	const EBodyPart part = owningInventory->GetBodyPartForSlot(slotType);
 	if (op->bUseOnly)
-	{
-		if (owningInventoryWidget)
-			owningInventoryWidget->HideAllPlacementHighlights();
+		return owningInventory->CanUseItemOnPart(op->instanceUID, part);
 
-		const EBodyPart part = owningInventory->GetBodyPartForSlot(slotType);
-		SetSlotHighlight(part != EBodyPart::EBP_None
-			&& owningInventory->CanUseItemOnPart(op->instanceUID, part));
-		return true;
-	}
+	const FItemData* data = owningInventory->FindItemData(owningInventory->FindInstance(op->instanceUID).itemId);
+	if (!data || op->sourceType == EDragSource::EDS_QuickSlot)
+		return false;
 
-	if (op->sourceType == EDragSource::EDS_QuickSlot)
-	{
-		SetSlotHighlight(false);
-		return true;
-	}
+	if (data->category == EItemCategory::EIC_Equipment)
+		return owningInventory->CanEquipToSlot(data->itemId, slotType);
 
-	if (op->bSplitDrag)
-	{
-		SetSlotHighlight(false);
-		return true;
-	}
-
-	if (owningInventoryWidget)
-		owningInventoryWidget->HideAllPlacementHighlights();
-
-	const FItemInstance inst = owningInventory->FindInstance(op->instanceUID);
-	const FItemData* data = owningInventory->FindItemData(inst.itemId);
-
-	if (data)
-	{
-		bool bCanAccept = false;
-		if (data->category == EItemCategory::EIC_Equipment)
-			bCanAccept = owningInventory->CanEquipToSlot(data->itemId, slotType);
-
-		else if (data->category == EItemCategory::EIC_Consumable && data->effectType != EItemEffect::EIE_Ammo)
-			bCanAccept = (owningInventory->GetBodyPartForSlot(slotType) != EBodyPart::EBP_None);
-
-		SetSlotHighlight(bCanAccept);
-	}
-
-	return true;
+	return data->category == EItemCategory::EIC_Consumable
+		&& data->effectType != EItemEffect::EIE_Ammo
+		&& part != EBodyPart::EBP_None;
 }
 
-void UEquipmentSlotWidget::NativeOnDragLeave(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+bool UEquipmentSlotWidget::HandleItemDropped(const UItemDragDrop* op)
 {
-	Super::NativeOnDragLeave(InDragDropEvent, InOperation);
-	ClearSlotHighlight();
-}
-
-bool UEquipmentSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
-{
-	UItemDragDrop* op = Cast<UItemDragDrop>(InOperation);
-	if (!op || !owningInventory)
-		return false;
-
-	if (op->bUseOnly)
-	{
-		ClearSlotHighlight();
-
-		const EBodyPart part = owningInventory->GetBodyPartForSlot(slotType);
-		if (part == EBodyPart::EBP_None)
-			return false;
-
-		if (!owningInventory->CanUseItemOnPart(op->instanceUID, part))
-			return false;
-
-		UItemCastComponent* itemCast = owningInventory->GetOwner()->FindComponentByClass<UItemCastComponent>();
-		return itemCast && itemCast->TryUseItem(op->instanceUID, part);
-	}
-
-	if (op->sourceType == EDragSource::EDS_QuickSlot)
-	{
-		ClearSlotHighlight();
-		return false;
-	}
-
-	if (op->bSplitDrag)
-	{
-		ClearSlotHighlight();
-		return false;
-	}
-
-	if (owningInventoryWidget)
-		owningInventoryWidget->HideAllPlacementHighlights();
-
-	ClearSlotHighlight();
-
-	const FItemInstance inst = owningInventory->FindInstance(op->instanceUID);
-	const FItemData* data = owningInventory->FindItemData(inst.itemId);
+	const FItemData* data = owningInventory->FindItemData(owningInventory->FindInstance(op->instanceUID).itemId);
 	if (!data)
 		return false;
 
@@ -248,42 +78,12 @@ bool UEquipmentSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
 		return true;
 	}
 
-	if (data->category == EItemCategory::EIC_Consumable && data->effectType != EItemEffect::EIE_Ammo)
-	{
-		const EBodyPart part = owningInventory->GetBodyPartForSlot(slotType);
-		if (part != EBodyPart::EBP_None)
-		{
-			if (UItemCastComponent* itemCast = owningInventory->GetOwner()->FindComponentByClass<UItemCastComponent>())
-				itemCast->TryUseItem(op->instanceUID, part);
-
-			return true;
-		}
-	}
-
-	return true;
+	return CanAcceptItem(op) && UseItemOnPart(op->instanceUID, owningInventory->GetBodyPartForSlot(slotType));
 }
 
-EEquipSlot UEquipmentSlotWidget::GetSourceSlot() const
+bool UEquipmentSlotWidget::UseItemOnPart(int64 instanceUID, EBodyPart part) const
 {
-	return owningInventory ? owningInventory->GetOccupyingSlot(slotType) : slotType;
-}
-
-void UEquipmentSlotWidget::SetSlotHighlight(bool bValid)
-{
-	if (!slotBackground)
-		return;
-
-	const FLinearColor color = bValid ? FLinearColor(0.10f, 0.45f, 0.12f) : FLinearColor(0.50f, 0.08f, 0.08f);
-	slotBackground->SetBrush(WindlessUI::Box(WindlessUI::Alpha(color, 0.45f), WindlessUI::Alpha(color, 1.f)));
-}
-
-void UEquipmentSlotWidget::ClearSlotHighlight()
-{
-	if (slotBackground)
-	{
-		slotBackground->SetBrush(WindlessUI::Tile(0.06f, 0.45f));
-		slotBackground->SetColorAndOpacity(FLinearColor::White);
-	}
-	WindlessUI::EmptyIcon(emptyIcon);
-	WindlessUI::Bar(durabilityBar);
+	const AActor* owner = owningInventory->GetOwner();
+	UItemCastComponent* itemCast = owner ? owner->FindComponentByClass<UItemCastComponent>() : nullptr;
+	return itemCast && itemCast->TryUseItem(instanceUID, part);
 }

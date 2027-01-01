@@ -1,5 +1,6 @@
 ﻿#include "UI/MyItemContextMenuWidget.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
+#include "Characters/BodyPartText.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/InventoryComponent.h"
@@ -32,20 +33,6 @@ void UMyItemContextMenuWidget::SetupContextMenu(EEquipSlot slot, const FVector2D
 
 	BuildActions(owningInventory->FindInstance(targetUID), *data);
 	PlaceMenuAtCursor();
-}
-
-FText UMyItemContextMenuWidget::GetBodyPartDisplayName(EBodyPart part)
-{
-	switch (part)
-	{
-		case EBodyPart::EBP_Head:     return LOCTEXT("PartHead", "머리");
-		case EBodyPart::EBP_Chest:    return LOCTEXT("PartChest", "가슴");
-		case EBodyPart::EBP_LeftArm:  return LOCTEXT("PartLeftArm", "왼팔");
-		case EBodyPart::EBP_RightArm: return LOCTEXT("PartRightArm", "오른팔");
-		case EBodyPart::EBP_LeftLeg:  return LOCTEXT("PartLeftLeg", "왼다리");
-		case EBodyPart::EBP_RightLeg: return LOCTEXT("PartRightLeg", "오른다리");
-		default:                      return LOCTEXT("PartNone", "-");
-	}
 }
 
 UWidget* UMyItemContextMenuWidget::GetPopupPanel() const
@@ -117,7 +104,7 @@ void UMyItemContextMenuWidget::BuildBodyPartActions()
 	owningInventory->GetUsableBodyParts(targetUID, usableParts);
 
 	for (const EBodyPart part : usableParts)
-		AddActionButton(EItemContextAction::EICA_UsePart, GetBodyPartDisplayName(part), true, part);
+		AddActionButton(EItemContextAction::EICA_UsePart, WindlessBodyPart::GetDisplayName(part), true, part);
 
 	AddActionButton(EItemContextAction::EICA_Back, LOCTEXT("Back", "◀ 뒤로"), true);
 }

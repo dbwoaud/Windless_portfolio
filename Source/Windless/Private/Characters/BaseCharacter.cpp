@@ -1,13 +1,13 @@
 ﻿#include "Characters/BaseCharacter.h"
 #include "Characters/BodyPartTypes.h"
 #include "Characters/CombatTypes.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/AttributeComponent.h"
 #include "Components/BodyPartComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
-#include "Kismet/GameplayStatics.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Items/Weapons/Weapon.h"
+#include "Kismet/GameplayStatics.h"
 #include "Windless/DebugMacro.h"
 
 ABaseCharacter::ABaseCharacter()
@@ -360,11 +360,8 @@ void ABaseCharacter::DodgeEnd()
 
 void ABaseCharacter::SetWeaponCollisionEnabled(ECollisionEnabled::Type CollisionEnabled)
 {
-	if (rightHandWeapon && rightHandWeapon->GetWeaponBox())
-	{
-		rightHandWeapon->ignoreActors.Empty();
-		rightHandWeapon->GetWeaponBox()->SetCollisionEnabled(CollisionEnabled);
-	}
+	if (rightHandWeapon)
+		rightHandWeapon->SetHitCollision(CollisionEnabled);
 }
 
 int32 ABaseCharacter::PlayAttackMontage()

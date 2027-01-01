@@ -1,7 +1,7 @@
 ﻿#include "Components/CharacterDebugComponent.h"
+#include "Characters/BodyPartText.h"
 #include "Components/AttributeComponent.h"
 #include "Components/BodyPartComponent.h"
-#include "Characters/BodyPartTypes.h"
 #include "EnhancedInputComponent.h"
 #include "Windless/DebugMacro.h"
 
@@ -64,11 +64,10 @@ void UCharacterDebugComponent::DebugCyclePart()
 	if (selectedPart > (int32)EBodyPart::EBP_RightLeg)
 		selectedPart = (int32)EBodyPart::EBP_Head;
 
-	static const TCHAR* names[] = { TEXT(""), TEXT("머리"), TEXT("가슴"), TEXT("왼팔"), TEXT("오른팔"), TEXT("왼다리"), TEXT("오른다리") };
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(50, 3.f, FColor::White,
-			FString::Printf(TEXT("[디버그] 선택 부위: %s"), names[selectedPart]));
+			FString::Printf(TEXT("[디버그] 선택 부위: %s"), *WindlessBodyPart::GetDisplayName((EBodyPart)selectedPart).ToString()));
 	}
 }
 

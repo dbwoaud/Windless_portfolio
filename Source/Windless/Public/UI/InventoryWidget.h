@@ -10,7 +10,7 @@ class UTextBlock;
 class UCanvasPanel;
 class UUniformGridPanel;
 class UItemSlotWidget;
-class UEquipmentSlotWidget;
+class UInventorySlotWidget;
 class UInventoryComponent;
 class UMyItemContextMenuWidget;
 class UItemSplitPopupWidget;
@@ -18,7 +18,6 @@ class UItemInfoPopupWidget;
 class UItemHoverInfoWidget;
 class UInventoryPopupWidget;
 class UItemGridWidget;
-class UConsumableSlotWidget;
 class UBodyPartSlotWidget;
 class UDragDropOperation;
 class UItemDragDrop;
@@ -90,11 +89,8 @@ protected:
 
 private:
 	/* 초기화 헬퍼 함수 */
-	void CollectEquipmentSlots(); // 장비 슬롯 위젯을 수집하는 함수
-	void RefreshEquipmentSlots(); // 수집된 장비 슬롯을 일괄 갱신하는 함수
-	void CollectConsumableSlots(); // 소모품 슬롯 위젯을 수집하는 함수
-	void RefreshConsumableSlots(); // 수집된 소모품 슬롯을 일괄 갱신하는 함수
-	void CollectBodyPartSlots(); // 트리에서 부위 슬롯 위젯을 수집하는 함수
+	void CollectItemSlots(); // 장비 슬롯과 소모품 슬롯 위젯을 수집하는 함수
+	void CollectBodyPartSlots(); // 부위 슬롯 위젯을 수집하는 함수
 
 
 	/* 캐시 변수 */
@@ -105,10 +101,10 @@ private:
 	TObjectPtr<UInventoryComponent> owningInventory = nullptr; // 소유한 인벤토리
 
 	UPROPERTY()
-	TArray<TObjectPtr<UEquipmentSlotWidget>> equipmentSlots; // 수집된 장비 슬롯 위젯 배열
+	TArray<TObjectPtr<UInventorySlotWidget>> equipmentSlots; // 수집된 장비 슬롯 위젯 배열
 
 	UPROPERTY()
-	TArray<TObjectPtr<UConsumableSlotWidget>> consumableSlots; // 수집된 소모품 슬롯 위젯 배열
+	TArray<TObjectPtr<UInventorySlotWidget>> consumableSlots; // 수집된 소모품 슬롯 위젯 배열
 
 
 	/* 플레이어 상태 */
@@ -125,6 +121,8 @@ private:
 
 
 	/* 아이템 */
+	bool ToggleEquipHoveredItem(); // 마우스가 올라간 아이템을 장착하거나 해제하는 함수
+
 	UPROPERTY()
 	TObjectPtr<UInventoryComponent> hoveredInventory = nullptr; // 마우스가 올라간 아이템의 인벤토리
 

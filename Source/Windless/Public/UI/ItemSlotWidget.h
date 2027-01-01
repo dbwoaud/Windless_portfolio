@@ -28,7 +28,6 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
-	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override; // 키 클릭 시 실행되는 함수
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override; // 마우스 클릭 시 실행되는 함수
 	virtual void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override; // 마우스 포인터가 들어왔을 때 실행되는 함수
 	virtual void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override; // 마우스 포인터가 나갔을 때 실행되는 함수

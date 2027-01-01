@@ -1,4 +1,5 @@
 ﻿#include "Items/EquipSlotRules.h"
+#include "Characters/BodyPartText.h"
 
 bool WindlessEquip::IsHandSlot(EEquipSlot slot)
 {
@@ -75,6 +76,16 @@ EBodyPart WindlessEquip::SlotToBodyPart(EEquipSlot slot)
 	case EEquipSlot::EES_LeftLeg:  return EBodyPart::EBP_LeftLeg;
 	case EEquipSlot::EES_RightLeg: return EBodyPart::EBP_RightLeg;
 	default:                       return EBodyPart::EBP_None;
+	}
+}
+
+FText WindlessEquip::GetSlotName(EEquipSlot slot)
+{
+	switch (slot)
+	{
+	case EEquipSlot::EES_LeftHand:  return NSLOCTEXT("WindlessEquip", "LeftHand", "왼손");
+	case EEquipSlot::EES_RightHand: return NSLOCTEXT("WindlessEquip", "RightHand", "오른손");
+	default:                        return WindlessBodyPart::GetDisplayName(SlotToBodyPart(slot));
 	}
 }
 

@@ -25,7 +25,7 @@ protected:
 
 
 	/* 배치 */
-	void UpdatePosition(); // 커서 위치를 기준으로 팝업을 배치하는 함
+	void UpdatePosition(); // 커서 위치를 기준으로 팝업을 배치하는 함수
 	bool bDocked = false; // 가방 화면의 설명 칸에 붙어 있는지 여부
 
 

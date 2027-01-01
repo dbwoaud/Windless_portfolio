@@ -30,7 +30,7 @@ public:
 
 	/* 무기(공격) */
 	void PlayGuardSound(); // 가드 성공 사운드를 재생하는 함수
-	TArray<AActor*> ignoreActors; // 중복 타격을 방지 목록
+	void SetHitCollision(ECollisionEnabled::Type collisionEnabled); // 피격 콜리전을 설정하는 함수
 	void SetHitOverride(const FWeaponHitOverride& inHitOverride); // 몬스터 데이터 공격으로 판정 값을 덮어쓰는 함수
 	void ClearHitOverride(); // 판정값 덮어쓰기를 해제하는 함수
 
@@ -107,6 +107,8 @@ private:
 	float CalculateCurrentDamage() const; // 현재 공격 종류의 최종 대미지를 계산하는 함수
 	FCombatHitInfo BuildHitInfo(const FHitResult& boxHit); // 타격 판정 정보를 구성하는 함수
 	TOptional<FWeaponHitOverride> hitOverride; // 판정값 덮어쓰기
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> hitActors; // 피격 액터 목록
 
 
 	/* 무기(피격) */
@@ -131,7 +133,6 @@ private:
 
 public:
 	/* 변수의 Getter 함수 */
-	FORCEINLINE UBoxComponent* GetWeaponBox() const { return weaponBox; }
 	FORCEINLINE void SetCurrentAttackType(EAttackType attackType) { currentAttackType = attackType; }
 	FORCEINLINE EAttackType GetCurrentAttackType() const { return currentAttackType; }
 	FORCEINLINE const FAttackSpec& GetAttackSpec(EAttackType attackType) const 

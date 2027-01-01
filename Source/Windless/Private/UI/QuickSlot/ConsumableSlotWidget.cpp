@@ -1,219 +1,70 @@
 ﻿#include "UI/QuickSlot/ConsumableSlotWidget.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
-#include "Components/InventoryComponent.h"
 #include "Components/Image.h"
+#include "Components/InventoryComponent.h"
 #include "Components/TextBlock.h"
-#include "Components/SizeBox.h"
-#include "UI/WindlessUIStyle.h"
-#include "UI/ItemSlotView.h"
 #include "UI/InventoryWidget.h"
 #include "UI/ItemDragDrop.h"
+#include "UI/WindlessUIStyle.h"
+
+static const TCHAR* GetKeyLabel(EQuickSlot slotType)
+{
+	switch (slotType)
+	{
+	case EQuickSlot::EQS_Recovery: return TEXT("G");
+	case EQuickSlot::EQS_Consume1: return TEXT("1");
+	case EQuickSlot::EQS_Consume2: return TEXT("2");
+	case EQuickSlot::EQS_Consume3: return TEXT("3");
+	case EQuickSlot::EQS_Consume4: return TEXT("4");
+	default:                       return TEXT("");
+	}
+}
 
 void UConsumableSlotWidget::InitializeSlot(UInventoryComponent* inventory, UInventoryWidget* ownerWidget)
 {
-	owningInventory = inventory;
-	owningInventoryWidget = ownerWidget;
-	ClearSlotHighlight();
+	WindlessUI::Text(keyText, 10.f, 0, WindlessUI::Gold);
+	WindlessUI::Text(countText, 10.f, 0, WindlessUI::Cream);
 
 	if (keyText)
-	{
-		FString keyLabel;
-		switch (slotType)
-		{
-			case EQuickSlot::EQS_Recovery: keyLabel = TEXT("G"); break;
-			case EQuickSlot::EQS_Consume1: keyLabel = TEXT("1"); break;
-			case EQuickSlot::EQS_Consume2: keyLabel = TEXT("2"); break;
-			case EQuickSlot::EQS_Consume3: keyLabel = TEXT("3"); break;
-			case EQuickSlot::EQS_Consume4: keyLabel = TEXT("4"); break;
-			default: break;
-		}
-		keyText->SetText(FText::FromString(keyLabel));
-	}
+		keyText->SetText(FText::FromString(GetKeyLabel(slotType)));
 
-	ClearSlotHighlight();
-	RefreshSlot();
+	Super::InitializeSlot(inventory, ownerWidget);
 }
 
-void UConsumableSlotWidget::RefreshSlot()
+int64 UConsumableSlotWidget::GetItemUID() const
 {
-	if (!owningInventory)
-		return;
-
-	const WindlessItemSlot::FItemSlotView view = WindlessItemSlot::ReadView(owningInventory, owningInventory->GetQuickSlotInstanceUID(slotType));
-
-	/* 아이콘 */
-	WindlessItemSlot::ApplyIcon(this, icon, view);
-	if (emptyIcon)
-		emptyIcon->SetVisibility(view.bHasItem ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-
-	/* 수량 */
-	if (countText)
-	{
-		countText->SetText(FText::AsNumber(view.stackCount));
-		countText->SetVisibility(view.bHasItem ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-	}
+	return owningInventory->GetQuickSlotInstanceUID(slotType);
 }
 
-FReply UConsumableSlotWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+void UConsumableSlotWidget::ApplyItem(const WindlessItemSlot::FItemSlotView& view)
 {
-	/* 장착 해제 */
-	if (owningInventory && InKeyEvent.GetKey() == EKeys::F) 
-	{
-		if (slotType == EQuickSlot::EQS_Recovery)
-			return FReply::Handled();
+	if (!countText)
+		return;
 
-		if (owningInventory->GetQuickSlotInstanceUID(slotType) != 0)
-		{
-			owningInventory->UnequipQuickSlot(slotType);
-			return FReply::Handled();
-		}
-	}
-
-	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	countText->SetText(FText::AsNumber(view.stackCount));
+	countText->SetVisibility(view.bHasItem ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }
 
-FReply UConsumableSlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+void UConsumableSlotWidget::SetupDrag(UItemDragDrop* op)
 {
-	if (!owningInventory)
-		return FReply::Handled();
-
-	const int64 uid = owningInventory->GetQuickSlotInstanceUID(slotType);
-	if (uid == 0)
-		return FReply::Unhandled();
-
-	/* 우클릭 시 팝업 출력 */
-	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
-	{
-		if (InMouseEvent.IsShiftDown())
-			return FReply::Handled();
-
-		if (owningInventoryWidget)
-			owningInventoryWidget->OpenContextMenu(owningInventory, uid, EEquipSlot::EES_None, InMouseEvent.GetScreenSpacePosition());
-
-		return FReply::Handled();
-	}
-
-	/* 좌클릭 시 드래그 시작 */
-	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
-		return UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton).NativeReply;
-
-	return FReply::Unhandled();
-}
-
-void UConsumableSlotWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
-{
-	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-
-	if (!owningInventory || !owningInventoryWidget)
-		return;
-
-	const int64 uid = owningInventory->GetQuickSlotInstanceUID(slotType);
-	owningInventoryWidget->SetHoveredItem(owningInventory, uid);
-	owningInventoryWidget->BeginHoverInfo(owningInventory, uid);
-}
-
-void UConsumableSlotWidget::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
-{
-	Super::NativeOnMouseLeave(InMouseEvent);
-
-	if (!owningInventoryWidget)
-		return;
-
-	owningInventoryWidget->SetHoveredItem(nullptr, 0);
-	owningInventoryWidget->CancelHoverInfo();
-}
-
-void UConsumableSlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
-{
-	if (!owningInventory)
-		return;
-
-	const int64 uid = owningInventory->GetQuickSlotInstanceUID(slotType);
-	if (uid == 0)
-		return;
-
-	UItemDragDrop* op = Cast<UItemDragDrop>(UWidgetBlueprintLibrary::CreateDragDropOperation(UItemDragDrop::StaticClass()));
-	if (!op)
-		return;
-
-	op->instanceUID = uid;
 	op->sourceType = EDragSource::EDS_QuickSlot;
 	op->sourceQuickSlot = slotType;
-	op->sourceInventory = owningInventory;
-	op->grabOffsetX = 0;
-	op->grabOffsetY = 0;
-	op->bRotated = false;
 	op->bUseOnly = (slotType == EQuickSlot::EQS_Recovery);
-	op->Pivot = EDragPivot::MouseDown;
-	const float cellSize = owningInventoryWidget ? owningInventoryWidget->GetCellSize() : 48.f;
-	op->DefaultDragVisual = WindlessItemSlot::MakeDragVisual(this, owningInventory, uid, cellSize);
 
 	if (owningInventoryWidget)
 		owningInventoryWidget->BeginConsumableDrag(op);
-
-	OutOperation = op;
 }
 
-bool UConsumableSlotWidget::NativeOnDragOver(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+bool UConsumableSlotWidget::IsDropTarget(const UItemDragDrop* op) const
 {
-		UItemDragDrop* op = Cast<UItemDragDrop>(InOperation);
-	if (!op || !owningInventory || op->bUseOnly)
-		return false;
-
-	if (owningInventoryWidget)
-		owningInventoryWidget->HideAllPlacementHighlights();
-
-	if (op->bSplitDrag || op->sourceInventory != owningInventory)
-	{
-		SetSlotHighlight(false);
-		return true;
-	}
-
-	const FItemInstance inst = op->sourceInventory->FindInstance(op->instanceUID);
-	SetSlotHighlight(owningInventory->CanAssignToQuickSlot(inst.itemId, slotType));
-	return true;
+	return !op->bUseOnly;
 }
 
-void UConsumableSlotWidget::NativeOnDragLeave(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+bool UConsumableSlotWidget::CanAcceptItem(const UItemDragDrop* op) const
 {
-	Super::NativeOnDragLeave(InDragDropEvent, InOperation);
-	ClearSlotHighlight();
+	return owningInventory->CanAssignToQuickSlot(owningInventory->FindInstance(op->instanceUID).itemId, slotType);
 }
 
-bool UConsumableSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+bool UConsumableSlotWidget::HandleItemDropped(const UItemDragDrop* op)
 {
-	ClearSlotHighlight();
-
-	UItemDragDrop* op = Cast<UItemDragDrop>(InOperation);
-	if (!op || !owningInventory || op->bUseOnly)
-		return false;
-
-	if (owningInventoryWidget)
-		owningInventoryWidget->HideAllPlacementHighlights();
-
-	if (op->bSplitDrag || op->sourceInventory != owningInventory)
-		return false;
-
 	return owningInventory->EquipToQuickSlot(op->instanceUID, slotType);
-}
-
-void UConsumableSlotWidget::SetSlotHighlight(bool bValid)
-{
-	if (slotBackground)
-	{
-		const FLinearColor color = bValid ? validColor : invalidColor;
-		slotBackground->SetBrush(WindlessUI::Box(WindlessUI::Alpha(color, 0.45f), WindlessUI::Alpha(color, 1.f)));
-	}
-}
-
-void UConsumableSlotWidget::ClearSlotHighlight()
-{
-	if (slotBackground)
-	{
-		slotBackground->SetBrush(WindlessUI::Tile(0.06f, 0.45f));
-		slotBackground->SetColorAndOpacity(FLinearColor::White);
-	}
-	WindlessUI::EmptyIcon(emptyIcon);
-	WindlessUI::Text(keyText, 10.f, 0, WindlessUI::Gold);
-	WindlessUI::Text(countText, 10.f, 0, WindlessUI::Cream);
 }

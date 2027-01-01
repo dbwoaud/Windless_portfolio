@@ -1,22 +1,28 @@
 ﻿#include "UI/SavePoint/LevelUpText.h"
+#include "Characters/BodyPartText.h"
 #include "Characters/LevelUpTypes.h"
 
 TArray<FString> WindlessLevelUpText::MakeStatLines(const FLevelUpSource& source)
 {
 	struct FStatRow
 	{
-		const TCHAR* label; // 스탯 이름
+		FString label; // 스탯 이름
 		float current; // 현재 값
 		float gain; // 탈피 시 증가량
 	};
 
+	auto MakeHealthRow = [](EBodyPart part, float health, float gain)
+		{
+			return FStatRow{ WindlessBodyPart::GetDisplayName(part).ToString() + TEXT(" 체력"), health, gain };
+		};
+
 	const FStatRow rows[] = {
-		{ TEXT("머리 체력"), source.headHealth, WindlessLevelUp::HeadHealthPerLevel },
-		{ TEXT("가슴 체력"), source.chestHealth, WindlessLevelUp::ChestHealthPerLevel },
-		{ TEXT("왼팔 체력"), source.leftArmHealth, WindlessLevelUp::LimbHealthPerLevel },
-		{ TEXT("오른팔 체력"), source.rightArmHealth, WindlessLevelUp::LimbHealthPerLevel },
-		{ TEXT("왼다리 체력"), source.leftLegHealth, WindlessLevelUp::LimbHealthPerLevel },
-		{ TEXT("오른다리 체력"), source.rightLegHealth, WindlessLevelUp::LimbHealthPerLevel },
+		MakeHealthRow(EBodyPart::EBP_Head, source.headHealth, WindlessLevelUp::HeadHealthPerLevel),
+		MakeHealthRow(EBodyPart::EBP_Chest, source.chestHealth, WindlessLevelUp::ChestHealthPerLevel),
+		MakeHealthRow(EBodyPart::EBP_LeftArm, source.leftArmHealth, WindlessLevelUp::LimbHealthPerLevel),
+		MakeHealthRow(EBodyPart::EBP_RightArm, source.rightArmHealth, WindlessLevelUp::LimbHealthPerLevel),
+		MakeHealthRow(EBodyPart::EBP_LeftLeg, source.leftLegHealth, WindlessLevelUp::LimbHealthPerLevel),
+		MakeHealthRow(EBodyPart::EBP_RightLeg, source.rightLegHealth, WindlessLevelUp::LimbHealthPerLevel),
 		{ TEXT("스태미나"), source.stamina, WindlessLevelUp::StaminaPerLevel },
 		{ TEXT("공격력"), source.attackPower, WindlessLevelUp::AttackPowerPerLevel },
 		{ TEXT("정신력"), source.willPower, WindlessLevelUp::WillPowerPerLevel }
@@ -24,7 +30,7 @@ TArray<FString> WindlessLevelUpText::MakeStatLines(const FLevelUpSource& source)
 
 	TArray<FString> lines;
 	for (const FStatRow& row : rows)
-		lines.Add(FString::Printf(TEXT("%s\t%.0f -> %.0f"), row.label, row.current, row.current + row.gain));
+		lines.Add(FString::Printf(TEXT("%s\t%.0f -> %.0f"), *row.label, row.current, row.current + row.gain));
 
 	return lines;
 }

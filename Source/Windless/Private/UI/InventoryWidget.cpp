@@ -26,8 +26,8 @@
 #include "UI/ItemSplitPopupWidget.h"
 #include "UI/ItemInfoPopupWidget.h" 
 #include "UI/ItemHoverInfoWidget.h"
-#include "UI/InventoryPopupWidget.h" 
-#include "UI/QuickSlot/ConsumableSlotWidget.h"
+#include "UI/InventoryPopupWidget.h"
+#include "UI/InventorySlotWidget.h"
 #include "UI/ItemGridWidget.h"
 #include "UI/BodyPart/BodyPartSlotWidget.h"
 #include "UI/ViewModel/InventoryViewModel.h"
@@ -46,6 +46,15 @@ namespace BagLayout
 	const float GridTop = Top + 46.f;
 	const float DetailTop = GridTop + CellSize * 6.f + 34.f;
 	const float DollScale = 1.12f;
+}
+
+static void RefreshItemSlots(const TArray<TObjectPtr<UInventorySlotWidget>>& slots)
+{
+	for (UInventorySlotWidget* slot : slots)
+	{
+		if (slot)
+			slot->RefreshSlot();
+	}
 }
 
 static void StyleInventory(UUserWidget* widget)
@@ -208,7 +217,6 @@ static void StyleInventory(UUserWidget* widget)
 	}
 }
 
-
 void UInventoryWidget::BindStatusViewModel(UPlayerStatusViewModel* viewModel)
 {
 	if (viewModel)
@@ -243,6 +251,31 @@ void UInventoryWidget::OpenInfoPopup(UInventoryComponent* inventory, int64 uid)
 {
 	if (UItemInfoPopupWidget* popup = Cast<UItemInfoPopupWidget>(OpenPopup(infoPopupClass, inventory, uid)))
 		popup->SetupInfo();
+}
+
+bool UInventoryWidget::ToggleEquipHoveredItem()
+{
+	const FItemInstance inst = owningInventory->FindInstance(hoveredUID);
+	const FItemData* data = owningInventory->FindItemData(inst.itemId);
+	if (!data)
+		return false;
+
+	switch (data->category)
+	{
+	case EItemCategory::EIC_Equipment: // 장비 아이템
+		if (inst.bIsEquipped)
+			owningInventory->UnequipSlot(inst.equipSlot);
+		else
+			owningInventory->EquipItem(hoveredUID);
+		return true;
+
+	case EItemCategory::EIC_Consumable: // 소모품 아이템
+		owningInventory->QuickEquipToQuickSlot(hoveredUID);
+		return true;
+
+	default:
+		return false;
+	}
 }
 
 UInventoryPopupWidget* UInventoryWidget::OpenPopup(TSubclassOf<UInventoryPopupWidget> popupClass, UInventoryComponent* inventory, int64 uid)
@@ -371,6 +404,9 @@ void UInventoryWidget::BeginConsumableDrag(UItemDragDrop* op)
 	if (!op || !owningInventory)
 		return;
 
+	if (op->sourceInventory != owningInventory) // 창고 아이템은 부위 사용 불가
+		return;
+
 	if (!owningInventory->RequiresBodyPartSelection(op->instanceUID)) // 부위 지정 아이템만 대상
 		return;
 
@@ -472,8 +508,7 @@ void UInventoryWidget::NativeConstruct()
 	if (storageGrid && storage)
 		storageGrid->InitializeGrid(storage, this);
 
-	CollectEquipmentSlots();
-	CollectConsumableSlots();
+	CollectItemSlots();
 	CollectBodyPartSlots();
 	SetBodyPartModeActive(false);
 }
@@ -503,7 +538,7 @@ FReply UInventoryWidget::NativeOnMouseButtonUp(const FGeometry& InGeometry, cons
 
 FReply UInventoryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Tab)
+	if (InKeyEvent.GetKey() == EKeys::Tab) // 가방 창 
 	{
 		APawn* pawn = GetOwningPlayerPawn();
 		UPlayerInventoryUIComponent* inventoryUI = pawn ? pawn->FindComponentByClass<UPlayerInventoryUIComponent>() : nullptr;
@@ -515,10 +550,8 @@ FReply UInventoryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 	if (IsAnyPopupOpen())
 	{
 		if (InKeyEvent.GetKey() == EKeys::Escape)
-		{
 			CloseAllPopups();
-			return FReply::Handled();
-		}
+
 		return FReply::Handled();
 	}
 
@@ -528,23 +561,8 @@ FReply UInventoryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 	const FKey key = InKeyEvent.GetKey();
 	const bool bPlayerItem = (hoveredInventory == owningInventory);
 
-	if (key == EKeys::F && bPlayerItem) // 장착
-	{
-		const FItemInstance inst = owningInventory->FindInstance(hoveredUID);
-		if (const FItemData* data = owningInventory->FindItemData(inst.itemId))
-		{
-			if (data->category == EItemCategory::EIC_Equipment) // 장비 아이템 장착
-			{
-				owningInventory->EquipItem(hoveredUID);
-				return FReply::Handled();
-			}
-			if (data->category == EItemCategory::EIC_Consumable) // 소모성 아이템 장착
-			{
-				owningInventory->QuickEquipToQuickSlot(hoveredUID);
-				return FReply::Handled();
-			}
-		}
-	}
+	if (key == EKeys::F && bPlayerItem && ToggleEquipHoveredItem()) // 장착 / 해제
+		return FReply::Handled();
 
 	if (key == EKeys::Q && bPlayerItem) // 버리기
 	{
@@ -559,7 +577,6 @@ FReply UInventoryWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 	}
 
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
-
 }
 
 void UInventoryWidget::HandleInventoryFieldChanged(uint8 field)
@@ -577,11 +594,11 @@ void UInventoryWidget::HandleInventoryFieldChanged(uint8 field)
 		break;
 
 	case EInventoryField::Equipment:
-		RefreshEquipmentSlots();
+		RefreshItemSlots(equipmentSlots);
 		break;
 
 	case EInventoryField::QuickSlots:
-		RefreshConsumableSlots();
+		RefreshItemSlots(consumableSlots);
 		break;
 
 	case EInventoryField::Storage:
@@ -616,54 +633,25 @@ void UInventoryWidget::HandleConsumableDragEnded(UDragDropOperation* operation)
 	SetBodyPartModeActive(false);
 }
 
-void UInventoryWidget::CollectEquipmentSlots()
+void UInventoryWidget::CollectItemSlots()
 {
 	equipmentSlots.Empty();
-	if (!WidgetTree || !owningInventory)
-		return;
-
-	WidgetTree->ForEachWidget([this](UWidget* widget)
-	{
-		if (UEquipmentSlotWidget* slot = Cast<UEquipmentSlotWidget>(widget))
-		{
-			slot->InitializeSlot(owningInventory, this);
-			equipmentSlots.Add(slot);
-		}
-	});
-}
-
-void UInventoryWidget::RefreshEquipmentSlots()
-{
-	for (UEquipmentSlotWidget* slot : equipmentSlots)
-	{
-		if (slot)
-			slot->RefreshSlot();
-	}
-}
-
-void UInventoryWidget::CollectConsumableSlots()
-{
 	consumableSlots.Empty();
 	if (!WidgetTree || !owningInventory)
 		return;
 
 	WidgetTree->ForEachWidget([this](UWidget* widget)
 		{
-			if (UConsumableSlotWidget* slot = Cast<UConsumableSlotWidget>(widget))
-			{
-				slot->InitializeSlot(owningInventory, this);
-				consumableSlots.Add(slot);
-			}
-		});
-}
+			UInventorySlotWidget* slot = Cast<UInventorySlotWidget>(widget);
+			if (!slot)
+				return;
 
-void UInventoryWidget::RefreshConsumableSlots()
-{
-	for (UConsumableSlotWidget* slot : consumableSlots)
-	{
-		if (slot)
-			slot->RefreshSlot();
-	}
+			slot->InitializeSlot(owningInventory, this);
+			if (slot->IsA<UEquipmentSlotWidget>())
+				equipmentSlots.Add(slot);
+			else
+				consumableSlots.Add(slot);
+		});
 }
 
 void UInventoryWidget::CollectBodyPartSlots()

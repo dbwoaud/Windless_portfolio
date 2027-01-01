@@ -1,11 +1,11 @@
 ﻿#include "Components/InventoryComponent.h"
 #include "Components/AttributeComponent.h"
 #include "Components/BodyPartComponent.h"
-#include "Items/Database/ItemDatabaseSubsystem.h"
-#include "Windless/DebugMacro.h"
-#include "GameFramework/Actor.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
+#include "GameFramework/Actor.h"
+#include "Items/Database/ItemDatabaseSubsystem.h"
+#include "Windless/DebugMacro.h"
 
 UInventoryComponent::UInventoryComponent()
 {
@@ -118,8 +118,6 @@ bool UInventoryComponent::RemoveInstance(int64 instanceUID, int32 quantity)
 	const int32 idx = FindInstanceIndex(instanceUID);
 	if (idx == INDEX_NONE || quantity <= 0)
 		return false;
-
- 
 
 	items[idx].currentStackCount -= quantity;
 
@@ -1446,32 +1444,27 @@ void UInventoryComponent::PrintInventoryDebug() const
 	if (!GEngine)
 		return;
 
-	GEngine->AddOnScreenDebugMessage(200, 6.f, FColor::White,
-		FString::Printf(TEXT("===== 인벤토리 (%dx%d) ====="), gridWidth, gridHeight));
+	GEngine->AddOnScreenDebugMessage(300, 6.f, FColor::Cyan,
+		FString::Printf(TEXT("===== 장착 현황 (ATK+%.0f / LimbHP+%.0f) ====="), totalAttackBonus, totalLimbHPBonus));
 
 	int32 line = 0;
 	for (const FItemInstance& inst : items)
 	{
+		if (!inst.bIsEquipped)
+			continue;
+
 		const FItemData* data = FindItemData(inst.itemId);
 		if (!data)
 			continue;
 
-		const FString equipText = inst.bIsEquipped
-			? FString::Printf(TEXT(" [장착 슬롯 %d]"), (int32)inst.equipSlot)
-			: FString::Printf(TEXT(" (%d,%d)%s"), inst.gridPosX, inst.gridPosY, inst.bIsRotated ? TEXT(" R") : TEXT(""));
-
-		const FString durText = (data->maxDurability > 0.f)
-			? FString::Printf(TEXT(" [내구도 %.0f/%.0f]"), inst.currentDurability, data->maxDurability)
-			: TEXT("");
-
-		GEngine->AddOnScreenDebugMessage(201 + line, 6.f, GetGradeColor(data->grade),
-			FString::Printf(TEXT("#%lld %s x%d%s%s"),
-				inst.instanceUID, *data->itemName.ToString(), inst.currentStackCount, *equipText, *durText));
+		GEngine->AddOnScreenDebugMessage(301 + line, 6.f, GetGradeColor(data->grade),
+			FString::Printf(TEXT("%s : %s"), *WindlessEquip::GetSlotName(inst.equipSlot).ToString(), *data->itemName.ToString()));
+		
 		++line;
 	}
 
 	if (line == 0)
-		GEngine->AddOnScreenDebugMessage(201, 6.f, FColor::Silver, TEXT("(비어 있음)"));
+		GEngine->AddOnScreenDebugMessage(301, 6.f, FColor::Silver, TEXT("(장착 없음)"));
 }
 
 void UInventoryComponent::PrintEquippedDebug() const

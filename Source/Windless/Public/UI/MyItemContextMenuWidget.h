@@ -19,8 +19,7 @@ class WINDLESS_API UMyItemContextMenuWidget : public UInventoryPopupWidget
 public:
 	/* 초기화 함수 */
 	void SetupContextMenu(EEquipSlot slot, const FVector2D& screenPos); // 우클릭 팝업을 구성하는 함수
-	static FText GetBodyPartDisplayName(EBodyPart part); // 부위 텍스트를 반환하는 함수
-
+	
 protected:
 	virtual UWidget* GetPopupPanel() const override; // 팝업 상자를 반환하는 함수
 

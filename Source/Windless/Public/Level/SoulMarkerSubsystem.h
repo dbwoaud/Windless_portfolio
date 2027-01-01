@@ -20,9 +20,6 @@ public:
 	void ClearMarker(); // 마커를 제거하는 함수
 	void SetMarkerClass(TSubclassOf<ASoulMarker> inClass); // 생성할 마커 클래스를 지정하는 함수
 
-	UPROPERTY()
-	TSubclassOf<ASoulMarker> markerClass; // 생성할 마커 클래스
-
 
 	/* 세이브 */
 	void CollectRecord(FSoulMarkerRecord& outRecord) const; // 저장용 레코드를 수집하는 함수
@@ -43,6 +40,9 @@ private:
 	/* 마커 설정 */
 	void SpawnMarkerActor(); // 마커 액터를 생성하는 함수
 	void DestroyMarkerActor(); // 마커 액터를 제거하는 함수
+
+	UPROPERTY()
+	TSubclassOf<ASoulMarker> markerClass; // 생성할 마커 클래스
 
 	UPROPERTY()
 	TObjectPtr<ASoulMarker> spawnedMarker = nullptr; // 현재 생성된 마커

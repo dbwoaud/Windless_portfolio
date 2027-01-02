@@ -89,6 +89,14 @@ private:
 	void BuildCandidates(const FEnemyCardContext& context, FCardBaseInput& outInput) const; // 후보를 설정하는 함수
 
 
+	/* 카드 선택 단계 */
+	void UpdateBaseScores(const FEnemyCardContext& context); // 기본 점수를 갱신하는 함수
+	TArray<FCardModifier> TakeModifiers(const FEnemyCardContext& context); // 현재 보정을 반환하는 함수
+	FCardBlockInput MakeBlockInput(const FEnemyCardContext& context) const; // 차단 및 조절 입력을 만드는 함수
+	FEnemyCardChoice PickCard(int32 otherAttackers); // 카드를 선택하는 함수
+	void ApplyForcedCard(FEnemyCardChoice& choice); // 시험용 강제 카드를 적용하는 함수
+
+
 	/* 조회 */
 	const FEnemyAttackRow* FindAttack(FName attackId) const; // 공격 ID로 공격 데이터를 찾는 함수
 	bool IsSpecialAttack(FName attackId) const; // 특수 카드 공격인지 확인하는 함수

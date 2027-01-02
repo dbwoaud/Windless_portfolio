@@ -108,110 +108,22 @@ void UEnemyActionSelector::Setup(const FMonsterArchetypeRow& inArchetype, const 
 
 FEnemyCardChoice UEnemyActionSelector::Select(const FEnemyCardContext& context)
 {
-	FEnemyCardChoice choice;
 	if (!IsReady())
 	{
-		choice.bFallbackRest = true;
-		return choice;
+		FEnemyCardChoice restChoice;
+		restChoice.bFallbackRest = true;
+		return restChoice;
 	}
 
-	/* 거리 구간 */
-	currentBand = EnemyCardScore::ResolveBand(context.distance, currentBand, bounds);
+	currentBand = EnemyCardScore::ResolveBand(context.distance, currentBand, bounds); // 거리 구간
+	UpdateBaseScores(context); // 기본 점수
 
-	/* 기본 점수 */
-	const FCardBaseScores baseScores = EnemyCardScore::CollectBaseScores(cardTable, role, currentBand, temperament);
-	FCardBaseInput input;
-	input.role = role;
-	input.band = currentBand;
-	input.baseScores = &baseScores;
-	input.overrides = &archetype->cardScoreOverrides;
-	BuildCandidates(context, input);
-	lastEntries = EnemyCardScore::BuildBaseScores(input);
-
-	/* 상황 보정 */
-	TArray<FCardModifier> modifiers = MoveTemp(nextModifiers);
-	nextModifiers.Reset();
-	if (bFixedMover)
-	{
-		const EEnemyCard moveCards[3] = { EEnemyCard::EC_SideStep, EEnemyCard::EC_BackOff, EEnemyCard::EC_Approach };
-		for (const EEnemyCard moveCard : moveCards)
-		{
-			FCardModifier& modifier = modifiers.AddDefaulted_GetRef();
-			modifier.card = moveCard;
-			modifier.multiplier = 0.f;
-			modifier.source = TEXT("고정형");
-		}
-	}
-
-	/* 비공격 카드 쿨타임 */
-	for (const TPair<EEnemyCard, float>& cooldown : cardReadyTime)
-	{
-		if (GetNow() >= cooldown.Value)
-			continue;
-
-		FCardModifier& modifier = modifiers.AddDefaulted_GetRef();
-		modifier.card = cooldown.Key;
-		modifier.multiplier = 0.f;
-		modifier.source = TEXT("쿨타임");
-	}
-
-	/* 이동 카드 공간 검사 */
-	auto blockForSpace = [&modifiers](EEnemyCard moveCard)
-		{
-			FCardModifier& modifier = modifiers.AddDefaulted_GetRef();
-			modifier.card = moveCard;
-			modifier.multiplier = 0.f;
-			modifier.source = TEXT("공간 없음");
-		};
-	if (context.bSideStepBlocked)
-		blockForSpace(EEnemyCard::EC_SideStep);
-	if (context.bBackOffBlocked)
-		blockForSpace(EEnemyCard::EC_BackOff);
-
-	EnemyCardScore::CollectPlayerStateMods(playerStateTable, role, GetActivePlayerStates(context), modifiers);
+	const TArray<FCardModifier> modifiers = TakeModifiers(context); // 상황 보정
 	EnemyCardScore::ApplyModifiers(lastEntries, modifiers);
+	EnemyCardScore::ApplyBlocks(lastEntries, MakeBlockInput(context)); // 차단 및 조절
 
-	/* 차단 및 조절 */
-	FCardBlockInput block;
-	block.lastPick = lastPick;
-	block.repeatSuppression = archetype->repeatSuppression;
-	block.bRestTime = GetNow() < restUntil;
-	block.bPlayerStaggered = context.bPlayerStaggered;
-	block.bLoneSurvivor = context.bLoneSurvivor;
-	block.bFrenzy = context.bFrenzy;
-	EnemyCardScore::ApplyBlocks(lastEntries, block);
-
-	/* 동시 공격자에 따른 카드 비율 설정 */
-	FCardRatioInput ratio;
-	ratio.otherAttackers = context.otherAttackers;
-	ratio.bPackAttacker = bPackAttacker;
-	lastChances = EnemyCardScore::GetPickChances(lastEntries, ratio);
-	const int32 picked = EnemyCardScore::PickEntry(lastEntries, ratio, random);
-
-	if (lastEntries.IsValidIndex(picked))
-	{
-		const FCardEntry& entry = lastEntries[picked];
-		choice.card = entry.card;
-		choice.attackId = entry.attackId;
-		choice.attackIndex = entry.attackId.IsNone() ? INDEX_NONE : attackIds.IndexOfByKey(entry.attackId);
-
-		lastPick.bValid = true;
-		lastPick.card = entry.card;
-		lastPick.attackId = entry.attackId;
-	}
-	else
-	{
-		choice.card = EEnemyCard::EC_Rest;
-		choice.bFallbackRest = true;
-	}
-
-	if (forcedCard.IsSet())
-	{
-		choice = FEnemyCardChoice();
-		choice.card = forcedCard.GetValue();
-		forcedCard.Reset();
-		UE_LOG(LogWindless, Log, TEXT("[카드] %s 시험용 강제 카드: %s"), *GetNameSafe(GetOwner()), EnemyCardScore::GetCardName(choice.card));
-	}
+	FEnemyCardChoice choice = PickCard(context.otherAttackers);
+	ApplyForcedCard(choice);
 
 	LogSelection(context, choice, modifiers);
 	return choice;
@@ -331,6 +243,100 @@ void UEnemyActionSelector::BuildCandidates(const FEnemyCardContext& context, FCa
 		default:                        option.score = 0.f;               break;
 		}
 	}
+}
+
+void UEnemyActionSelector::UpdateBaseScores(const FEnemyCardContext& context)
+{
+	const FCardBaseScores baseScores = EnemyCardScore::CollectBaseScores(cardTable, role, currentBand, temperament);
+
+	FCardBaseInput input;
+	input.role = role;
+	input.band = currentBand;
+	input.baseScores = &baseScores;
+	input.overrides = &archetype->cardScoreOverrides;
+	BuildCandidates(context, input);
+	lastEntries = EnemyCardScore::BuildBaseScores(input);
+}
+
+TArray<FCardModifier> UEnemyActionSelector::TakeModifiers(const FEnemyCardContext& context)
+{
+	TArray<FCardModifier> modifiers = MoveTemp(nextModifiers);
+	nextModifiers.Reset();
+
+	/* 고정형은 이동 카드 차단 */
+	if (bFixedMover)
+	{
+		for (const EEnemyCard moveCard : { EEnemyCard::EC_SideStep, EEnemyCard::EC_BackOff, EEnemyCard::EC_Approach })
+			modifiers.Add(FCardModifier::MakeBlock(moveCard, TEXT("고정형")));
+	}
+
+	/* 비공격 카드 쿨타임 */
+	const float now = GetNow();
+	for (const TPair<EEnemyCard, float>& cooldown : cardReadyTime)
+	{
+		if (now < cooldown.Value)
+			modifiers.Add(FCardModifier::MakeBlock(cooldown.Key, TEXT("쿨타임")));
+	}
+
+	/* 이동 카드 공간 검사 */
+	if (context.bSideStepBlocked)
+		modifiers.Add(FCardModifier::MakeBlock(EEnemyCard::EC_SideStep, TEXT("공간 없음")));
+	if (context.bBackOffBlocked)
+		modifiers.Add(FCardModifier::MakeBlock(EEnemyCard::EC_BackOff, TEXT("공간 없음")));
+
+	/* 플레이어 상태 배율 */
+	EnemyCardScore::CollectPlayerStateMods(playerStateTable, role, GetActivePlayerStates(context), modifiers);
+	return modifiers;
+}
+
+FCardBlockInput UEnemyActionSelector::MakeBlockInput(const FEnemyCardContext& context) const
+{
+	FCardBlockInput block;
+	block.lastPick = lastPick;
+	block.repeatSuppression = archetype->repeatSuppression;
+	block.bRestTime = GetNow() < restUntil;
+	block.bPlayerStaggered = context.bPlayerStaggered;
+	block.bLoneSurvivor = context.bLoneSurvivor;
+	block.bFrenzy = context.bFrenzy;
+	return block;
+}
+
+FEnemyCardChoice UEnemyActionSelector::PickCard(int32 otherAttackers)
+{
+	/* 동시 공격자에 따른 카드 비율 설정 */
+	FCardRatioInput ratio;
+	ratio.otherAttackers = otherAttackers;
+	ratio.bPackAttacker = bPackAttacker;
+	lastChances = EnemyCardScore::GetPickChances(lastEntries, ratio);
+
+	FEnemyCardChoice choice;
+	const int32 picked = EnemyCardScore::PickEntry(lastEntries, ratio, random);
+	if (!lastEntries.IsValidIndex(picked)) // 뽑을 카드가 없으면 숨 고르기
+	{
+		choice.bFallbackRest = true;
+		return choice;
+	}
+
+	const FCardEntry& entry = lastEntries[picked];
+	choice.card = entry.card;
+	choice.attackId = entry.attackId;
+	choice.attackIndex = entry.attackId.IsNone() ? INDEX_NONE : attackIds.IndexOfByKey(entry.attackId);
+
+	lastPick.bValid = true;
+	lastPick.card = entry.card;
+	lastPick.attackId = entry.attackId;
+	return choice;
+}
+
+void UEnemyActionSelector::ApplyForcedCard(FEnemyCardChoice& choice)
+{
+	if (!forcedCard.IsSet())
+		return;
+
+	choice = FEnemyCardChoice();
+	choice.card = forcedCard.GetValue();
+	forcedCard.Reset();
+	UE_LOG(LogWindless, Log, TEXT("[카드] %s 시험용 강제 카드: %s"), *GetNameSafe(GetOwner()), EnemyCardScore::GetCardName(choice.card));
 }
 
 const FEnemyAttackRow* UEnemyActionSelector::FindAttack(FName attackId) const

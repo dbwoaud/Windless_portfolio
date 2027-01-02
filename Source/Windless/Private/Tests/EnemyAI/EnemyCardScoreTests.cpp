@@ -352,6 +352,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyCardModifierTest, "Windless.EnemyAI.Card.
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyCardMakeBlockTest, "Windless.EnemyAI.Card.MakeBlock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	bool FEnemyCardMakeBlockTest::RunTest(const FString& Parameters)
+{
+	TArray<FCardEntry> entries = CardTestNormalNear();
+	EnemyCardScore::ApplyModifiers(entries, { CardTestMod(EEnemyCard::EC_BackOff, 5.f), FCardModifier::MakeBlock(EEnemyCard::EC_BackOff, TEXT("공간 없음")) });
+
+	TestEqual(TEXT("배율이 높아도 막힌 카드는 0"), CardTestFinal(entries, EEnemyCard::EC_BackOff), 0.f, 0.001f);
+	TestEqual(TEXT("다른 카드는 그대로"), CardTestFinal(entries, EEnemyCard::EC_Rest), 15.f, 0.001f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyCardBlockTest, "Windless.EnemyAI.Card.Blocks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 	bool FEnemyCardBlockTest::RunTest(const FString& Parameters)

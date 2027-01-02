@@ -33,7 +33,7 @@ void UBowComponent::HandleBowPressed(ABow* bow, EAttackHand inputHand)
 	if (bDrawing)
 	{
 		if (inputHand != drawButton)
-			 CancelDraw();
+			CancelDraw();
 		return;
 	}
 
@@ -67,26 +67,26 @@ void UBowComponent::HandleBowReleased(EAttackHand inputHand)
 	const float heldTime = GetWorld()->GetTimeSeconds() - drawStartTime;
 	if (heldTime < drawingBow->GetMinDrawTime())
 	{
-		 CancelDraw();
+		CancelDraw();
 		return;
 	}
 
 	if (!drawingBow->GetArrowClass())
 	{
-		 CancelDraw();
+		CancelDraw();
 		return;
 	}
 
 	const float staminaCost = drawingBow->GetShotStaminaCost();
 	if (combatOwner->GetCurrentStamina() < staminaCost)
 	{
-		 CancelDraw();
+		CancelDraw();
 		return;
 	}
 
 	if (!ConsumeAmmo(drawingBow))
 	{
-		 CancelDraw();
+		CancelDraw();
 		return;
 	}
 
@@ -115,7 +115,7 @@ void UBowComponent::CancelDraw()
 void UBowComponent::OnWeaponRemoved(const AWeapon* removedWeapon)
 {
 	if (bDrawing && removedWeapon && removedWeapon == drawingBow)
-		 CancelDraw();
+		CancelDraw();
 }
 
 float UBowComponent::GetChargeRatio() const

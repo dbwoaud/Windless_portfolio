@@ -471,7 +471,7 @@ bool AWindlessCharacter::IsInCombatState() const
 	return (world->GetTimeSeconds() - lastDamagedTime) < combatStateDuration;
 }
 
-float AWindlessCharacter:: GetCombatTimeRemaining() const
+float AWindlessCharacter::GetCombatTimeRemaining() const
 {
 	const UWorld* world = GetWorld();
 	if (!world)
@@ -1048,7 +1048,7 @@ void AWindlessCharacter::EndHeldActions()
 	StopGuard();
 
 	if (bow)
-		bow-> CancelDraw();
+		bow->CancelDraw();
 }
 
 void AWindlessCharacter::AttackEnd()
@@ -1117,7 +1117,7 @@ void AWindlessCharacter::HitReactEnd()
 void AWindlessCharacter::OnStaggered(const FVector& impactPoint, AActor* hitter)
 {
 	if (bow)
-		bow-> CancelDraw();
+		bow->CancelDraw();
 
 	if (GetActionState() == EActionState::EAS_Dodge)
 		ClearDodgeState();
@@ -1283,7 +1283,7 @@ void AWindlessCharacter::Dodge()
 		StopGuard();
 
 	if (bow && bow->IsDrawing()) // 활 차징 중 회피는 차징을 취소하고 진행
-		bow-> CancelDraw();
+		bow->CancelDraw();
 
 	if (IsCrouchRequested())
 		UnCrouch();
@@ -1776,7 +1776,7 @@ void AWindlessCharacter::HandleArmFractureInjury(bool bDisabled, EBodyPart part)
 		if (IsGuarding() && IsGuardOnLeftHand() == bLeftBroken)
 			StopGuard();
 		if (bow)
-			bow-> CancelDraw();
+			bow->CancelDraw();
 	}
 }
 

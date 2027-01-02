@@ -45,7 +45,10 @@ protected:
 
 	
 	/* 마우스 드롭 */
-	bool ResolveDropCell(const FGeometry& InGeometry, const FVector2D& screenPos, UItemDragDrop* op, int32& outX, int32& outY) const; // 드롭 대상 셀을 계산하는 함수
+	bool DropFromOtherInventory(UItemDragDrop* op, const FVector2D& screenPos); // 다른 인벤토리의 아이템을 드롭하는 함수
+	bool DropFromGrid(UItemDragDrop* op, const FVector2D& screenPos); // 같은 격자의 아이템을 드롭하는 함수
+	bool ResolveDropCell(const FVector2D& screenPos, UItemDragDrop* op, int32& outX, int32& outY) const; // 드롭 대상 셀을 계산하는 함수
+	int64 FindInstanceUIDAt(const FVector2D& screenPos) const; // 화면 좌표의 칸에 있는 아이템을 찾는 함수
 
 
 	/* 바인딩 위젯 */

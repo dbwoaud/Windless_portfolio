@@ -85,89 +85,26 @@ bool UItemGridWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDropE
 	HidePlacementHighlight();
 
 	UItemDragDrop* op = Cast<UItemDragDrop>(InOperation);
-	if (!op || !owningInventory || op->bUseOnly)
+	if (!op || !op->sourceInventory || !owningInventory || op->bUseOnly)
 		return false;
 
-	int32 cellX, cellY;
-	const bool bInside = ResolveDropCell(InGeometry, InDragDropEvent.GetScreenSpacePosition(), op, cellX, cellY);
+	const FVector2D screenPos = InDragDropEvent.GetScreenSpacePosition();
+	if (op->sourceInventory != owningInventory)
+		return DropFromOtherInventory(op, screenPos);
 
-	UInventoryComponent* source = op->sourceInventory;
-	if (!source)
-		return false;
-
-	/* 컨테이너 간 이동 */
-	if (source != owningInventory)
-	{
-		if (!bInside)
-			return false;
-
-		if (op->sourceType == EDragSource::EDS_EquipSlot || op->sourceType == EDragSource::EDS_QuickSlot)
-			return false;
-
-		if (source->TransferInstanceTo(owningInventory, op->instanceUID, cellX, cellY, op->bRotated))
-			return true;
-
-		/* 배치 실패 시 대상 칸의 아이템과 스택 합치기 시도 */
-		const FGeometry canvasGeo = itemCanvas->GetCachedGeometry();
-		const FVector2D local = canvasGeo.AbsoluteToLocal(InDragDropEvent.GetScreenSpacePosition());
-		const int32 targetX = FMath::FloorToInt(local.X / cellSize);
-		const int32 targetY = FMath::FloorToInt(local.Y / cellSize);
-		const int64 targetUID = owningInventory->FindInstanceUIDAtCell(targetX, targetY);
-
-		if (targetUID == 0)
-			return false;
-
-		return source->TransferMergeTo(owningInventory, op->instanceUID, targetUID);
-	}
-
-	/* 같은 컨테이너 내부 */
 	switch (op->sourceType)
 	{
-		case EDragSource::EDS_Grid:
-		{
-			if (!bInside)
-				return false;
+	case EDragSource::EDS_Grid:
+		return DropFromGrid(op, screenPos);
 
-			/* 나누기 드래그 */
-			if (op->bSplitDrag)
-			{
-				const FItemInstance srcInst = owningInventory->FindInstance(op->instanceUID);
-				if (!owningInventory->CanPlaceNewInstanceAt(srcInst.itemId, cellX, cellY, op->bRotated))
-					return false;
+	case EDragSource::EDS_EquipSlot:
+		return owningInventory->UnequipSlot(op->sourceSlot);
 
-				if (owningScreen)
-					owningScreen->OpenSplitPopup(owningInventory, op->instanceUID, cellX, cellY, op->bRotated);
+	case EDragSource::EDS_QuickSlot:
+		return owningInventory->UnequipQuickSlot(op->sourceQuickSlot);
 
-				return true;
-			}
-
-			/* 이동 */
-			if (owningInventory->MoveItem(op->instanceUID, cellX, cellY, op->bRotated))
-				return true;
-
-			const FGeometry canvasGeo = itemCanvas->GetCachedGeometry();
-			const FVector2D local = canvasGeo.AbsoluteToLocal(InDragDropEvent.GetScreenSpacePosition());
-			const int32 targetX = FMath::FloorToInt(local.X / cellSize);
-			const int32 targetY = FMath::FloorToInt(local.Y / cellSize);
-			const int64 targetUID = owningInventory->FindInstanceUIDAtCell(targetX, targetY);
-
-			if (targetUID == 0 || targetUID == op->instanceUID)
-				return false;
-
-			if (owningInventory->MergeStacks(op->instanceUID, targetUID))
-				return true;
-
-			return owningInventory->SwapItems(op->instanceUID, targetUID);
-		}
-
-		case EDragSource::EDS_EquipSlot:
-			return owningInventory->UnequipSlot(op->sourceSlot);
-
-		case EDragSource::EDS_QuickSlot:
-			return owningInventory->UnequipQuickSlot(op->sourceQuickSlot);
-
-		default:
-			return false;
+	default:
+		return false;
 	}
 }
 
@@ -291,7 +228,7 @@ void UItemGridWidget::UpdatePlacementHighlight(const FVector2D& screenPos, UItem
 		return;
 
 	int32 cellX, cellY;
-	if (!ResolveDropCell(GetCachedGeometry(), screenPos, op, cellX, cellY))
+	if (!ResolveDropCell(screenPos, op, cellX, cellY))
 	{
 		HidePlacementHighlight();
 		return;
@@ -338,7 +275,51 @@ void UItemGridWidget::UpdatePlacementHighlight(const FVector2D& screenPos, UItem
 	placementHighlight->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
-bool UItemGridWidget::ResolveDropCell(const FGeometry& InGeometry, const FVector2D& screenPos, UItemDragDrop* op, int32& outX, int32& outY) const
+bool UItemGridWidget::DropFromOtherInventory(UItemDragDrop* op, const FVector2D& screenPos)
+{
+	if (op->sourceType == EDragSource::EDS_EquipSlot || op->sourceType == EDragSource::EDS_QuickSlot)
+		return false;
+
+	int32 cellX, cellY;
+	if (!ResolveDropCell(screenPos, op, cellX, cellY))
+		return false;
+
+	UInventoryComponent* source = op->sourceInventory;
+	if (source->TransferInstanceTo(owningInventory, op->instanceUID, cellX, cellY, op->bRotated))
+		return true;
+
+	const int64 targetUID = FindInstanceUIDAt(screenPos);
+	return targetUID != 0 && source->TransferMergeTo(owningInventory, op->instanceUID, targetUID);
+}
+
+bool UItemGridWidget::DropFromGrid(UItemDragDrop* op, const FVector2D& screenPos)
+{
+	int32 cellX, cellY;
+	if (!ResolveDropCell(screenPos, op, cellX, cellY))
+		return false;
+
+	if (op->bSplitDrag) // 나누기 드래그
+	{
+		const FItemInstance srcInst = owningInventory->FindInstance(op->instanceUID);
+		if (!owningInventory->CanPlaceNewInstanceAt(srcInst.itemId, cellX, cellY, op->bRotated))
+			return false;
+
+		if (owningScreen)
+			owningScreen->OpenSplitPopup(owningInventory, op->instanceUID, cellX, cellY, op->bRotated);
+		return true;
+	}
+
+	if (owningInventory->MoveItem(op->instanceUID, cellX, cellY, op->bRotated))
+		return true;
+
+	const int64 targetUID = FindInstanceUIDAt(screenPos);
+	if (targetUID == 0 || targetUID == op->instanceUID)
+		return false;
+
+	return owningInventory->MergeStacks(op->instanceUID, targetUID) || owningInventory->SwapItems(op->instanceUID, targetUID);
+}
+
+bool UItemGridWidget::ResolveDropCell(const FVector2D& screenPos, UItemDragDrop* op, int32& outX, int32& outY) const
 {
 	if (!itemCanvas || !op)
 		return false;
@@ -353,4 +334,10 @@ bool UItemGridWidget::ResolveDropCell(const FGeometry& InGeometry, const FVector
 	outX = FMath::FloorToInt(local.X / cellSize) - op->grabOffsetX;
 	outY = FMath::FloorToInt(local.Y / cellSize) - op->grabOffsetY;
 	return true;
+}
+
+int64 UItemGridWidget::FindInstanceUIDAt(const FVector2D& screenPos) const
+{
+	const FVector2D local = itemCanvas->GetCachedGeometry().AbsoluteToLocal(screenPos);
+	return owningInventory->FindInstanceUIDAtCell(FMath::FloorToInt(local.X / cellSize), FMath::FloorToInt(local.Y / cellSize));
 }

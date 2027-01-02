@@ -70,6 +70,15 @@ struct FCardModifier
 	const TCHAR* source = TEXT("");                         // 디버그용 출처
 
 	bool Matches(const FCardEntry& entry) const { return bWholeBundle ? entry.bundle == bundle : entry.card == card; }
+
+	static FCardModifier MakeBlock(EEnemyCard blockedCard, const TCHAR* reason) // 카드를 뽑지 못하게 막는 보정을 만드는 함수
+	{
+		FCardModifier modifier;
+		modifier.card = blockedCard;
+		modifier.multiplier = 0.f;
+		modifier.source = reason;
+		return modifier;
+	}
 };
 
 /* 직전에 고른 카드 정보 */

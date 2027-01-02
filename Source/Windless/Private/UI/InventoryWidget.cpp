@@ -2,19 +2,10 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/InventoryComponent.h"
 #include "Components/Image.h"
-#include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
-#include "Components/UniformGridPanel.h"
-#include "Components/UniformGridSlot.h"
 #include "Components/PlayerInventoryUIComponent.h"
-#include "Components/SizeBox.h"
-#include "Components/VerticalBoxSlot.h"
 #include "Components/Border.h"
-#include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
-#include "Components/VerticalBox.h"
 #include "Components/TextBlock.h"
-#include "Components/PlayerHUDComponent.h" 
+#include "Components/PlayerHUDComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "TimerManager.h"
@@ -24,29 +15,15 @@
 #include "UI/EquipmentSlotWidget.h"
 #include "UI/MyItemContextMenuWidget.h"
 #include "UI/ItemSplitPopupWidget.h"
-#include "UI/ItemInfoPopupWidget.h" 
+#include "UI/ItemInfoPopupWidget.h"
 #include "UI/ItemHoverInfoWidget.h"
 #include "UI/InventoryPopupWidget.h"
 #include "UI/InventorySlotWidget.h"
+#include "UI/InventoryStyle.h"
 #include "UI/ItemGridWidget.h"
 #include "UI/BodyPart/BodyPartSlotWidget.h"
 #include "UI/ViewModel/InventoryViewModel.h"
 #include "UI/ViewModel/PlayerStatusViewModel.h"
-#include "UI/WindlessUIStyle.h"
-
-namespace BagLayout
-{
-	const float Side = 64.f;
-	const float Top = 122.f;
-	const float Bottom = 72.f;
-	const float Gap = 8.f;
-	const float EquipEnd = 0.30f;
-	const float BagEnd = 0.66f;
-	const float CellSize = 92.f;
-	const float GridTop = Top + 46.f;
-	const float DetailTop = GridTop + CellSize * 6.f + 34.f;
-	const float DollScale = 1.12f;
-}
 
 static void RefreshItemSlots(const TArray<TObjectPtr<UInventorySlotWidget>>& slots)
 {
@@ -54,166 +31,6 @@ static void RefreshItemSlots(const TArray<TObjectPtr<UInventorySlotWidget>>& slo
 	{
 		if (slot)
 			slot->RefreshSlot();
-	}
-}
-
-static void StyleInventory(UUserWidget* widget)
-{
-	using namespace BagLayout;
-
-	UWidgetTree* tree = widget->WidgetTree;
-	if (!tree || tree->FindWidget(TEXT("WI_Header")))
-		return;
-
-	WindlessUI::StyleTree(widget);
-
-	for (const TCHAR* name : { TEXT("Image"), TEXT("Image1") })
-	{
-		if (UImage* panel = Cast<UImage>(tree->FindWidget(name)))
-		{
-			panel->SetBrush(WindlessUI::Box(FLinearColor(0.f, 0.f, 0.f, 0.35f), FLinearColor::Transparent));
-			panel->SetColorAndOpacity(FLinearColor::White);
-		}
-	}
-	WindlessUI::BodyText(Cast<UTextBlock>(tree->FindWidget(TEXT("TextBlock_139"))));
-	if (UImage* silhouette = Cast<UImage>(tree->FindWidget(TEXT("CharacterSilhouette"))))
-		silhouette->SetBrushTintColor(FSlateColor(WindlessUI::Alpha(WindlessUI::GoldDim, 0.2f)));
-
-	UImage* dimmer = Cast<UImage>(tree->FindWidget(TEXT("Dimmer")));
-	UCanvasPanel* root = Cast<UCanvasPanel>(tree->RootWidget);
-	if (!root || !dimmer || dimmer->GetVisibility() == ESlateVisibility::Collapsed)
-		return;
-
-	auto place = [root](UWidget* child, const FAnchors& anchors, const FMargin& offsets, const FVector2D& alignment, bool bAutoSize, int32 zOrder = 0)
-	{
-		UCanvasPanelSlot* slot = root->AddChildToCanvas(child);
-		slot->SetAnchors(anchors);
-		slot->SetOffsets(offsets);
-		slot->SetAlignment(alignment);
-		slot->SetAutoSize(bAutoSize);
-		slot->SetZOrder(zOrder);
-	};
-	auto image = [tree](const FSlateBrush& brush)
-	{
-		UImage* result = tree->ConstructWidget<UImage>();
-		result->SetBrush(brush);
-		result->SetVisibility(ESlateVisibility::HitTestInvisible);
-		return result;
-	};
-
-	auto frame = [&](float from, float to, float left, float right, const TCHAR* title)
-	{
-		place(image(WindlessUI::Box(FLinearColor(0.f, 0.f, 0.f, 0.38f), WindlessUI::Alpha(WindlessUI::GoldDim, 0.35f))),
-			FAnchors(from, 0.f, to, 1.f), FMargin(left, Top, right, Bottom), FVector2D::ZeroVector, false, -1);
-		place(WindlessUI::Caption(widget, FText::FromString(title)),
-			FAnchors(from, 0.f), FMargin(left + 20.f, Top + 14.f, 0.f, 0.f), FVector2D::ZeroVector, true);
-		place(image(WindlessUI::Material(TEXT("MI_UI_DividerGold"))),
-			FAnchors(from, 0.f, to, 0.f), FMargin(left + 20.f, Top + 36.f, right + 20.f, 1.f), FVector2D::ZeroVector, false);
-	};
-
-	if (UCanvasPanelSlot* dimmerSlot = Cast<UCanvasPanelSlot>(dimmer->Slot))
-		dimmerSlot->SetZOrder(-3);
-	place(image(WindlessUI::Material(TEXT("MI_UI_PageBackdrop"))), FAnchors(0.f, 0.f, 1.f, 1.f), FMargin(0.f), FVector2D::ZeroVector, false, -2);
-
-	UWidget* header = WindlessUI::Header(widget, FText::FromString(TEXT("소지품")), FText::FromString(TEXT("가방")));
-	header->Rename(TEXT("WI_Header"));
-	place(header, FAnchors(0.f, 0.f), FMargin(Side, 36.f, 0.f, 0.f), FVector2D::ZeroVector, true);
-	place(image(WindlessUI::Material(TEXT("MI_UI_DividerGold"))), FAnchors(0.f, 0.f, 1.f, 0.f), FMargin(Side, 106.f, Side, 1.f), FVector2D::ZeroVector, false);
-
-	TArray<TPair<FText, FText>> hints;
-	hints.Emplace(FText::FromString(TEXT("Tab")), FText::FromString(TEXT("닫기")));
-	hints.Emplace(FText::FromString(TEXT("F")), FText::FromString(TEXT("장착 / 퀵슬롯")));
-	hints.Emplace(FText::FromString(TEXT("R")), FText::FromString(TEXT("돌리기")));
-	hints.Emplace(FText::FromString(TEXT("Q")), FText::FromString(TEXT("버리기")));
-	hints.Emplace(FText::FromString(TEXT("우클릭")), FText::FromString(TEXT("메뉴")));
-	place(WindlessUI::KeyHints(widget, hints), FAnchors(0.f, 1.f), FMargin(Side, -28.f, 0.f, 0.f), FVector2D(0.f, 1.f), true);
-
-	UTextBlock* mark = tree->ConstructWidget<UTextBlock>();
-	mark->SetText(FText::FromString(TEXT("Windless")));
-	WindlessUI::Text(mark, 9.f, 340, WindlessUI::Alpha(WindlessUI::GoldDim, 0.45f));
-	place(mark, FAnchors(1.f, 1.f), FMargin(-Side, -32.f, 0.f, 0.f), FVector2D(1.f, 1.f), true);
-
-	frame(0.f, EquipEnd, Side, Gap, TEXT("장비"));
-	frame(EquipEnd, BagEnd, Gap, Gap, TEXT("가방 칸"));
-	frame(BagEnd, 1.f, Gap, Side, TEXT("상자"));
-
-	if (UCanvasPanel* doll = Cast<UCanvasPanel>(tree->FindWidget(TEXT("DollCanvas"))))
-	{
-		for (UPanelSlot* panelSlot : doll->GetSlots())
-		{
-			if (UCanvasPanelSlot* dollSlot = Cast<UCanvasPanelSlot>(panelSlot))
-				dollSlot->SetPosition(dollSlot->GetPosition() - FVector2D(0.f, 80.f));
-		}
-	}
-	if (USizeBox* dollBox = Cast<USizeBox>(tree->FindWidget(TEXT("SizeBox_Doll"))))
-	{
-		dollBox->SetHeightOverride(630.f);
-		dollBox->SetRenderTransformPivot(FVector2D(0.5f, 0.f));
-		dollBox->SetRenderScale(FVector2D(DollScale, DollScale));
-		place(dollBox, FAnchors(EquipEnd * 0.5f, 0.f), FMargin((Side - Gap) * 0.5f, Top + 84.f, 0.f, 0.f), FVector2D(0.5f, 0.f), true);
-	}
-
-	UHorizontalBox* status = tree->ConstructWidget<UHorizontalBox>();
-	const TCHAR* labels[] = { TEXT("체력"), TEXT("스태미나"), TEXT("혼돈"), TEXT("탈피석") };
-	for (int32 index = 0; index < UE_ARRAY_COUNT(labels); ++index)
-	{
-		UVerticalBox* item = tree->ConstructWidget<UVerticalBox>();
-		item->AddChildToVerticalBox(WindlessUI::Caption(widget, FText::FromString(labels[index])));
-		UTextBlock* value = tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), *FString::Printf(TEXT("WI_Stat%d"), index));
-		value->SetText(FText::FromString(TEXT("-")));
-		WindlessUI::Text(value, 17.f, 40, WindlessUI::Gold);
-		item->AddChildToVerticalBox(value);
-		UHorizontalBoxSlot* itemSlot = status->AddChildToHorizontalBox(item);
-		itemSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	}
-	place(image(WindlessUI::Material(TEXT("MI_UI_DividerGold"))), FAnchors(0.f, 1.f, EquipEnd, 1.f), FMargin(Side + 20.f, -(Bottom + 84.f), Gap + 20.f, 1.f), FVector2D::ZeroVector, false);
-	place(status, FAnchors(0.f, 1.f, EquipEnd, 1.f), FMargin(Side + 24.f, -(Bottom + 70.f), Gap + 24.f, 54.f), FVector2D::ZeroVector, false);
-
-	if (UItemGridWidget* grid = Cast<UItemGridWidget>(tree->FindWidget(TEXT("playerGrid"))))
-		grid->SetCellSize(CellSize);
-	const float bagCenter = (EquipEnd + BagEnd) * 0.5f;
-	if (USizeBox* gridPanel = Cast<USizeBox>(tree->FindWidget(TEXT("GridPanel"))))
-	{
-		gridPanel->ClearWidthOverride();
-		gridPanel->ClearHeightOverride();
-		gridPanel->ClearMinDesiredWidth();
-		gridPanel->ClearMinDesiredHeight();
-		place(gridPanel, FAnchors(bagCenter, 0.f), FMargin(0.f, GridTop, 0.f, 0.f), FVector2D(0.5f, 0.f), true);
-	}
-
-	place(WindlessUI::Caption(widget, FText::FromString(TEXT("설명"))), FAnchors(EquipEnd, 0.f), FMargin(Gap + 20.f, DetailTop - 22.f, 0.f, 0.f), FVector2D::ZeroVector, true);
-	place(image(WindlessUI::Material(TEXT("MI_UI_DividerGold"))), FAnchors(EquipEnd, 0.f, BagEnd, 0.f), FMargin(Gap + 20.f, DetailTop - 2.f, Gap + 20.f, 1.f), FVector2D::ZeroVector, false);
-	place(image(WindlessUI::Tile(0.04f, 0.45f)), FAnchors(EquipEnd, 0.f), FMargin(Gap + 24.f, DetailTop + 12.f, 84.f, 84.f), FVector2D::ZeroVector, false);
-	UImage* detailIcon = tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("WI_DetailIcon"));
-	detailIcon->SetVisibility(ESlateVisibility::Collapsed);
-	place(detailIcon, FAnchors(EquipEnd, 0.f), FMargin(Gap + 30.f, DetailTop + 18.f, 72.f, 72.f), FVector2D::ZeroVector, false);
-	UBorder* detail = tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WI_Detail"));
-	detail->SetBrushColor(FLinearColor::Transparent);
-	detail->SetPadding(FMargin(0.f));
-	detail->SetVisibility(ESlateVisibility::HitTestInvisible);
-	UTextBlock* detailHint = tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("WI_DetailHint"));
-	detailHint->SetText(FText::FromString(TEXT("아이템에 마우스를 올리면 여기에 정보가 나옵니다.")));
-	WindlessUI::Text(detailHint, 11.f, 0, WindlessUI::Alpha(WindlessUI::GoldDim, 0.6f));
-	place(detailHint, FAnchors(EquipEnd, 0.f), FMargin(Gap + 128.f, DetailTop + 14.f, 0.f, 0.f), FVector2D::ZeroVector, true);
-	place(detail, FAnchors(EquipEnd, 0.f, BagEnd, 1.f), FMargin(Gap + 128.f, DetailTop + 8.f, Gap + 20.f, Bottom + 12.f), FVector2D::ZeroVector, false);
-
-	UTextBlock* chestHint = tree->ConstructWidget<UTextBlock>();
-	chestHint->SetText(FText::FromString(TEXT("열어 둔 상자가 없습니다.")));
-	WindlessUI::Text(chestHint, 11.f, 0, WindlessUI::Alpha(WindlessUI::GoldDim, 0.6f));
-	place(chestHint, FAnchors(BagEnd, 0.f), FMargin(Gap + 20.f, Top + 52.f, 0.f, 0.f), FVector2D::ZeroVector, true);
-
-	if (UWidget* old = tree->FindWidget(TEXT("HorizontalBox")))
-	{
-		if (UCanvasPanelSlot* oldSlot = Cast<UCanvasPanelSlot>(old->Slot))
-		{
-			oldSlot->SetAnchors(FAnchors(BagEnd, 0.f, 1.f, 1.f));
-			oldSlot->SetOffsets(FMargin(Gap, Top + 46.f, Side, Bottom + 12.f));
-		}
-	}
-	for (const TCHAR* name : { TEXT("EquipOverlay"), TEXT("InventoryOverlay") })
-	{
-		if (UWidget* empty = tree->FindWidget(name))
-			empty->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
 
@@ -470,7 +287,7 @@ void UInventoryWidget::HandleStatusChanged(uint8 field)
 void UInventoryWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	StyleInventory(this);
+	WindlessInventoryStyle::Apply(this);
 
 	inventoryViewModel = NewObject<UInventoryViewModel>(this);
 	inventoryViewModel->onFieldChanged.AddUObject(this, &UInventoryWidget::HandleInventoryFieldChanged);

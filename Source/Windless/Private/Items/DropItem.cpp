@@ -12,6 +12,7 @@ ADropItem::ADropItem()
 	interactionRadius = 130.f;
 	collisionRadius = 14.f;
 	baseLightIntensity = 500.f;
+	baseLightRadius = 160.f;
 	interactionText = NSLOCTEXT("DropItem", "PickUp", "줍기");
 
 	if (itemCollision)

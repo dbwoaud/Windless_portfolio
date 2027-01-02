@@ -24,10 +24,10 @@ protected:
 private:	
 	/* 컴포넌트 */
 	UPROPERTY()
-	UAttributeComponent* ownerAttributes = nullptr; // 같은 액터의 속성 컴포넌트
+	TObjectPtr<UAttributeComponent> ownerAttributes = nullptr; // 같은 액터의 속성 컴포넌트
 
 	UPROPERTY()
-	UBodyPartComponent* ownerBodyParts = nullptr; // 같은 액터의 부위 컴포넌트
+	TObjectPtr<UBodyPartComponent> ownerBodyParts = nullptr; // 같은 액터의 부위 컴포넌트
 
 
 	/* 혼돈 시스템 */
@@ -35,10 +35,10 @@ private:
 	void DebugLoseChaos(); // 정신력을 감소시키는 함수(디버그용)
 
 	UPROPERTY(EditAnywhere, Category = "Debug Input|Chaos")
-	UInputAction* recoverChaosAction; // 정신력 회복 입력 액션(디버그용)
+	TObjectPtr<UInputAction> recoverChaosAction; // 정신력 회복 입력 액션(디버그용)
 
 	UPROPERTY(EditAnywhere, Category = "Debug Input|Chaos")
-	UInputAction* loseChaosAction;    // 정신력 감소 입력 액션(디버그용)
+	TObjectPtr<UInputAction> loseChaosAction;    // 정신력 감소 입력 액션(디버그용)
 
 	UPROPERTY(EditAnywhere, Category = "Debug|Chaos")
 	float chaosDebugStep = 20.f; // 정신력 디버그 1회 증감량
@@ -50,13 +50,13 @@ private:
 	void DebugHealAllParts(); // 모든 부위를 회복하는 함수(디버그용)
 
 	UPROPERTY(EditAnywhere, Category = "Debug Input|BodyPart")
-	UInputAction* damagePartAction; // 선택 부위 대미지 적용 입력 액션(디버그용)
+	TObjectPtr<UInputAction> damagePartAction; // 선택 부위 대미지 적용 입력 액션(디버그용)
 
 	UPROPERTY(EditAnywhere, Category = "Debug Input|BodyPart")
-	UInputAction* cyclePartAction; // 대상 부위 변경 입력 액션(디버그용)
+	TObjectPtr<UInputAction> cyclePartAction; // 대상 부위 변경 입력 액션(디버그용)
 
 	UPROPERTY(EditAnywhere, Category = "Debug Input|BodyPart")
-	UInputAction* healPartsAction; // 전체 부위 회복 입력 액션(디버그용)
+	TObjectPtr<UInputAction> healPartsAction; // 전체 부위 회복 입력 액션(디버그용)
 
 	UPROPERTY(EditAnywhere, Category = "Debug|BodyPart")
 	float partDamageStep = 25.f; // 부위 디버그 1회 대미지량

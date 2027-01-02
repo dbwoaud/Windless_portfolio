@@ -15,8 +15,8 @@ public:
 
 private:
 	UPROPERTY(meta = (BindWidgetOptional))
-	UTextBlock* speakerText; // 화자 이름
+	TObjectPtr<UTextBlock> speakerText; // 화자 이름
 
 	UPROPERTY(meta = (BindWidget))
-	UTextBlock* dialogueText; // 대사 본문
+	TObjectPtr<UTextBlock> dialogueText; // 대사 본문
 };

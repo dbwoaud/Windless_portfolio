@@ -38,9 +38,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyStatusFieldMapTest, "Windless.UI.BodyStatu
 	bool FBodyStatusFieldMapTest::RunTest(const FString& Parameters)
 {
 	/* 머리 ~ 오른다리는 필드와 서로 왕복 */
-	for (int32 i = (int32)EBodyPart::EBP_Head; i <= (int32)EBodyPart::EBP_RightLeg; ++i)
+	for (int32 i = static_cast<int32>(EBodyPart::EBP_Head); i <= static_cast<int32>(EBodyPart::EBP_RightLeg); ++i)
 	{
-		const EBodyPart part = (EBodyPart)i;
+		const EBodyPart part = static_cast<EBodyPart>(i);
 		EBodyStatusField field = EBodyStatusField::Count;
 		TestTrue(*FString::Printf(TEXT("부위 %d는 필드가 있음"), i), UBodyStatusViewModel::TryGetPartField(part, field));
 		TestEqual(*FString::Printf(TEXT("부위 %d 왕복"), i), UBodyStatusViewModel::GetFieldPart(field), part);

@@ -12,17 +12,17 @@ void UCombatCheats::WLCombat()
 	if (!character)
 		return;
 
-	UE_LOG(LogWindless, Warning, TEXT("[전투 상태] %s (남은 %.1f초)"),
+	UE_LOG(LogWindless, Display, TEXT("[전투 상태] %s (남은 %.1f초)"),
 		character->IsInCombatState() ? TEXT("전투 중") : TEXT("해제"), character->GetTimeSinceLastDamage());
 
-	UE_LOG(LogWindless, Warning, TEXT("[전투 수치] 공격력(무기 제외)=%.1f | 스태미나 %.1f"),
+	UE_LOG(LogWindless, Display, TEXT("[전투 수치] 공격력(무기 제외)=%.1f | 스태미나 %.1f"),
 		character->GetAttackPower(), character->GetCurrentStamina());
 
 	auto logWeapon = [character](const TCHAR* handLabel, const AWeapon* weapon)
 		{
 			if (!weapon)
 			{
-				UE_LOG(LogWindless, Warning, TEXT("[무기] %s: 없음"), handLabel);
+				UE_LOG(LogWindless, Display, TEXT("[무기] %s: 없음"), handLabel);
 				return;
 			}
 
@@ -30,7 +30,7 @@ void UCombatCheats::WLCombat()
 			const FAttackSpec& light = weapon->GetAttackSpec(EAttackType::EAT_Light);
 			const FAttackSpec& heavy = weapon->GetAttackSpec(EAttackType::EAT_Heavy);
 			const FAttackSpec& jump = weapon->GetAttackSpec(EAttackType::EAT_Jump);
-			UE_LOG(LogWindless, Warning, TEXT("[무기] %s: %s 타입=%s | 공격력=%.1f (약 %.1f / 강 %.1f / 점프 %.1f) | 약(%.0f/%.0f) 강(%.0f/%.0f) 점프(%.0f/%.0f) [스태미나/충격량] | 가드수치=%.0f"),
+			UE_LOG(LogWindless, Display, TEXT("[무기] %s: %s 타입=%s | 공격력=%.1f (약 %.1f / 강 %.1f / 점프 %.1f) | 약(%.0f/%.0f) 강(%.0f/%.0f) 점프(%.0f/%.0f) [스태미나/충격량] | 가드수치=%.0f"),
 				handLabel, *weapon->GetName(), *UEnum::GetValueAsString(weapon->GetWeaponType()),
 				attackPower,
 				WindlessCombat::CalcHitDamage(attackPower, EAttackType::EAT_Light),
@@ -54,7 +54,7 @@ void UCombatCheats::WLStagger()
 		return;
 
 	if (character->ForceStrongStagger(character->GetActorLocation() + character->GetActorForwardVector() * 100.f))
-		UE_LOG(LogWindless, Warning, TEXT("[디버그] 플레이어 강한 경직 시험"));
+		UE_LOG(LogWindless, Display, TEXT("[디버그] 플레이어 강한 경직 시험"));
 }
 
 void UCombatCheats::WLSignal(const FString& signalName, float duration)
@@ -81,5 +81,5 @@ void UCombatCheats::WLSignal(const FString& signalName, float duration)
 		}
 	}
 
-	UE_LOG(LogWindless, Warning, TEXT("[AI 신호] 사용법: WLSignal attack | whiff | item | aim | guard"));
+	UE_LOG(LogWindless, Display, TEXT("[AI 신호] 사용법: WLSignal attack | whiff | item | aim | guard"));
 }

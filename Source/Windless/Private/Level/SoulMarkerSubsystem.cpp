@@ -60,11 +60,11 @@ void USoulMarkerSubsystem::PrintDebugInfo() const
 {
 	if (currentRecord.bValid)
 	{
-		UE_LOG(LogWindless, Warning, TEXT("[손실 회수] 탈피석 %d @ %s"),
+		UE_LOG(LogWindless, Display, TEXT("[손실 회수] 탈피석 %d @ %s"),
 			currentRecord.moltStones, *currentRecord.location.ToCompactString());
 	}
 	else
-		UE_LOG(LogWindless, Warning, TEXT("[손실 회수] 대기 중인 손실 지점 없음"));
+		UE_LOG(LogWindless, Display, TEXT("[손실 회수] 대기 중인 손실 지점 없음"));
 }
 
 bool USoulMarkerSubsystem::DoesSupportWorldType(const EWorldType::Type worldType) const

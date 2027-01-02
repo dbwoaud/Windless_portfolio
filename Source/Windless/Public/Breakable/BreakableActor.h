@@ -22,10 +22,10 @@ protected:
 	virtual void BeginPlay() override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	UGeometryCollectionComponent* geometryCollection; // 파괴 가능한 객체의 지오메트리 컬렉션 컴포넌트
+	TObjectPtr<UGeometryCollectionComponent> geometryCollection; // 파괴 가능한 객체의 지오메트리 컬렉션 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	UCapsuleComponent* capsule; // 캡슐 콜라이더 컴포넌트 
+	TObjectPtr<UCapsuleComponent> capsule; // 캡슐 콜라이더 컴포넌트 
 
 private:
 	UPROPERTY(EditAnywhere, Category = "Breakable Properties")

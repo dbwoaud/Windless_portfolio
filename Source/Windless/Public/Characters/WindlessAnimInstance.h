@@ -18,7 +18,7 @@ public:
 	virtual void NativeUpdateAnimation(float deltaTime) override;
 
 	UPROPERTY(BlueprintReadOnly)
-	AWindlessCharacter* windlessCharacter; // 플레이어 캐릭터 인스턴스
+	TObjectPtr<AWindlessCharacter> windlessCharacter; // 플레이어 캐릭터 인스턴스
 
 	UPROPERTY(BlueprintReadOnly, Category = State)
 	ECharacterState characterState; // 플레이어 캐릭터의 무기 장착 상태
@@ -30,7 +30,7 @@ public:
 	TEnumAsByte<EDeathPose> deathPose; // 플레이어 캐릭터의 죽음 애니메이션 포즈 목록
 
 	UPROPERTY(BlueprintReadOnly, Category = Movement)
-	UCharacterMovementComponent* windlessCharacterMovement; //플레이어 캐릭터 인스턴스의 이동 컴포넌트
+	TObjectPtr<UCharacterMovementComponent> windlessCharacterMovement; //플레이어 캐릭터 인스턴스의 이동 컴포넌트
 
 	UPROPERTY(BlueprintReadOnly, Category = Movement)
 	float groundSpeed; // 플레이어 캐릭터의 현재 속도

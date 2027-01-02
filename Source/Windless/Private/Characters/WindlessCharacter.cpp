@@ -618,7 +618,7 @@ void AWindlessCharacter::SetOverlappingItem(AItems* item)
 
 void AWindlessCharacter::SetHandWeapon(EEquipSlot slot, AWeapon* weapon)
 {
-	AWeapon*& handWeapon = (slot == EEquipSlot::EES_LeftHand) ? leftHandWeapon : rightHandWeapon;
+	TObjectPtr<AWeapon>& handWeapon = (slot == EEquipSlot::EES_LeftHand) ? leftHandWeapon : rightHandWeapon;
 	AWeapon* previousWeapon = handWeapon;
 	if (previousWeapon == weapon)
 		return;
@@ -1162,7 +1162,7 @@ void AWindlessCharacter::CancelCurrentAttack()
 
 void AWindlessCharacter::ApplyGuardBreakStagger()
 {
-	UE_LOG(LogWindless, Warning, TEXT("[경직] 가드 브레이크 - 무방비 상태"));
+	UE_LOG(LogWindless, Log, TEXT("[경직] 가드 브레이크 - 무방비 상태"));
 	SetForceStaggerOnHit(true);
 }
 
@@ -1588,7 +1588,7 @@ void AWindlessCharacter::NotifyPerfectDodge()
 
 void AWindlessCharacter::HandleChaosStateChanged(EChaosState newState)
 {
-	UE_LOG(LogWindless, Warning, TEXT("[혼돈] 단계 변경 -> %d (현재 혼돈 %.1f)"), (int32)newState, attributes ? attributes->GetChaos() : 0.f);
+	UE_LOG(LogWindless, Log, TEXT("[혼돈] 단계 변경 -> %d (현재 혼돈 %.1f)"), static_cast<int32>(newState), attributes ? attributes->GetChaos() : 0.f);
 	OnChaosStateChangedBP(newState);
 }
 
@@ -1709,7 +1709,7 @@ void AWindlessCharacter::RefreshCharacterState()
 		return;
 	}
 
-const bool bTwoHanded = (rightHandWeapon && rightHandWeapon->OccupiesBothHands()) || (leftHandWeapon && leftHandWeapon->OccupiesBothHands()); 
+	const bool bTwoHanded = (rightHandWeapon && rightHandWeapon->OccupiesBothHands()) || (leftHandWeapon && leftHandWeapon->OccupiesBothHands()); 
 	characterState = bTwoHanded ? ECharacterState::ECS_EquippedTwoHandedWeapon : ECharacterState::ECS_EquippedOneHandedWeapon;
 }
 
@@ -1789,7 +1789,7 @@ void AWindlessCharacter::HandleEyeDamageInjury()
 		{
 			bEyeDamageActive = bEye;
 			OnEyeDamageChanged(bEye);
-			UE_LOG(LogWindless, Warning, TEXT("[안구손상] %s -> 락온거리배율 %.2f"), bEye ? TEXT("발동") : TEXT("회복"), GetLockOnRangeMultiplier());
+			UE_LOG(LogWindless, Log, TEXT("[안구손상] %s -> 락온거리배율 %.2f"), bEye ? TEXT("발동") : TEXT("회복"), GetLockOnRangeMultiplier());
 		}
 	}
 }

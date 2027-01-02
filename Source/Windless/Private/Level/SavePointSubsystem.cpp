@@ -149,7 +149,7 @@ void USavePointSubsystem::ResetProgress()
 
 void USavePointSubsystem::PrintDebugInfo() const
 {
-	UE_LOG(LogWindless, Warning, TEXT("===== [세이브포인트] 로드 %d곳 / 활성 %d곳 ====="), loadedSavePoints.Num(), activatedSavePoints.Num());
+	UE_LOG(LogWindless, Display, TEXT("===== [세이브포인트] 로드 %d곳 / 활성 %d곳 ====="), loadedSavePoints.Num(), activatedSavePoints.Num());
 
 	for (const TPair<FName, FSavePointRecord>& pair : activatedSavePoints)
 		UE_LOG(LogWindless, Log, TEXT("  [활성 #%d] %-20s %s  %s"),

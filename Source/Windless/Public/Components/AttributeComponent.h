@@ -217,7 +217,7 @@ private:
 	EChaosState chaosState = EChaosState::ECS_Neutral; // 현재 혼돈 단계
 
 	UPROPERTY(EditAnywhere, Category = "Actor Attributes|Chaos")
-	UDataTable* chaosStateTable = nullptr; // 혼돈 단계별 수치 테이블
+	TObjectPtr<UDataTable> chaosStateTable = nullptr; // 혼돈 단계별 수치 테이블
 
 	UPROPERTY(Transient)
 	TMap<EChaosState, FChaosStateData> chaosStateCache; // 혼돈 상태 캐시

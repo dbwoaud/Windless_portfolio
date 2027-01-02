@@ -29,25 +29,25 @@ protected:
 	void Look(const FInputActionValue& value); // 회전 입력 시 실행되는 함수
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category= Input)
-	UInputMappingContext* birdMappingContext; // 입력 매핑 컨텍스트
+	TObjectPtr<UInputMappingContext> birdMappingContext; // 입력 매핑 컨텍스트
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input)
-	UInputAction* moveAction; // 이동 입력 액션
+	TObjectPtr<UInputAction> moveAction; // 이동 입력 액션
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input)
-	UInputAction* lookAction; // 회전 입력 액션
+	TObjectPtr<UInputAction> lookAction; // 회전 입력 액션
 
 private:
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere)
-	UCapsuleComponent* capsule; // 캡슐 콜라이더 컴포넌트
+	TObjectPtr<UCapsuleComponent> capsule; // 캡슐 콜라이더 컴포넌트
 
 	UPROPERTY(VisibleAnywhere)
-	USkeletalMeshComponent* birdMesh; // 스켈레탈 메쉬 컴포넌트 
+	TObjectPtr<USkeletalMeshComponent> birdMesh; // 스켈레탈 메쉬 컴포넌트 
 
 	UPROPERTY(VisibleAnywhere)
-	USpringArmComponent* springArm; // 스프링 암 컴포넌트
+	TObjectPtr<USpringArmComponent> springArm; // 스프링 암 컴포넌트
 
 	UPROPERTY(VisibleAnywhere)
-	UCameraComponent* viewCamera; // 카메라 컴포넌트
+	TObjectPtr<UCameraComponent> viewCamera; // 카메라 컴포넌트
 };

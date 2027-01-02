@@ -48,16 +48,16 @@ protected:
 
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, Category = "SavePoint")
-	USceneComponent* sceneRoot; // 루트 씬 컴포넌트
+	TObjectPtr<USceneComponent> sceneRoot; // 루트 씬 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = "SavePoint")
-	UStaticMeshComponent* savePointMesh; // 균열 정적 메쉬
+	TObjectPtr<UStaticMeshComponent> savePointMesh; // 균열 정적 메쉬
 
 	UPROPERTY(VisibleAnywhere, Category = "Interaction")
-	UInteractionSphereComponent* interactionSphere; // 상호작용 컴포넌트
+	TObjectPtr<UInteractionSphereComponent> interactionSphere; // 상호작용 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = "SavePoint")
-	USphereComponent* saveZoneSphere; // 빛 구역, 안전지대, 회복 구역 판정 구체
+	TObjectPtr<USphereComponent> saveZoneSphere; // 빛 구역, 안전지대, 회복 구역 판정 구체
 
 
 	/* 블루프린트 이벤트 */
@@ -73,7 +73,7 @@ protected:
 
 	/* 세이브 포인트 설정 */
 	UPROPERTY(VisibleAnywhere, Category = "SavePoint")
-	USceneComponent* respawnPoint; // 부활 위치
+	TObjectPtr<USceneComponent> respawnPoint; // 부활 위치
 
 	UPROPERTY(EditAnywhere, Category = "SavePoint")
 	FText interactionText = FText::FromString(TEXT("휴식")); // 활성화 상태 상호작용 텍스트

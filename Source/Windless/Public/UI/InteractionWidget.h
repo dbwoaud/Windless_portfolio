@@ -16,6 +16,6 @@ public:
 
 private:
 	UPROPERTY(meta = (BindWidget))
-	UTextBlock* actionText; // 동작 테스트
+	TObjectPtr<UTextBlock> actionText; // 동작 테스트
 
 };

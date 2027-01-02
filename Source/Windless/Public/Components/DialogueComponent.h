@@ -48,7 +48,7 @@ private:
 	TObjectPtr<APawn> ownerPawn = nullptr; // 컴포넌트를 소유한 폰
 
 	UPROPERTY()
-	UDataTable* currentTable = nullptr; // 대사 정보가 저장된 테이블
+	TObjectPtr<UDataTable> currentTable = nullptr; // 대사 정보가 저장된 테이블
 
 	UPROPERTY()
 	TArray<FName> lineRowNames; // 대화행 이름
@@ -60,7 +60,7 @@ private:
 
 	/* 입력 */
 	UPROPERTY(EditAnywhere, Category = "Dialogue|Input")
-	UInputAction* advanceDialogueAction; // 대화 진행 입력 키
+	TObjectPtr<UInputAction> advanceDialogueAction; // 대화 진행 입력 키
 
 
 	/* 대화 진행 */
@@ -74,7 +74,7 @@ private:
 	TSubclassOf<UDialogueWidget> dialogueWidgetClass; // 대화 위젯 클래스
 
 	UPROPERTY()
-	UDialogueWidget* dialogueWidget = nullptr; // 현재 대화 위젯
+	TObjectPtr<UDialogueWidget> dialogueWidget = nullptr; // 현재 대화 위젯
 
 public:
 	/* 변수 Getter 함수 */

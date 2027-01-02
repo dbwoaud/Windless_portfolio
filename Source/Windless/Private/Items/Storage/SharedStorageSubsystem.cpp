@@ -56,7 +56,7 @@ void USharedStorageSubsystem::ResetStorage()
 void USharedStorageSubsystem::PrintDebugInfo()
 {
 	UInventoryComponent* inventory = GetStorageInventory();
-	UE_LOG(LogWindless, Warning, TEXT("===== [창고] %s %dx%d ====="),
+	UE_LOG(LogWindless, Display, TEXT("===== [창고] %s %dx%d ====="),
 		*GetStorageGradeName(currentGrade).ToString(),
 		inventory ? inventory->GetGridWidth() : 0,
 		inventory ? inventory->GetGridHeight() : 0);

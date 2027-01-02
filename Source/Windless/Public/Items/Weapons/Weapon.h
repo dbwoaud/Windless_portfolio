@@ -60,7 +60,7 @@ protected:
 private:
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, Category = "Weapon Properties|Trace")
-	UBoxComponent* weaponBox; // 박스 콜라이더 컴포넌트
+	TObjectPtr<UBoxComponent> weaponBox; // 박스 콜라이더 컴포넌트
 
 
 	/* 무기 정보 */
@@ -72,7 +72,7 @@ private:
 	FName handSocketOverride = NAME_None; // 손 소켓
 
 	UPROPERTY(EditAnywhere, Category = "Weapon Properties|Sound")
-	USoundBase* equipSound; // 장착 효과음
+	TObjectPtr<USoundBase> equipSound; // 장착 효과음
 
 
 	/* 무기(공격) */
@@ -100,7 +100,7 @@ private:
 	float guardValue = 0.f; // 가드 수치
 
 	UPROPERTY(EditAnywhere, Category = "Weapon Properties|Sound")
-	USoundBase* guardSound; // 가드 효과음
+	TObjectPtr<USoundBase> guardSound; // 가드 효과음
 
 
 	/* 무기(대미지) */
@@ -120,10 +120,10 @@ private:
 	void BoxTrace(FHitResult& boxhit); // 박스 추적으로 타격 지점을 계산하는 함수
 
 	UPROPERTY(VisibleAnywhere, Category = "Weapon Properties|Trace") // 박스 추적의 시작 지점
-	USceneComponent* boxTraceStart;
+	TObjectPtr<USceneComponent> boxTraceStart;
 
 	UPROPERTY(VisibleAnywhere, Category = "Weapon Properties|Trace") // 박스 추적의 끝 지점
-	USceneComponent* boxTraceEnd;
+	TObjectPtr<USceneComponent> boxTraceEnd;
 
 	UPROPERTY(EditAnywhere, Category = "Weapon Properties|Trace") // 추적 박스의 크기
 	FVector boxTraceExtent = FVector(5.f);

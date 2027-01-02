@@ -37,7 +37,7 @@ protected:
 
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Trigger")
-	UBoxComponent* triggerBox; // 박스 컴포넌트
+	TObjectPtr<UBoxComponent> triggerBox; // 박스 컴포넌트
 
 
 	/* 트리거 설정 */

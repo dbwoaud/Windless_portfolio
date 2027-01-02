@@ -461,7 +461,7 @@ bool UInventoryComponent::EquipItem(int64 instanceUID, EEquipSlot targetSlot)
 	if (GEngine)
 		GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Cyan,
 			FString::Printf(TEXT("[장착] %s -> 슬롯 %d (ATK+%.0f LimbHP+%.0f)"),
-				*data->itemName.ToString(), (int32)desiredSlot, data->attackPowerBonus, data->maxLimbHPBonus));
+				*data->itemName.ToString(), static_cast<int32>(desiredSlot), data->attackPowerBonus, data->maxLimbHPBonus));
 
 	OnEquipmentChanged.Broadcast();
 	OnInventoryChanged.Broadcast();
@@ -1290,9 +1290,9 @@ bool UInventoryComponent::QuickEquipToQuickSlot(int64 instanceUID)
 		return EquipToQuickSlot(instanceUID, EQuickSlot::EQS_Recovery);
 
 	/* 빈 소모품 슬롯을 1~4 순서로 우선 탐색 */
-	for (uint8 i = (uint8)EQuickSlot::EQS_Consume1; i <= (uint8)EQuickSlot::EQS_Consume4; ++i)
+	for (uint8 i = static_cast<uint8>(EQuickSlot::EQS_Consume1); i <= static_cast<uint8>(EQuickSlot::EQS_Consume4); ++i)
 	{
-		const EQuickSlot candidate = (EQuickSlot)i;
+		const EQuickSlot candidate = static_cast<EQuickSlot>(i);
 		if (FindQuickSlotIndex(candidate) == INDEX_NONE)
 			return EquipToQuickSlot(instanceUID, candidate);
 	}
@@ -1425,8 +1425,8 @@ bool UInventoryComponent::IsRecoveryInstance(int64 instanceUID) const
 
 void UInventoryComponent::BroadcastAllQuickSlots()
 {
-	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
-		OnQuickSlotChanged.Broadcast((EQuickSlot)i);
+	for (uint8 i = static_cast<uint8>(EQuickSlot::EQS_Recovery); i < static_cast<uint8>(EQuickSlot::EQS_MAX); ++i)
+		OnQuickSlotChanged.Broadcast(static_cast<EQuickSlot>(i));
 }
 
 int64 UInventoryComponent::FindFirstUnequippedUID(FName itemId) const
@@ -1455,7 +1455,7 @@ void UInventoryComponent::PrintInventoryDebug() const
 			continue;
 
 		const FString equipText = inst.bIsEquipped
-			? FString::Printf(TEXT(" [장착 슬롯 %d]"), (int32)inst.equipSlot)
+			? FString::Printf(TEXT(" [장착 슬롯 %d]"), static_cast<int32>(inst.equipSlot))
 			: FString::Printf(TEXT(" (%d,%d)%s"), inst.gridPosX, inst.gridPosY, inst.bIsRotated ? TEXT(" R") : TEXT(""));
 
 		const FString durText = (data->maxDurability > 0.f)
@@ -1501,12 +1501,12 @@ void UInventoryComponent::PrintEquippedDebug() const
 
 void UInventoryComponent::PrintGridDebug() const
 {
-	UE_LOG(LogWindless, Warning, TEXT("===== 그리드 점유 맵 (%dx%d) ====="), gridWidth, gridHeight);
+	UE_LOG(LogWindless, Display, TEXT("===== 그리드 점유 맵 (%dx%d) ====="), gridWidth, gridHeight);
 
 	FString header = TEXT("    ");
 	for (int32 x = 0; x < gridWidth; ++x)
 		header += FString::Printf(TEXT("%2d"), x);
-	UE_LOG(LogWindless, Warning, TEXT("%s"), *header);
+	UE_LOG(LogWindless, Display, TEXT("%s"), *header);
 
 	int32 used = 0;
 	for (int32 y = 0; y < gridHeight; ++y)
@@ -1518,15 +1518,15 @@ void UInventoryComponent::PrintGridDebug() const
 			row += bOccupied ? TEXT(" #") : TEXT(" .");
 			used += bOccupied ? 1 : 0;
 		}
-		UE_LOG(LogWindless, Warning, TEXT("%s"), *row);
+		UE_LOG(LogWindless, Display, TEXT("%s"), *row);
 	}
 
-	UE_LOG(LogWindless, Warning, TEXT("점유 %d / 전체 %d 칸"), used, grid.Num());
+	UE_LOG(LogWindless, Display, TEXT("점유 %d / 전체 %d 칸"), used, grid.Num());
 }
 
 void UInventoryComponent::PrintCarryLimitDebug() const
 {
-	UE_LOG(LogWindless, Warning, TEXT("===== 소지 개수 제한 현황 (기본 한도: %d) ====="), defaultInjuryCureCarryLimit);
+	UE_LOG(LogWindless, Display, TEXT("===== 소지 개수 제한 현황 (기본 한도: %d) ====="), defaultInjuryCureCarryLimit);
 
 	TSet<FName> printed;
 	for (const FItemInstance& inst : items)
@@ -1543,7 +1543,7 @@ void UInventoryComponent::PrintCarryLimitDebug() const
 		if (!data)
 			continue;
 
-		UE_LOG(LogWindless, Warning, TEXT("%s (%s) : %d / %d"), *data->itemName.ToString(), *inst.itemId.ToString(), GetItemTotalCount(inst.itemId), limit);
+		UE_LOG(LogWindless, Display, TEXT("%s (%s) : %d / %d"), *data->itemName.ToString(), *inst.itemId.ToString(), GetItemTotalCount(inst.itemId), limit);
 	}
 }
 
@@ -1773,9 +1773,9 @@ void UInventoryComponent::RecalculateEquipmentStats()
 
 	if (ownerBodyParts)
 	{
-		for (int32 i = (int32)EBodyPart::EBP_Head; i <= (int32)EBodyPart::EBP_RightLeg; ++i)
+		for (int32 i = static_cast<int32>(EBodyPart::EBP_Head); i <= static_cast<int32>(EBodyPart::EBP_RightLeg); ++i)
 		{
-			const EBodyPart part = (EBodyPart)i;
+			const EBodyPart part = static_cast<EBodyPart>(i);
 			ownerBodyParts->SetEquipmentMaxHealthBonus(part, partBonus.FindRef(part));
 		}
 	}

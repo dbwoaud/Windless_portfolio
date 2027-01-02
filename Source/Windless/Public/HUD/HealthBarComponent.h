@@ -16,5 +16,5 @@ public:
 
 private:
 	UPROPERTY()
-	UHealthBar* healthBarWidget; // 체력바 위젯
+	TObjectPtr<UHealthBar> healthBarWidget; // 체력바 위젯
 };

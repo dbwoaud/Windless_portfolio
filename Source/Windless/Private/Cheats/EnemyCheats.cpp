@@ -134,5 +134,5 @@ void UEnemyCheats::EnmForceCard(const FString& cardName)
 		return;
 	}
 
-	UE_LOG(LogWindless, Warning, TEXT("[카드] 사용법: EnmForceCard rest | side | back | approach"));
+	UE_LOG(LogWindless, Display, TEXT("[카드] 사용법: EnmForceCard rest | side | back | approach"));
 }

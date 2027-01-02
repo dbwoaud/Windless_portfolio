@@ -286,7 +286,7 @@ void UWeakPointComponent::HandlePlayerChaosChanged(EChaosState newState)
 			timerManager.SetTimer(markerUpdateTimer, this, &UWeakPointComponent::UpdateMarkerVisibility, markerUpdateInterval, true);
 	}
 
-	UE_LOG(LogWindless, Log, TEXT("[약점] UI %s 표시단계=%d"), *GetNameSafe(GetOwner()), (int32)currentDisplay);
+	UE_LOG(LogWindless, Log, TEXT("[약점] UI %s 표시단계=%d"), *GetNameSafe(GetOwner()), static_cast<int32>(currentDisplay));
 	UpdateMarkerVisibility();
 }
 

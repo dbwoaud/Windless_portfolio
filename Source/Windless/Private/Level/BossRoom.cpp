@@ -20,7 +20,7 @@ void ABossRoom::SealRoom()
 	SetBarriersActive(true);
 	BindCombatEndEvents();
 
-	UE_LOG(LogWindless, Warning, TEXT("보스방 봉쇄: %s"), *GetName());
+	UE_LOG(LogWindless, Log, TEXT("보스방 봉쇄: %s"), *GetName());
 	OnRoomSealedBP();
 	onRoomSealed.Broadcast();
 }
@@ -37,7 +37,7 @@ void ABossRoom::UnsealRoom()
 	if (!bBossDefeated && entryTrigger)
 		entryTrigger->ResetTrigger();
 
-	UE_LOG(LogWindless, Warning, TEXT("보스방 해제: %s"), *GetName());
+	UE_LOG(LogWindless, Log, TEXT("보스방 해제: %s"), *GetName());
 	OnRoomUnsealedBP();
 	onRoomUnsealed.Broadcast();
 }

@@ -44,7 +44,7 @@ void ABridgeCollapseEffectActor::HandlePlay()
 		}
 	}
 
-	UE_LOG(LogWindless, Warning, TEXT("다리 붕괴 구간 [%d~%d]: %s"), startIdx, endIdx, *GetName());
+	UE_LOG(LogWindless, Log, TEXT("다리 붕괴 구간 [%d~%d]: %s"), startIdx, endIdx, *GetName());
 }
 
 void ABridgeCollapseEffectActor::SetConstraints()

@@ -60,7 +60,7 @@ void UAttributeComponent::RegenStamina(float deltaTime, float regenMultiplier)
 	if (!bIsRegen)
 	{
 		bIsRegen = true;
-		UE_LOG(LogWindless, Log, TEXT("[스태미나] 회복중 | 혼돈상태=%d 적용딜레이=%.2f초"), (int32)chaosState, delay);
+		UE_LOG(LogWindless, Log, TEXT("[스태미나] 회복중 | 혼돈상태=%d 적용딜레이=%.2f초"), static_cast<int32>(chaosState), delay);
 	}
 
 	const float usableMax = GetUsableMaxStamina(); 
@@ -250,7 +250,7 @@ bool UAttributeComponent::Molt()
 
 float UAttributeComponent::GetMoltingExpPercent() const
 {
-	return moltCost > 0 ? FMath::Clamp((float)moltStones / (float)moltCost, 0.f, 1.f) : 0.f;
+	return moltCost > 0 ? FMath::Clamp(static_cast<float>(moltStones) / static_cast<float>(moltCost), 0.f, 1.f) : 0.f;
 }
 
 void UAttributeComponent::ApplyLevelUpStats()

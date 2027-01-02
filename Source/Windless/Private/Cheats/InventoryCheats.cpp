@@ -49,7 +49,7 @@ void UInventoryCheats::InvDrop(const FString& itemId, int32 quantity)
 void UInventoryCheats::InvMove(int32 uid, int32 x, int32 y, bool bRot)
 {
 	if (UInventoryComponent* inventory = GetPlayerComponent<UInventoryComponent>())
-		inventory->MoveItem((int64)uid, x, y, bRot);
+		inventory->MoveItem(static_cast<int64>(uid), x, y, bRot);
 }
 
 void UInventoryCheats::InvSpawnWorld(const FString& itemId, int32 count)
@@ -92,19 +92,19 @@ void UInventoryCheats::InvEquip(const FString& itemId, int32 slot)
 
 	const int64 uid = inventory->FindFirstUnequippedUID(FName(*itemId));
 	if (uid != 0)
-		inventory->EquipItem(uid, (EEquipSlot)slot);
+		inventory->EquipItem(uid, static_cast<EEquipSlot>(slot));
 }
 
 void UInventoryCheats::InvUnequip(int32 slot)
 {
 	if (UInventoryComponent* inventory = GetPlayerComponent<UInventoryComponent>())
-		inventory->UnequipSlot((EEquipSlot)slot);
+		inventory->UnequipSlot(static_cast<EEquipSlot>(slot));
 }
 
 void UInventoryCheats::InvDur(int32 slot, float amount)
 {
 	if (UInventoryComponent* inventory = GetPlayerComponent<UInventoryComponent>())
-		inventory->DamageEquippedDurability((EEquipSlot)slot, amount);
+		inventory->DamageEquippedDurability(static_cast<EEquipSlot>(slot), amount);
 }
 
 void UInventoryCheats::InvRepair(int32 slot, float amount)
@@ -113,7 +113,7 @@ void UInventoryCheats::InvRepair(int32 slot, float amount)
 	if (!inventory)
 		return;
 
-	const int64 uid = inventory->GetEquippedInstanceUID((EEquipSlot)slot);
+	const int64 uid = inventory->GetEquippedInstanceUID(static_cast<EEquipSlot>(slot));
 	if (uid != 0)
 		inventory->RepairItem(uid, amount);
 }
@@ -141,15 +141,15 @@ void UInventoryCheats::WLRepairInfo()
 	if (!repair)
 		return;
 
-	UE_LOG(LogWindless, Warning, TEXT("===== 수리도구 ====="));
+	UE_LOG(LogWindless, Display, TEXT("===== 수리도구 ====="));
 	for (const FRepairToolEntry& tool : repair->GetRepairTools())
-		UE_LOG(LogWindless, Warning, TEXT("%-16s 충전량 %.0f / %.0f"),
+		UE_LOG(LogWindless, Display, TEXT("%-16s 충전량 %.0f / %.0f"),
 			*tool.toolName.ToString(), tool.currentCharge, tool.maxCharge);
 
-	UE_LOG(LogWindless, Warning, TEXT("===== 수리 대상 ====="));
+	UE_LOG(LogWindless, Display, TEXT("===== 수리 대상 ====="));
 	for (const FRepairTargetEntry& target : repair->GetRepairTargets())
-		UE_LOG(LogWindless, Warning, TEXT("[슬롯%d] %-16s 내구도 %.0f / %.0f (필요 %.0f)%s"),
-			(int32)target.slot, *target.equipmentName.ToString(),
+		UE_LOG(LogWindless, Display, TEXT("[슬롯%d] %-16s 내구도 %.0f / %.0f (필요 %.0f)%s"),
+			static_cast<int32>(target.slot), *target.equipmentName.ToString(),
 			target.currentDurability, target.maxDurability, target.requiredCharge,
 			target.bBroken ? TEXT(" [파괴]") : TEXT(""));
 }

@@ -30,12 +30,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuickSlotFieldMapTest, "Windless.UI.QuickSlot.
 {
 	/* 종류와 칸은 필드 번호와 서로 왕복하고, 번호는 겹치지 않음 */
 	TSet<uint8> usedFields;
-	for (uint8 k = 0; k < (uint8)EQuickSlotFieldKind::Count; ++k)
+	for (uint8 k = 0; k < static_cast<uint8>(EQuickSlotFieldKind::Count); ++k)
 	{
-		for (uint8 s = (uint8)EQuickSlot::EQS_Recovery; s < (uint8)EQuickSlot::EQS_MAX; ++s)
+		for (uint8 s = static_cast<uint8>(EQuickSlot::EQS_Recovery); s < static_cast<uint8>(EQuickSlot::EQS_MAX); ++s)
 		{
 			const EQuickSlotFieldKind kind = (EQuickSlotFieldKind)k;
-			const EQuickSlot quickSlot = (EQuickSlot)s;
+			const EQuickSlot quickSlot = static_cast<EQuickSlot>(s);
 			const uint8 field = UQuickSlotViewModel::MakeField(kind, UQuickSlotViewModel::GetSlotIndex(quickSlot));
 
 			TestTrue(*FString::Printf(TEXT("종류 왕복 %d-%d"), k, s), UQuickSlotViewModel::GetFieldKind(field) == kind);
@@ -46,8 +46,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuickSlotFieldMapTest, "Windless.UI.QuickSlot.
 	TestEqual(TEXT("필드 번호가 겹치지 않음"), usedFields.Num(), 15);
 
 	/* 칸이 아닌 값 */
-	TestEqual(TEXT("None은 칸이 아님"), UQuickSlotViewModel::GetSlotIndex(EQuickSlot::EQS_None), (int32)INDEX_NONE);
-	TestEqual(TEXT("MAX는 칸이 아님"), UQuickSlotViewModel::GetSlotIndex(EQuickSlot::EQS_MAX), (int32)INDEX_NONE);
+	TestEqual(TEXT("None은 칸이 아님"), UQuickSlotViewModel::GetSlotIndex(EQuickSlot::EQS_None), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("MAX는 칸이 아님"), UQuickSlotViewModel::GetSlotIndex(EQuickSlot::EQS_MAX), static_cast<int32>(INDEX_NONE));
 	return true;
 }
 

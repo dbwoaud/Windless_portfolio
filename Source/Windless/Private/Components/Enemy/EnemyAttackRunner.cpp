@@ -134,7 +134,7 @@ void UEnemyAttackRunner::CommitAttack()
 	const FEnemyAttackRow& attack = *currentAttack;
 
 	if (attack.GetHitCount() > 1)
-		UE_LOG(LogWindless, Warning, TEXT("[적 공격] %s %s 연타 %d타"), *GetOwner()->GetName(), *currentAttackId.ToString(), attack.GetHitCount());
+		UE_LOG(LogWindless, Log, TEXT("[적 공격] %s %s 연타 %d타"), *GetOwner()->GetName(), *currentAttackId.ToString(), attack.GetHitCount());
 
 	PlayWindupSound();
 	StartMontage();

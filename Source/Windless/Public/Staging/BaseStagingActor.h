@@ -38,7 +38,7 @@ protected:
 	virtual void BeginPlay() override;
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Staging")
-	USceneComponent* sceneRoot; // 씬 루트 컴포넌트
+	TObjectPtr<USceneComponent> sceneRoot; // 씬 루트 컴포넌트
 
 
 	/* 연출 제어 */

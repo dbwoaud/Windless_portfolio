@@ -207,7 +207,7 @@ void UWindlessSaveSubsystem::PrintSaveInfo()
 		return;
 	}
 
-	UE_LOG(LogWindless, Warning, TEXT("========== [세이브 슬롯 정보] =========="));
+	UE_LOG(LogWindless, Display, TEXT("========== [세이브 슬롯 정보] =========="));
 	UE_LOG(LogWindless, Log, TEXT("  버전 %d / 저장 시각 %s"), save->saveVersion, *save->saveTime.ToString());
 	UE_LOG(LogWindless, Log, TEXT("  레벨 %s / 세이브포인트 %s %s"),
 		*save->levelName.ToString(), *save->savePointId.ToString(), *save->savedLocation.ToCompactString());
@@ -220,7 +220,7 @@ void UWindlessSaveSubsystem::PrintSaveInfo()
 	for (const FItemInstance& inst : save->inventory.items)
 	{
 		const FString placeInfo = inst.bIsEquipped
-			? FString::Printf(TEXT("[장착 슬롯%d]"), (int32)inst.equipSlot)
+			? FString::Printf(TEXT("[장착 슬롯%d]"), static_cast<int32>(inst.equipSlot))
 			: FString::Printf(TEXT("(%d,%d)%s"), inst.gridPosX, inst.gridPosY, inst.bIsRotated ? TEXT(" R") : TEXT(""));
 
 		UE_LOG(LogWindless, Log, TEXT("   UID %-4lld %-28s x%-3d 내구 %-6.1f %s"),
@@ -241,7 +241,7 @@ void UWindlessSaveSubsystem::PrintSaveInfo()
 	if (save->soulMarker.bValid)
 		UE_LOG(LogWindless, Log, TEXT("  --- 손실 지점: 탈피석 %d ---"), save->soulMarker.moltStones);
 
-	UE_LOG(LogWindless, Warning, TEXT("======================================"));
+	UE_LOG(LogWindless, Display, TEXT("======================================"));
 }
 
 void UWindlessSaveSubsystem::MigrateSave(UWindlessSaveGame& save)

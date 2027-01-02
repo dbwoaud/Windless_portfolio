@@ -55,19 +55,19 @@ void UCharacterDebugComponent::DebugLoseChaos()
 void UCharacterDebugComponent::DebugDamageSelectedPart()
 {
 	if (ownerBodyParts)
-		ownerBodyParts->ApplyDamageToPart((EBodyPart)selectedPart, partDamageStep);
+		ownerBodyParts->ApplyDamageToPart(static_cast<EBodyPart>(selectedPart), partDamageStep);
 }
 
 void UCharacterDebugComponent::DebugCyclePart()
 {
 	selectedPart++;
-	if (selectedPart > (int32)EBodyPart::EBP_RightLeg)
-		selectedPart = (int32)EBodyPart::EBP_Head;
+	if (selectedPart > static_cast<int32>(EBodyPart::EBP_RightLeg))
+		selectedPart = static_cast<int32>(EBodyPart::EBP_Head);
 
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(50, 3.f, FColor::White,
-			FString::Printf(TEXT("[디버그] 선택 부위: %s"), *WindlessBodyPart::GetDisplayName((EBodyPart)selectedPart).ToString()));
+			FString::Printf(TEXT("[디버그] 선택 부위: %s"), *WindlessBodyPart::GetDisplayName(static_cast<EBodyPart>(selectedPart)).ToString()));
 	}
 }
 

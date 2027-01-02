@@ -24,10 +24,10 @@ protected:
 
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, Category = "SoulMarker")
-	USceneComponent* sceneRoot; // 루트 컴포넌트 
+	TObjectPtr<USceneComponent> sceneRoot; // 루트 컴포넌트 
 
 	UPROPERTY(VisibleAnywhere, Category = "SoulMarker")
-	USphereComponent* pickupSphere; // 회수 판정 구체
+	TObjectPtr<USphereComponent> pickupSphere; // 회수 판정 구체
 
 
 	/* 회수 설정 */

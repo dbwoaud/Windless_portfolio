@@ -287,7 +287,7 @@ protected:
 	void GetUpStart(); // 구르기 완료 시 실행되는 함수
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Dodge")
-	UAnimMontage* stepDodgeMontage = nullptr; // 락온 스텝 회피 몽타주
+	TObjectPtr<UAnimMontage> stepDodgeMontage = nullptr; // 락온 스텝 회피 몽타주
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Dodge")
 	FName stepForwardSection = FName("Forward"); // 전방 스텝 섹션 이름
@@ -381,55 +381,55 @@ private:
 
 	/* 캐릭터 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
-	USpringArmComponent* springArm; // 스프링 암 컴포넌트
+	TObjectPtr<USpringArmComponent> springArm; // 스프링 암 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
-	UCameraComponent* viewCamera; // 카메라 컴포넌트 
+	TObjectPtr<UCameraComponent> viewCamera; // 카메라 컴포넌트 
 
 	UPROPERTY(VisibleAnywhere, Category = Hair)
-	UGroomComponent* hair; // 그룸 컴포넌트(머리카락)
+	TObjectPtr<UGroomComponent> hair; // 그룸 컴포넌트(머리카락)
 
 	UPROPERTY(VisibleAnywhere, Category = Hair)
-	UGroomComponent* eyebrows; // 그룸 컴포넌트(눈썹)
+	TObjectPtr<UGroomComponent> eyebrows; // 그룸 컴포넌트(눈썹)
 
 	UPROPERTY(VisibleAnywhere, Category = Combat)
-	UCombatComponent* combat; // 전투 시스템 컴포넌트
+	TObjectPtr<UCombatComponent> combat; // 전투 시스템 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = LockOn)
 	TObjectPtr<UTargetingComponent> targetingComponent; // 락온 시스템 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Mount)
-	UMountComponent* mountComponent; // 탈 것 시스템 컴포넌트
+	TObjectPtr<UMountComponent> mountComponent; // 탈 것 시스템 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Inventory)
-	UInventoryComponent* inventory; // 인벤토리 시스템 컴포넌트
+	TObjectPtr<UInventoryComponent> inventory; // 인벤토리 시스템 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Debug)
-	UCharacterDebugComponent* debugComponent; // 디버그 컴포넌트
+	TObjectPtr<UCharacterDebugComponent> debugComponent; // 디버그 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Refine)
-	URefineComponent* refine; // 정제 컴포넌트
+	TObjectPtr<URefineComponent> refine; // 정제 컴포넌트
 	
 	UPROPERTY(VisibleAnywhere, Category = Repair)
-	URepairComponent* repair; // 수리 컴포넌트
+	TObjectPtr<URepairComponent> repair; // 수리 컴포넌트
 	
 	UPROPERTY(VisibleAnywhere, Category = Craft)
-	UCraftingComponent* crafting; // 제작 컴포넌트
+	TObjectPtr<UCraftingComponent> crafting; // 제작 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = "Fast Travel")
-	UFastTravelComponent* fastTravel; // 빠른 이동 컴포넌트
+	TObjectPtr<UFastTravelComponent> fastTravel; // 빠른 이동 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Weapon)
-	UWeaponLoadoutComponent* weaponLoadout; // 손 무기 액터 동기화 컴포넌트
+	TObjectPtr<UWeaponLoadoutComponent> weaponLoadout; // 손 무기 액터 동기화 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Combat)
-	UBowComponent* bow; // 활 시스템 컴포넌트
+	TObjectPtr<UBowComponent> bow; // 활 시스템 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Combat)
-	UPlayerStaggerComponent* staggerComponent; // 강한 경직 컴포넌트
+	TObjectPtr<UPlayerStaggerComponent> staggerComponent; // 강한 경직 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Combat)
-	UPlayerAISignal* aiSignals; // AI 신호 컴포넌트
+	TObjectPtr<UPlayerAISignal> aiSignals; // AI 신호 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Input)
 	TObjectPtr<UPlayerInputModeComponent> inputMode; // 입력 모드 관리 컴포넌트
@@ -533,16 +533,16 @@ private:
 	void RefreshCharacterState(); // 무기에 맞춰 장착 상태를 변경하는 함수
 
 	UPROPERTY(VisibleInstanceOnly)
-	AItems* overlappingItem; // 현재 overlapping 된 아이템 
+	TObjectPtr<AItems> overlappingItem; // 현재 overlapping 된 아이템 
 
 	UPROPERTY(EditDefaultsOnly, Category = Montages)
-	UAnimMontage* equipMontage; // 무기 장착 애니메이션 몽타주
+	TObjectPtr<UAnimMontage> equipMontage; // 무기 장착 애니메이션 몽타주
 
 	UPROPERTY(VisibleInstanceOnly, Category = Weapon)
-	AWeapon* leftHandWeapon; // 캐릭터의 왼손 무기
+	TObjectPtr<AWeapon> leftHandWeapon; // 캐릭터의 왼손 무기
 
 	UPROPERTY()
-	AWeapon* currentAttackWeapon; // 현재 공격 무기
+	TObjectPtr<AWeapon> currentAttackWeapon; // 현재 공격 무기
 
 
 	/* 캐릭터 속성(스태미나) */
@@ -578,7 +578,7 @@ private:
 
 	/* 대화 시스템 */
 	UPROPERTY(VisibleAnywhere, Category = Dialogue)
-	UDialogueComponent* dialogueComponent; // 대화 컴포넌트
+	TObjectPtr<UDialogueComponent> dialogueComponent; // 대화 컴포넌트
 
 
 	/* 기타 헬퍼 함수 */

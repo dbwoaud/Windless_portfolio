@@ -43,13 +43,13 @@ struct FAttackProfile
 	GENERATED_BODY()
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack")
-	UAnimMontage* normalMontage = nullptr; // 약공격 몽타주
+	TObjectPtr<UAnimMontage> normalMontage = nullptr; // 약공격 몽타주
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack")
-	UAnimMontage* strongMontage = nullptr; // 강공격 몽타주
+	TObjectPtr<UAnimMontage> strongMontage = nullptr; // 강공격 몽타주
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack")
-	UAnimMontage* jumpMontage = nullptr; // 점프 공격 몽타주
+	TObjectPtr<UAnimMontage> jumpMontage = nullptr; // 점프 공격 몽타주
 };
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
@@ -178,10 +178,10 @@ private:
 	bool bComboInputBuffered = false; // 구간 내 다음 콤보 입력 여부
 
 	UPROPERTY()
-	UAnimMontage* comboMontage = nullptr; // 콤보 몽타주
+	TObjectPtr<UAnimMontage> comboMontage = nullptr; // 콤보 몽타주
 
 	UPROPERTY()
-	AWeapon* comboWeapon = nullptr; // 콤보 무기
+	TObjectPtr<AWeapon> comboWeapon = nullptr; // 콤보 무기
 
 
 
@@ -189,7 +189,7 @@ private:
 	void StartGuardWithHand(AWeapon* handWeapon); // 방패로 가드를 시작하는 함수
 
 	UPROPERTY()
-	AWeapon* guardingWeapon = nullptr; // 캐릭터가 소유한 방패 무기
+	TObjectPtr<AWeapon> guardingWeapon = nullptr; // 캐릭터가 소유한 방패 무기
 
 	bool bIsGuarding = false; // 가드 유지 중인지 확인하는 변수
 

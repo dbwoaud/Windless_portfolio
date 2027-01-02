@@ -19,7 +19,7 @@ public:
 protected:
 	/* 바인딩 위젯 */
 	UPROPERTY(meta = (BindWidgetOptional))
-	UTextBlock* labelText; // 눈금 또는 부위 이름 텍스트
+	TObjectPtr<UTextBlock> labelText; // 눈금 또는 부위 이름 텍스트
 
 
 	/* 블루프린트용 함수 */

@@ -75,7 +75,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyStatePatrolTest, "Windless.EnemyAI.State.
 	TestEqual(TEXT("0번 다음은 1번"), NextPatrolIndex(0, 3), 1);
 	TestEqual(TEXT("마지막 다음은 다시 0번"), NextPatrolIndex(2, 3), 0);
 	TestEqual(TEXT("지점 1개면 계속 0번"), NextPatrolIndex(0, 1), 0);
-	TestEqual(TEXT("경로 없으면 INDEX_NONE"), NextPatrolIndex(INDEX_NONE, 0), (int32)INDEX_NONE);
+	TestEqual(TEXT("경로 없으면 INDEX_NONE"), NextPatrolIndex(INDEX_NONE, 0), static_cast<int32>(INDEX_NONE));
 	TestEqual(TEXT("잘못된 음수 인덱스도 0번부터"), NextPatrolIndex(-5, 3), 0);
 	return true;
 }

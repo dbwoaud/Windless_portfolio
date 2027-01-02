@@ -62,7 +62,7 @@ protected:
 	virtual void HandleDamage(float damageAmount); // 공격 대미지를 처리하는 함수
 
 	UPROPERTY(BlueprintReadOnly, Category = "Combat|Attack")
-	AActor* combatTarget; // 캐릭터의 전투 대상
+	TObjectPtr<AActor> combatTarget; // 캐릭터의 전투 대상
 
 
 	/* 전투 시스템(피격) */
@@ -112,7 +112,7 @@ protected:
 	virtual void SetWeaponCollisionEnabled(ECollisionEnabled::Type CollisionEnabled); // 장착 무기의 콜라이더를 활성화하는 함수
 
 	UPROPERTY(VisibleAnywhere, Category = Weapon);
-	AWeapon* rightHandWeapon; // 캐릭터의 오른손 무기
+	TObjectPtr<AWeapon> rightHandWeapon; // 캐릭터의 오른손 무기
 
 
 	/* 애니메이션 */
@@ -138,15 +138,15 @@ protected:
 
 	/* 캐릭터 컴포넌트 */
 	UPROPERTY(VisibleAnywhere)
-	UAttributeComponent* attributes; // 캐릭터 속성 컴포넌트  
+	TObjectPtr<UAttributeComponent> attributes; // 캐릭터 속성 컴포넌트  
 
 	UPROPERTY(VisibleAnywhere)
-	UBodyPartComponent* bodyParts;  // 캐릭터 부위 컴포넌트
+	TObjectPtr<UBodyPartComponent> bodyParts;  // 캐릭터 부위 컴포넌트
 
 private:
 	/* 전투 시스템(공격) */
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack")
-	UAnimMontage* attackMontage; // 공격 애니메이션 몽타주
+	TObjectPtr<UAnimMontage> attackMontage; // 공격 애니메이션 몽타주
 
 	UPROPERTY(EditAnywhere, Category = "Combat|Attack")
 	TArray<FName> attackMontageSections; // 공격 애니메이션 몽타주 섹션 목록
@@ -154,16 +154,16 @@ private:
 
 	/* 전투 시스템(피격) */
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Hit")
-	UAnimMontage* hitReactMontage; // 피격 애니메이션 몽타주
+	TObjectPtr<UAnimMontage> hitReactMontage; // 피격 애니메이션 몽타주
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Hit")
-	UAnimMontage* knockdownMontage; // 강한 경직 애니메이션 몽타주
+	TObjectPtr<UAnimMontage> knockdownMontage; // 강한 경직 애니메이션 몽타주
 
 	UPROPERTY(EditAnywhere, Category = "Combat|Hit")
-	USoundBase* hitSound; // 피격 사운드
+	TObjectPtr<USoundBase> hitSound; // 피격 사운드
 
 	UPROPERTY(EditAnywhere, Category = "Combat|Hit")
-	UParticleSystem* hitParticles; // 피격 VFX
+	TObjectPtr<UParticleSystem> hitParticles; // 피격 VFX
 
 	float fallStartZ = 0.f; // 추락 시작 높이
 	bool bIsTrackingFall = false; // 추락 추적을 확인하는 변수
@@ -180,7 +180,7 @@ private:
 
 	/* 전투 시스템(사망) */
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Death")
-	UAnimMontage* deathMontage; // 죽음 애니메이션 몽타주
+	TObjectPtr<UAnimMontage> deathMontage; // 죽음 애니메이션 몽타주
 
 	UPROPERTY(EditAnywhere, Category = "Combat|Death")
 	TArray<FName> deathMontageSections; // 죽음 애니메이션 몽타주 섹션 목록
@@ -188,7 +188,7 @@ private:
 
 	/* 전투 시스템(구르기) */
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Dodge")
-	UAnimMontage* dodgeMontage; // 구르기 애니메이션 몽타주
+	TObjectPtr<UAnimMontage> dodgeMontage; // 구르기 애니메이션 몽타주
 
 
 	/* 애니메이션 관련 헬퍼 함수 */

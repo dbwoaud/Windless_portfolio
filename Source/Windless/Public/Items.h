@@ -36,10 +36,10 @@ protected:
 
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
-	UStaticMeshComponent* ItemMesh; // 정적 메시
+	TObjectPtr<UStaticMeshComponent> ItemMesh; // 정적 메시
 
 	UPROPERTY(VisibleAnywhere)
-	USphereComponent* sphere; // 콜라이더
+	TObjectPtr<USphereComponent> sphere; // 콜라이더
 
 
 	/* 상태 */
@@ -54,10 +54,10 @@ protected:
 	float TransformedSin(); // 사인 함수
 
 	UPROPERTY(EditAnywhere)
-	UNiagaraComponent* itemEffect; // 아이템 VFX
+	TObjectPtr<UNiagaraComponent> itemEffect; // 아이템 VFX
 
 	UPROPERTY(EditAnywhere)
-	USoundBase* pickupSound; // 아이템 픽업 사운드
+	TObjectPtr<USoundBase> pickupSound; // 아이템 픽업 사운드
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sine Parameters")
 	float amplitude = 0.25f; // 사인 함수 진폭
@@ -70,5 +70,5 @@ private:
 	float runningTime; // 현재 실행시간
 
 	UPROPERTY(EditAnywhere)
-	UNiagaraSystem* pickupEffect; // 아이템 픽업 VFX 
+	TObjectPtr<UNiagaraSystem> pickupEffect; // 아이템 픽업 VFX 
 };

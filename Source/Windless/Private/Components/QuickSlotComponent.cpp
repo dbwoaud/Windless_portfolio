@@ -168,7 +168,7 @@ float UQuickSlotComponent::GetCooldownRemaining(FName itemId) const
 	if (!endTime || !GetWorld())
 		return 0.f;
 
-	return FMath::Max(0.f, (float)(*endTime - GetWorld()->GetTimeSeconds()));
+	return FMath::Max(0.f, static_cast<float>(*endTime - GetWorld()->GetTimeSeconds()));
 }
 
 float UQuickSlotComponent::GetSlotCooldownRatio(EQuickSlot quickSlot) const
@@ -410,7 +410,7 @@ void UQuickSlotComponent::UseWithPart(EQuickSlot quickSlot, EBodyPart part)
 	if (!itemCast->TryUseItem(uid, part))
 		return;
 
-	UE_LOG(LogWindless, Log, TEXT("[퀵슬롯] 사용 개시 - 슬롯=%d, 부위=%d, 시전=%.2f초"), (int32)quickSlot, (int32)part, castTime);
+	UE_LOG(LogWindless, Log, TEXT("[퀵슬롯] 사용 개시 - 슬롯=%d, 부위=%d, 시전=%.2f초"), static_cast<int32>(quickSlot), static_cast<int32>(part), castTime);
 }
 
 void UQuickSlotComponent::StartCooldown(FName itemId, float cooldown)

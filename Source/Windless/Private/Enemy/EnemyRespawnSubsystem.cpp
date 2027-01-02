@@ -38,14 +38,14 @@ int32 UEnemyRespawnSubsystem::RespawnAll(bool bIncludeAlive)
 
 void UEnemyRespawnSubsystem::PrintDebugInfo() const
 {
-	UE_LOG(LogWindless, Warning, TEXT("===== [리스폰] 스포너 %d개 ====="), spawners.Num());
+	UE_LOG(LogWindless, Display, TEXT("===== [리스폰] 스포너 %d개 ====="), spawners.Num());
 
 	for (const TWeakObjectPtr<AEnemySpawner>& spawner : spawners)
 	{
 		if (!spawner.IsValid())
 			continue;
 
-		UE_LOG(LogWindless, Warning, TEXT("  %-28s %s%s"),
+		UE_LOG(LogWindless, Display, TEXT("  %-28s %s%s"),
 			*spawner->GetName(),
 			spawner->IsEnemyAlive() ? TEXT("생존") : TEXT("사망"),
 			spawner->IsBossSpawner() ? TEXT(" [보스]") : TEXT(""));

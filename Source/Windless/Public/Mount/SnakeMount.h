@@ -37,18 +37,18 @@ protected:
 
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, Category = Components)
-	UBoxComponent* collisionBox; // 박스 콜라이더 컴포넌트
+	TObjectPtr<UBoxComponent> collisionBox; // 박스 콜라이더 컴포넌트
 
 	UPROPERTY(VisibleAnywhere, Category = Components)
-	USkeletalMeshComponent* mountMesh; // 스켈레탈 메시 컴포넌트
+	TObjectPtr<USkeletalMeshComponent> mountMesh; // 스켈레탈 메시 컴포넌트
 
 
 	/* 소환 */
 	UPROPERTY(EditDefaultsOnly, Category = Montages)
-	UAnimMontage* emergeMontage; // 등장 애니메이션 몽타주
+	TObjectPtr<UAnimMontage> emergeMontage; // 등장 애니메이션 몽타주
 
 	UPROPERTY(EditAnywhere, Category = VFX)
-	UNiagaraSystem* groundBurstEffect; // 흙먼지 시각 효과
+	TObjectPtr<UNiagaraSystem> groundBurstEffect; // 흙먼지 시각 효과
 	
 
 	/* 탑승 */
@@ -58,7 +58,7 @@ protected:
 
 	/* 퇴장 */
 	UPROPERTY(EditDefaultsOnly, Category = Montages)
-	UAnimMontage* submergeMontage; // 퇴장 애니메이션 몽타주
+	TObjectPtr<UAnimMontage> submergeMontage; // 퇴장 애니메이션 몽타주
 
 private:
 	/* 소환 */

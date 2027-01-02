@@ -134,7 +134,7 @@ bool UCraftingComponent::Craft(FName recipeId, int32 count)
 	const ECraftBlockReason reason = GetBlockReason(recipeId, count);
 	if (reason != ECraftBlockReason::ECBR_None)
 	{
-		UE_LOG(LogWindless, Warning, TEXT("[제작] 차단: %s (사유 %d)"), *recipeId.ToString(), (int32)reason);
+		UE_LOG(LogWindless, Log, TEXT("[제작] 차단: %s (사유 %d)"), *recipeId.ToString(), static_cast<int32>(reason));
 		return false;
 	}
 
@@ -164,13 +164,13 @@ bool UCraftingComponent::Craft(FName recipeId, int32 count)
 
 void UCraftingComponent::PrintDebugInfo() const
 {
-	UE_LOG(LogWindless, Warning, TEXT("===== 제작 레시피 %d종 ====="), recipes.Num());
+	UE_LOG(LogWindless, Display, TEXT("===== 제작 레시피 %d종 ====="), recipes.Num());
 
 	for (const FCraftRecipe& recipe : recipes)
 	{
-		UE_LOG(LogWindless, Warning, TEXT("[%s] %-18s 최대 %d회 (사유 %d)"),
+		UE_LOG(LogWindless, Display, TEXT("[%s] %-18s 최대 %d회 (사유 %d)"),
 			*recipe.recipeId.ToString(), *recipe.displayName.ToString(),
-			GetMaxCraftableCount(recipe.recipeId), (int32)GetBlockReason(recipe.recipeId, 1));
+			GetMaxCraftableCount(recipe.recipeId), static_cast<int32>(GetBlockReason(recipe.recipeId, 1)));
 	}
 }
 

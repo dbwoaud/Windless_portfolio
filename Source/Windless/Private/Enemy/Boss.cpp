@@ -52,7 +52,7 @@ void ABoss::Die_Implementation()
 		return;
 
 	EndEncounter();
-	UE_LOG(LogWindless, Warning, TEXT("%s 보스 사망"), *GetName());
+	UE_LOG(LogWindless, Log, TEXT("%s 보스 사망"), *GetName());
 
 	OnBossDeathBP();
 	onBossDeath.Broadcast(this);

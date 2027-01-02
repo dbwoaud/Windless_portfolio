@@ -13,5 +13,5 @@ class WINDLESS_API UHealthBar : public UUserWidget
 
 public:
 	UPROPERTY(meta = (BindWidget))
-	UProgressBar* HealthBar; // 생명력 바
+	TObjectPtr<UProgressBar> HealthBar; // 생명력 바
 };

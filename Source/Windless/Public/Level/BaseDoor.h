@@ -50,24 +50,24 @@ protected:
 	virtual void BeginPlay() override;
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, Category = "Interaction")
-	UInteractionSphereComponent* interactionSphere; // 상호작용 감지 컴포넌트
+	TObjectPtr<UInteractionSphereComponent> interactionSphere; // 상호작용 감지 컴포넌트
 
 
 	/* 문 구조 */
 	UPROPERTY(VisibleAnywhere, Category = "Door")
-	USceneComponent* doorRoot; // 문 중심
+	TObjectPtr<USceneComponent> doorRoot; // 문 중심
 
 	UPROPERTY(VisibleAnywhere, Category = "Door")
-	USceneComponent* leftHinge;   // 왼쪽 문 경첩
+	TObjectPtr<USceneComponent> leftHinge;   // 왼쪽 문 경첩
 
 	UPROPERTY(VisibleAnywhere, Category = "Door")
-	UStaticMeshComponent* leftLeaf; // 왼쪽 문
+	TObjectPtr<UStaticMeshComponent> leftLeaf; // 왼쪽 문
 
 	UPROPERTY(VisibleAnywhere, Category = "Door")
-	USceneComponent* rightHinge;  // 오른쪽 문 경첩
+	TObjectPtr<USceneComponent> rightHinge;  // 오른쪽 문 경첩
 
 	UPROPERTY(VisibleAnywhere, Category = "Door")
-	UStaticMeshComponent* rightLeaf; // 오른쪽 문
+	TObjectPtr<UStaticMeshComponent> rightLeaf; // 오른쪽 문
 
 
 	/* 문 설정 */

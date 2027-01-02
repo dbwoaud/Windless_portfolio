@@ -45,10 +45,10 @@ protected:
 private:	
 	/* 캐시 변수 */
 	UPROPERTY()
-	ACharacter* ownerCharacter = nullptr; // 소유 캐릭터
+	TObjectPtr<ACharacter> ownerCharacter = nullptr; // 소유 캐릭터
 
 	UPROPERTY()
-	ASnakeMount* currentMount = nullptr;  // 현재 소환된 탈것
+	TObjectPtr<ASnakeMount> currentMount = nullptr;  // 현재 소환된 탈것
 
 	EMountPhase phase = EMountPhase::EMP_Grounded; // 현재 탑승 단계
 

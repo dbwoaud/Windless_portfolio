@@ -21,10 +21,10 @@ protected:
 
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, Category = "Landmark")
-	USceneComponent* sceneRoot; // 루트
+	TObjectPtr<USceneComponent> sceneRoot; // 루트
 
 	UPROPERTY(VisibleAnywhere, Category = "Landmark")
-	USphereComponent* discoverySphere; // 발견 판정 구체 
+	TObjectPtr<USphereComponent> discoverySphere; // 발견 판정 구체 
 
 
 	/* 랜드마크 설정 */

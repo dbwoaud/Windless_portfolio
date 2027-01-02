@@ -76,7 +76,7 @@ private:
 	UAnimInstance* GetAnimInstance() const; // 캐릭터의 애니메이션 인스턴스를 반환하는 함수 
 
 	UPROPERTY(Transient)
-	UAnimMontage* currentMontage = nullptr; // 재생 중인 애니메이션
+	TObjectPtr<UAnimMontage> currentMontage = nullptr; // 재생 중인 애니메이션
 
 	bool bPhaseSections = false; // 공격 구간마다 섹션 사용 여부
 
@@ -96,13 +96,13 @@ private:
 	void DrawPhaseBarDebug() const; // 머리 위 구간 막대와 화면 글자를 그리는 함수
 
 	UPROPERTY(EditAnywhere, Category = "Debug")
-	bool bLogPhases = true; // 구간 로그 출력 여부
+	bool bLogPhases = false; // 구간 로그 출력 여부
 
 	UPROPERTY(EditAnywhere, Category = "Debug")
-	bool bDrawFacing = true; // 방향 화살표 표시 여부
+	bool bDrawFacing = false; // 방향 화살표 표시 여부
 
 	UPROPERTY(EditAnywhere, Category = "Debug")
-	bool bDrawPhaseBar = true; // 구간 막대 및 구르기 성공 구간 표시 여부
+	bool bDrawPhaseBar = false; // 구간 막대 및 구르기 성공 구간 표시 여부
 
 public:
 	/* 변수 Getter 함수 */

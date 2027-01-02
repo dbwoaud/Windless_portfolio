@@ -60,7 +60,7 @@ void ULandmarkSubsystem::ResetProgress()
 
 void ULandmarkSubsystem::PrintDebugInfo() const
 {
-	UE_LOG(LogWindless, Warning, TEXT("===== [랜드마크] 발견 %d곳 ====="), discoveredLandmarks.Num());
+	UE_LOG(LogWindless, Display, TEXT("===== [랜드마크] 발견 %d곳 ====="), discoveredLandmarks.Num());
 	for (const TPair<FName, FLandmarkRecord>& pair : discoveredLandmarks)
 		UE_LOG(LogWindless, Log, TEXT("  %-20s %s"), *pair.Key.ToString(), *pair.Value.displayName.ToString());
 }

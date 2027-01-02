@@ -45,10 +45,10 @@ private:
 	void DrawStaggerDebug() const; // 화면에 남은 시간을 표시하는 함수
 
 	UPROPERTY(EditAnywhere, Category = "Debug")
-	bool bLogStagger = true; // 로그 출력 여부
+	bool bLogStagger = false; // 로그 출력 여부
 
 	UPROPERTY(EditAnywhere, Category = "Debug")
-	bool bDrawStagger = true; // 남은 시간 표시 여부
+	bool bDrawStagger = false; // 남은 시간 표시 여부
 
 public:
 	/* 변수 Getter 함수 */

@@ -31,7 +31,7 @@ protected:
 
 	/* 컴포넌트 */
 	UPROPERTY(VisibleAnywhere, Category = "Spawner")
-	USceneComponent* sceneRoot; // 루트 컴포넌트 
+	TObjectPtr<USceneComponent> sceneRoot; // 루트 컴포넌트 
 
 
 	/* 적 설정 */
@@ -48,7 +48,7 @@ protected:
 	TObjectPtr<ATriggerVolumeBase> triggerVolume; // 채우면 시작할 때 만들지 않고, 이 트리거에 들어설 때 적을 한 번 생성
 
 	UPROPERTY(EditInstanceOnly, Category = "Spawner|AI")
-	TArray<AActor*> patrolPoints; // 순찰형 적의 순찰 경로
+	TArray<TObjectPtr<AActor>> patrolPoints; // 순찰형 적의 순찰 경로
 
 	UPROPERTY(EditAnywhere, Category = "Spawner|Placement", meta = (RowType = "/Script/Windless.MonsterArchetypeRow"))
 	FDataTableRowHandle archetypeOverride; // 배치 원형

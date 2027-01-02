@@ -42,7 +42,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FItemEffectRegistryTest, "Windless.Inventory.It
 		EItemEffect::EIE_HealHP, EItemEffect::EIE_CureInjury, EItemEffect::EIE_RevivePart, EItemEffect::EIE_RecoverChaos,
 		EItemEffect::EIE_BodyHeat, EItemEffect::EIE_GiveMoney, EItemEffect::EIE_RepairTool, EItemEffect::EIE_SpawnObject };
 	for (const EItemEffect type : registered)
-		TestNotNull(*FString::Printf(TEXT("기본 등록 효과 %d"), (int32)type), registry.Find(type));
+		TestNotNull(*FString::Printf(TEXT("기본 등록 효과 %d"), static_cast<int32>(type)), registry.Find(type));
 
 	TestNull(TEXT("투척은 미구현"), registry.Find(EItemEffect::EIE_Throw));
 	TestNull(TEXT("탐지는 미구현"), registry.Find(EItemEffect::EIE_Detect));

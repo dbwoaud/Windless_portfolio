@@ -142,7 +142,7 @@ void AEnemy::InitializeEnemy()
 		interrupt->onInterruptEnded.BindUObject(this, &AEnemy::EndStagger);
 }
 
-void AEnemy::SetPatrolRoute(const TArray<AActor*>& route)
+void AEnemy::SetPatrolRoute(const TArray<TObjectPtr<AActor>>& route)
 {
 	if (route.Num() == 0)
 		return;
@@ -191,8 +191,8 @@ void AEnemy::SetEnemyState(EEnemyState newState)
 	{
 		const UEnum* stateEnum = StaticEnum<EEnemyState>();
 		UE_LOG(LogWindless, Log, TEXT("[AI] %s 상태 %s -> %s"), *GetName(),
-			*stateEnum->GetDisplayNameTextByValue((int64)enemyState).ToString(),
-			*stateEnum->GetDisplayNameTextByValue((int64)newState).ToString());
+			*stateEnum->GetDisplayNameTextByValue(static_cast<int64>(enemyState)).ToString(),
+			*stateEnum->GetDisplayNameTextByValue(static_cast<int64>(newState)).ToString());
 	}
 
 	enemyState = newState;
@@ -653,7 +653,7 @@ bool AEnemy::ChooseWanderLocation(FVector& outLocation) const
 AActor* AEnemy::ChooseNextPatrolTarget()
 {
 	patrolIndex = EnemyStateRules::NextPatrolIndex(patrolIndex, patrolTargets.Num());
-	return patrolTargets.IsValidIndex(patrolIndex) ? patrolTargets[patrolIndex] : nullptr;
+	return patrolTargets.IsValidIndex(patrolIndex) ? patrolTargets[patrolIndex].Get() : nullptr;
 }
 
 bool AEnemy::CanAttack()

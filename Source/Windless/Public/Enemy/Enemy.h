@@ -47,7 +47,7 @@ public:
 
 
 	/* 적 설정 */
-	void SetPatrolRoute(const TArray<AActor*>& route); // 스포너에서 순찰 경로를 전달받는 함수
+	void SetPatrolRoute(const TArray<TObjectPtr<AActor>>& route); // 스포너에서 순찰 경로를 전달받는 함수
 	void SetPlacement(const FDataTableRowHandle& archetype, EEnemyIdleType idleType); // 스포너의 배치 값을 받는 함수
 	
 	
@@ -230,12 +230,12 @@ private:
 	float encounterHesitateMax = 2.f; // 관망 최대 시간
 
 	UPROPERTY(EditAnywhere, Category = "AI|Behavior")
-	bool bLogStateChanges = true; // 상태 전환 로그 출력 여부
+	bool bLogStateChanges = false; // 상태 전환 로그 출력 여부
 
 
 	/* AI 설정 (순찰) */
 	UPROPERTY(EditInstanceOnly, Category = "AI|Patrol", meta = (EditCondition = "moveType == EEnemyMoveType::EMT_Patrol", EditConditionHides))
-	TArray<AActor*> patrolTargets; // 순찰 경로
+	TArray<TObjectPtr<AActor>> patrolTargets; // 순찰 경로
 
 	UPROPERTY(EditAnywhere, Category = "AI|Patrol", meta = (ClampMin = "0.0", EditCondition = "moveType == EEnemyMoveType::EMT_Wander", EditConditionHides))
 	float wanderRadius = 600.f; // 배회 반경

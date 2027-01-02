@@ -37,7 +37,7 @@ void UWeaponLoadoutComponent::PrintLoadoutDebug() const
 {
 	auto logHand = [](const TCHAR* label, const AWeapon* weapon, int64 uid)
 		{
-			UE_LOG(LogWindless, Warning, TEXT("[로드아웃] %s: %s (아이템 %s, UID %lld)"),
+			UE_LOG(LogWindless, Display, TEXT("[로드아웃] %s: %s (아이템 %s, UID %lld)"),
 				label, weapon ? *weapon->GetName() : TEXT("없음"),
 				weapon ? *weapon->GetSourceItemId().ToString() : TEXT("-"), uid);
 		};

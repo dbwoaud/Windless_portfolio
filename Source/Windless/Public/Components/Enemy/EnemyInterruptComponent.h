@@ -68,10 +68,10 @@ private:
 	void DrawInterruptDebug() const; // 화면에 남은 경직 시간을 표시하는 함수
 
 	UPROPERTY(EditAnywhere, Category = "Debug")
-	bool bLogInterrupts = true; // 끼어들기 로그 출력 여부
+	bool bLogInterrupts = false; // 끼어들기 로그 출력 여부
 
 	UPROPERTY(EditAnywhere, Category = "Debug")
-	bool bDrawInterrupt = true; // 남은 경직 시간 표시 여부
+	bool bDrawInterrupt = false; // 남은 경직 시간 표시 여부
 
 public:
 	/* 변수 Getter 함수 */

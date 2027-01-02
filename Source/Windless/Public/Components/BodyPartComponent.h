@@ -114,20 +114,20 @@ private:
 	TMap<EBodyPart, FBodyPartState> bodyParts; // 부위별 상태 맵
 
 	UPROPERTY(EditAnywhere, Category = "BodyPart")
-	UDataTable* bodyPartData = nullptr; // 모든 부위의 데이터 테이블 
+	TObjectPtr<UDataTable> bodyPartData = nullptr; // 모든 부위의 데이터 테이블 
 
 	UPROPERTY(EditAnywhere, Category = "BodyPart")
 	TMap<FName, EBodyPart> boneToPartMap; // 뼈 이름과 신체 부위를 연결하는 맵
 
 	UPROPERTY(EditAnywhere, Category = "BodyPart|Injury")
-	UDataTable* injuryDataTable = nullptr; // 부상별 2차 효과 데이터 테이블
+	TObjectPtr<UDataTable> injuryDataTable = nullptr; // 부상별 2차 효과 데이터 테이블
 
 	UPROPERTY(Transient)
 	TMap<EInjuryType, FInjuryData> injuryCache; // 부상별 2차 효과를 저장하는 변수
 
 	/* 컴포넌트 */
 	UPROPERTY()
-	UAttributeComponent* ownerAttributes = nullptr; // 같은 액터의 속성 컴포넌트
+	TObjectPtr<UAttributeComponent> ownerAttributes = nullptr; // 같은 액터의 속성 컴포넌트
 
 
 	/* 초기화 헬퍼 함수 */
@@ -157,7 +157,7 @@ private:
 	UPROPERTY(EditAnywhere, Category = "BodyPart|Bleeding")
 	float bleedChance = 0.1f; // 출혈 발동 확률
 
-	TSet<EBodyPart> bleedingParts;;// 현재 출혈 중인 부위 집합
+	TSet<EBodyPart> bleedingParts; // 현재 출혈 중인 부위 집합
 
 	FTimerHandle bleedTimer; // 출혈 타이머
 

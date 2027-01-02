@@ -163,9 +163,9 @@ void UPlayerHUDComponent::RefreshGauges()
 
 	if (quickSlotViewModel && quickSlots)
 	{
-		for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
+		for (uint8 i = static_cast<uint8>(EQuickSlot::EQS_Recovery); i < static_cast<uint8>(EQuickSlot::EQS_MAX); ++i)
 		{
-			const EQuickSlot quickSlot = (EQuickSlot)i;
+			const EQuickSlot quickSlot = static_cast<EQuickSlot>(i);
 			quickSlotViewModel->SetCooldownRatio(quickSlot, quickSlots->GetSlotCooldownRatio(quickSlot));
 		}
 	}
@@ -176,9 +176,9 @@ void UPlayerHUDComponent::RefreshQuickSlots()
 	if (!quickSlotViewModel || !inventory)
 		return;
 
-	for (uint8 i = (uint8)EQuickSlot::EQS_Recovery; i < (uint8)EQuickSlot::EQS_MAX; ++i)
+	for (uint8 i = static_cast<uint8>(EQuickSlot::EQS_Recovery); i < static_cast<uint8>(EQuickSlot::EQS_MAX); ++i)
 	{
-		const EQuickSlot quickSlot = (EQuickSlot)i;
+		const EQuickSlot quickSlot = static_cast<EQuickSlot>(i);
 		const int64 uid = inventory->GetQuickSlotInstanceUID(quickSlot);
 
 		if (uid == 0)

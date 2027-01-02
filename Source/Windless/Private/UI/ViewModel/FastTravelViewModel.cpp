@@ -1,5 +1,7 @@
 ﻿#include "UI/ViewModel/FastTravelViewModel.h"
 
+#define LOCTEXT_NAMESPACE "FastTravelViewModel"
+
 void UFastTravelViewModel::SetMarkers(const TArray<FMapMarkerView>& newMarkers)
 {
 	markers = newMarkers;
@@ -32,10 +34,10 @@ FText UFastTravelViewModel::GetBlockReasonText() const
 {
 	switch (blockReason)
 	{
-	case EFastTravelBlockReason::EFTB_InCombat:   return FText::FromString(TEXT("전투 중에는 이동할 수 없습니다"));
-	case EFastTravelBlockReason::EFTB_SamePoint:  return FText::FromString(TEXT("이미 이 세이브포인트에 있습니다"));
-	case EFastTravelBlockReason::EFTB_NotActive:  return FText::FromString(TEXT("목적지를 선택하세요"));
-	case EFastTravelBlockReason::EFTB_NotAtPoint: return FText::FromString(TEXT("세이브포인트에서만 이동할 수 있습니다"));
+	case EFastTravelBlockReason::EFTB_InCombat:   return LOCTEXT("InCombat", "전투 중에는 이동할 수 없습니다");
+	case EFastTravelBlockReason::EFTB_SamePoint:  return LOCTEXT("SamePoint", "이미 이 세이브포인트에 있습니다");
+	case EFastTravelBlockReason::EFTB_NotActive:  return LOCTEXT("NotActive", "목적지를 선택하세요");
+	case EFastTravelBlockReason::EFTB_NotAtPoint: return LOCTEXT("NotAtPoint", "세이브포인트에서만 이동할 수 있습니다");
 	default:                                      return FText::GetEmpty();
 	}
 }
@@ -52,3 +54,5 @@ void UFastTravelViewModel::NotifyField(EFastTravelField field) const
 {
 	onFieldChanged.Broadcast(static_cast<uint8>(field));
 }
+
+#undef LOCTEXT_NAMESPACE

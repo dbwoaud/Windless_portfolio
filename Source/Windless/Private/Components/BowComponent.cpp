@@ -33,7 +33,7 @@ void UBowComponent::HandleBowPressed(ABow* bow, EAttackHand inputHand)
 	if (bDrawing)
 	{
 		if (inputHand != drawButton)
-			CancelDraw(TEXT("취소 입력"));
+			 CancelDraw();
 		return;
 	}
 
@@ -67,26 +67,26 @@ void UBowComponent::HandleBowReleased(EAttackHand inputHand)
 	const float heldTime = GetWorld()->GetTimeSeconds() - drawStartTime;
 	if (heldTime < drawingBow->GetMinDrawTime())
 	{
-		CancelDraw(TEXT("당김 부족"));
+		 CancelDraw();
 		return;
 	}
 
 	if (!drawingBow->GetArrowClass())
 	{
-		CancelDraw(TEXT("화살 클래스 없음"));
+		 CancelDraw();
 		return;
 	}
 
 	const float staminaCost = drawingBow->GetShotStaminaCost();
 	if (combatOwner->GetCurrentStamina() < staminaCost)
 	{
-		CancelDraw(TEXT("스태미나 부족"));
+		 CancelDraw();
 		return;
 	}
 
 	if (!ConsumeAmmo(drawingBow))
 	{
-		CancelDraw(TEXT("화살 없음"));
+		 CancelDraw();
 		return;
 	}
 
@@ -100,7 +100,7 @@ void UBowComponent::HandleBowReleased(EAttackHand inputHand)
 		anim->Montage_JumpToSection(fireSectionName, bowShotMontage);
 }
 
-void UBowComponent::CancelDraw(const TCHAR* reason)
+void UBowComponent::CancelDraw()
 {
 	if (!bDrawing)
 		return;
@@ -115,7 +115,7 @@ void UBowComponent::CancelDraw(const TCHAR* reason)
 void UBowComponent::OnWeaponRemoved(const AWeapon* removedWeapon)
 {
 	if (bDrawing && removedWeapon && removedWeapon == drawingBow)
-		CancelDraw(TEXT("무기 교체"));
+		 CancelDraw();
 }
 
 float UBowComponent::GetChargeRatio() const

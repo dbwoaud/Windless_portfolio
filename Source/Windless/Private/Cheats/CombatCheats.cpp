@@ -13,7 +13,7 @@ void UCombatCheats::WLCombat()
 		return;
 
 	UE_LOG(LogWindless, Display, TEXT("[전투 상태] %s (남은 %.1f초)"),
-		character->IsInCombatState() ? TEXT("전투 중") : TEXT("해제"), character->GetTimeSinceLastDamage());
+		character->IsInCombatState() ? TEXT("전투 중") : TEXT("해제"), character-> GetCombatTimeRemaining());
 
 	UE_LOG(LogWindless, Display, TEXT("[전투 수치] 공격력(무기 제외)=%.1f | 스태미나 %.1f"),
 		character->GetAttackPower(), character->GetCurrentStamina());

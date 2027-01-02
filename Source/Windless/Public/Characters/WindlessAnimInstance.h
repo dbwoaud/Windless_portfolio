@@ -36,13 +36,13 @@ public:
 	float groundSpeed; // 플레이어 캐릭터의 현재 속도
 
 	UPROPERTY(BlueprintReadOnly, Category = Movement)
-	bool isFalling; // 플레이어 캐릭터가 추락 중인지 확인하는 변수
+	bool bIsFalling; // 플레이어 캐릭터가 추락 중인지 확인하는 변수
 
 	UPROPERTY(BlueprintReadOnly, Category = Movement)
-	bool isCrouched; // 플레이어 캐릭터가 숙인 상태인지 확인하는 변수
+	bool bIsCrouched; // 플레이어 캐릭터가 숙인 상태인지 확인하는 변수
 
 	UPROPERTY(BlueprintReadOnly, Category = Movement)
-	bool isMounted; // 플레이어 캐릭터가 탑승 상태인지 확인하는 변수
+	bool bIsMounted; // 플레이어 캐릭터가 탑승 상태인지 확인하는 변수
 
 	UPROPERTY(BlueprintReadOnly, Category = Movement)
 	bool bIsStrafing; // 락온 상태인지 확인하는 변수

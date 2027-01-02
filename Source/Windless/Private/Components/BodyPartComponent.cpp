@@ -711,7 +711,7 @@ void UBodyPartComponent::InitializeInjuryCache()
 	for (int32 i = 0; i < numEnum; ++i)
 	{
 		const EInjuryType type = static_cast<EInjuryType>(enumPtr->GetValueByIndex(i));
-		if (type == EInjuryType::EIT_None)
+		if (type == EInjuryType::EIT_None || type == EInjuryType::EIT_Bleeding)
 			continue;
 
 		const FName rowName(*enumPtr->GetNameStringByIndex(i));

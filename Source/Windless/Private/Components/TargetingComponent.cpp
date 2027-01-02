@@ -1,13 +1,12 @@
 ﻿#include "Components/TargetingComponent.h"
-#include "Components/AttributeComponent.h"
-#include "Components/BodyPartComponent.h" 
-#include "Components/WidgetComponent.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/BodyPartComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "Engine/World.h"
 #include "Windless/DebugMacro.h"
 
 UTargetingComponent::UTargetingComponent()
@@ -15,29 +14,30 @@ UTargetingComponent::UTargetingComponent()
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = false;
 
-	TargetObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
-	VisibilityTraceChannel = UEngineTypes::ConvertToTraceType(ECC_Visibility);
+	targetObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
+	visibilityTraceChannel = UEngineTypes::ConvertToTraceType(ECC_Visibility);
 }
 
 void UTargetingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
 	if (!bLockActive)
 		return;
 
-	if (!IsValidTargetActor(CurrentTarget)) // 락온 대상 사망 시 즉시 해제 
+	if (!IsValidTargetActor(currentTarget)) // 락온 대상 사망 시 즉시 해제
 	{
 		BreakLock(TEXT("대상 사망 또는 제거"));
 		return;
 	}
 
-	if (!IsWithinRange(CurrentTarget, BreakLockDistance)) // 락온 범위 이탈 시 즉시 해제 
+	if (!IsWithinRange(currentTarget, breakLockDistance)) // 락온 범위 이탈 시 즉시 해제
 	{
 		BreakLock(TEXT("거리 이탈"));
 		return;
 	}
 
-	if (HasLineOfSight(CurrentTarget)) // 시야 차단 시 해제
+	if (HasLineOfSight(currentTarget)) // 시야 차단 시 해제
 		lostSightTime = 0.f;
 	else
 	{
@@ -66,65 +66,66 @@ void UTargetingComponent::ReleaseLockOn(const TCHAR* reason)
 		BreakLock(reason);
 }
 
-void UTargetingComponent::SwitchTarget(float Direction)
+void UTargetingComponent::SwitchTarget(float direction)
 {
-	if (!bLockActive || FMath::IsNearlyZero(Direction)) // 락온 상태가 아니거나 입력이 약하면 무시
+	if (!bLockActive || FMath::IsNearlyZero(direction)) // 락온 상태가 아니거나 입력이 약하면 무시
 		return;
 
-	if (GetWorld()->GetTimeSeconds() - LastSwitchTime < SwitchCoolTime) // 쿨타임 중이면 무시
+	if (GetWorld()->GetTimeSeconds() - lastSwitchTime < switchCoolTime) // 쿨타임 중이면 무시
 		return;
 
-	AActor* NewTarget = FindSwitchTarget(Direction);
-	if (NewTarget)
+	AActor* newTarget = FindSwitchTarget(direction);
+	if (newTarget)
 	{
-		LastSwitchTime = GetWorld()->GetTimeSeconds();
-		SetLockTarget(NewTarget);
-		UE_LOG(LogWindless, Log, TEXT("[락온] 대상 전환 -> %s"), *NewTarget->GetName());
+		lastSwitchTime = GetWorld()->GetTimeSeconds();
+		SetLockTarget(newTarget);
+		UE_LOG(LogWindless, Log, TEXT("[락온] 대상 전환 -> %s"), *newTarget->GetName());
 	}
 }
 
 void UTargetingComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	WindlessCharacter = Cast<ACharacter>(GetOwner());
-	if (WindlessCharacter)
+
+	ownerCharacter = Cast<ACharacter>(GetOwner());
+	if (ownerCharacter)
 	{
-		PlayerController = Cast<APlayerController>(WindlessCharacter->GetController());
-		ownerBodyParts = WindlessCharacter->FindComponentByClass<UBodyPartComponent>();
+		playerController = Cast<APlayerController>(ownerCharacter->GetController());
+		ownerBodyParts = ownerCharacter->FindComponentByClass<UBodyPartComponent>();
 	}
-	
+
 	CreateLockOnMarker();
 }
 
 void UTargetingComponent::FindAndLockTarget()
 {
-	if (!PlayerController && WindlessCharacter)
-		PlayerController = Cast<APlayerController>(WindlessCharacter->GetController());
+	if (!playerController && ownerCharacter)
+		playerController = Cast<APlayerController>(ownerCharacter->GetController());
 
-	if (!WindlessCharacter || !PlayerController)
+	if (!ownerCharacter || !playerController)
 		return;
 
-	TArray<AActor*> Candidates;
-	CollectCandidates(Candidates);
+	TArray<AActor*> candidates;
+	CollectCandidates(candidates);
 
-	AActor* Best = FindBestTarget(Candidates);
-	if (!Best)
+	AActor* best = FindBestTarget(candidates);
+	if (!best)
 	{
-		UE_LOG(LogWindless, Log, TEXT("[락온] 대상 없음 (후보 %d)"), Candidates.Num());
+		UE_LOG(LogWindless, Log, TEXT("[락온] 대상 없음 (후보 %d)"), candidates.Num());
 		return;
 	}
 
-	SetLockTarget(Best);
-	UE_LOG(LogWindless, Log, TEXT("[락온] 대상 고정 -> %s"), *Best->GetName());
+	SetLockTarget(best);
+	UE_LOG(LogWindless, Log, TEXT("[락온] 대상 고정 -> %s"), *best->GetName());
 }
 
 void UTargetingComponent::SetLockTarget(AActor* newTarget)
 {
-	CurrentTarget = newTarget;
+	currentTarget = newTarget;
 	bLockActive = true;
 	lostSightTime = 0.f;
 	ShowLockOnMarker(newTarget);
-	OnTargetChanged.Broadcast(CurrentTarget);
+	OnTargetChanged.Broadcast(currentTarget);
 	SetComponentTickEnabled(true);
 }
 
@@ -133,7 +134,7 @@ void UTargetingComponent::BreakLock(const TCHAR* reason)
 	if (!bLockActive)
 		return;
 
-	CurrentTarget = nullptr;
+	currentTarget = nullptr;
 	bLockActive = false;
 	lostSightTime = 0.f;
 	HideLockOnMarker();
@@ -143,47 +144,47 @@ void UTargetingComponent::BreakLock(const TCHAR* reason)
 	SetComponentTickEnabled(false);
 }
 
-void UTargetingComponent::CollectCandidates(TArray<AActor*>& OutCandidates) const
+void UTargetingComponent::CollectCandidates(TArray<AActor*>& outCandidates) const
 {
-	if (!WindlessCharacter)
+	if (!ownerCharacter)
 		return;
 
-	TArray<AActor*> ActorsToIgnore;
-	ActorsToIgnore.Add(WindlessCharacter); 
-	TArray<AActor*> Found;
+	TArray<AActor*> actorsToIgnore;
+	actorsToIgnore.Add(ownerCharacter);
+	TArray<AActor*> foundActors;
 	UKismetSystemLibrary::SphereOverlapActors(
 		this,
-		WindlessCharacter->GetActorLocation(),
-		SearchSphereRadius,
-		TargetObjectTypes,
+		ownerCharacter->GetActorLocation(),
+		searchSphereRadius,
+		targetObjectTypes,
 		APawn::StaticClass(),
-		ActorsToIgnore,
-		Found
+		actorsToIgnore,
+		foundActors
 	);
 
-	for (AActor* A : Found)
+	for (AActor* candidate : foundActors)
 	{
-		if (IsCandidateEligible(A))
-			OutCandidates.Add(A);
+		if (IsCandidateEligible(candidate))
+			outCandidates.Add(candidate);
 	}
 }
 
-bool UTargetingComponent::IsCandidateEligible(AActor* Candidate) const
+bool UTargetingComponent::IsCandidateEligible(AActor* candidate) const
 {
-	return IsValidTargetActor(Candidate) &&
-		IsWithinRange(Candidate, MaxLockOnDistance) &&
-		HasLineOfSight(Candidate);
+	return IsValidTargetActor(candidate) &&
+		IsWithinRange(candidate, maxLockOnDistance) &&
+		HasLineOfSight(candidate);
 }
 
 bool UTargetingComponent::IsValidTargetActor(const AActor* candidate) const
 {
-	if (!IsValid(candidate) || candidate == WindlessCharacter.Get()) // 무효 액터와 자기 자신이면 제외
+	if (!IsValid(candidate) || candidate == ownerCharacter.Get()) // 무효 액터와 자기 자신이면 제외
 		return false;
 
-	if (!RequiredTag.IsNone() && !candidate->ActorHasTag(RequiredTag)) // 적 태그가 없으면 제외
+	if (!requiredTag.IsNone() && !candidate->ActorHasTag(requiredTag)) // 적 태그가 없으면 제외
 		return false;
 
-	if (!DeadTag.IsNone() && candidate->ActorHasTag(DeadTag)) // 사망 태그가 있으면 제외
+	if (!deadTag.IsNone() && candidate->ActorHasTag(deadTag)) // 사망 태그가 있으면 제외
 		return false;
 
 	if (candidate->IsActorBeingDestroyed()) // 파괴 중인 액터는 제외
@@ -194,7 +195,7 @@ bool UTargetingComponent::IsValidTargetActor(const AActor* candidate) const
 
 bool UTargetingComponent::IsWithinRange(const AActor* candidate, float baseRange) const
 {
-	if(!WindlessCharacter || !candidate)
+	if (!ownerCharacter || !candidate)
 		return false;
 
 	float rangeMult = 1.0f;
@@ -202,143 +203,142 @@ bool UTargetingComponent::IsWithinRange(const AActor* candidate, float baseRange
 		rangeMult = ownerBodyParts->GetLockOnRangeMultiplier();
 
 	const float range = baseRange * rangeMult;
-	return FVector::DistSquared(WindlessCharacter->GetActorLocation(), candidate->GetActorLocation()) <= FMath::Square(range);
+	return FVector::DistSquared(ownerCharacter->GetActorLocation(), candidate->GetActorLocation()) <= FMath::Square(range);
 }
 
-bool UTargetingComponent::HasLineOfSight(const AActor* Target) const
+bool UTargetingComponent::HasLineOfSight(const AActor* target) const
 {
-	if (!WindlessCharacter || !Target)
+	if (!ownerCharacter || !target)
 		return false;
 
-	FHitResult Hit;
-	const FVector Start = WindlessCharacter->GetActorLocation();
-	const FVector End = GetTargetingLocation(Target);
+	FHitResult hit;
+	const FVector start = ownerCharacter->GetActorLocation();
+	const FVector end = GetTargetingLocation(target);
 
-	TArray<AActor*> ActorsToIgnore;
-	ActorsToIgnore.Add(WindlessCharacter);
-	ActorsToIgnore.Add(const_cast<AActor*>(Target));
+	TArray<AActor*> actorsToIgnore;
+	actorsToIgnore.Add(ownerCharacter);
+	actorsToIgnore.Add(const_cast<AActor*>(target));
 
 	const bool bHit = UKismetSystemLibrary::LineTraceSingle(
-		this, Start, End,
-		VisibilityTraceChannel,
-		false, ActorsToIgnore,
+		this, start, end,
+		visibilityTraceChannel,
+		false, actorsToIgnore,
 		EDrawDebugTrace::None,
-		Hit, true
+		hit, true
 	);
 
 	return !bHit;
 }
 
-bool UTargetingComponent::GetScreenPosition(const AActor* Target, FVector2D& OutScreenPos) const
+bool UTargetingComponent::GetScreenPosition(const AActor* target, FVector2D& outScreenPos) const
 {
-	if (!PlayerController || !Target)
+	if (!playerController || !target)
 		return false;
 
-	const FVector targetLocation = GetTargetingLocation(Target);
-	return PlayerController->ProjectWorldLocationToScreen(targetLocation, OutScreenPos, false);
+	const FVector targetLocation = GetTargetingLocation(target);
+	return playerController->ProjectWorldLocationToScreen(targetLocation, outScreenPos, false);
 }
 
-AActor* UTargetingComponent::FindBestTarget(const TArray<AActor*>& Candidates) const
+AActor* UTargetingComponent::FindBestTarget(const TArray<AActor*>& candidates) const
 {
-	if (Candidates.Num() == 0 || !PlayerController) 
+	if (candidates.Num() == 0 || !playerController)
 		return nullptr;
 
-	int32 ViewportSizeX = 0, ViewportSizeY = 0;
-	PlayerController->GetViewportSize(ViewportSizeX, ViewportSizeY);
-	if (ViewportSizeX <= 0 || ViewportSizeY <= 0) 
+	int32 viewportSizeX = 0, viewportSizeY = 0;
+	playerController->GetViewportSize(viewportSizeX, viewportSizeY);
+	if (viewportSizeX <= 0 || viewportSizeY <= 0)
 		return nullptr;
 
-	const FVector2D ScreenCenter(ViewportSizeX * 0.5f, ViewportSizeY * 0.5f);
-	const float HalfDiag = ScreenCenter.Size();
+	const FVector2D screenCenter(viewportSizeX * 0.5f, viewportSizeY * 0.5f);
+	const float halfDiagonal = screenCenter.Size();
 
-	AActor* Best = nullptr;
-	float BestScore = TNumericLimits<float>::Max();
+	AActor* best = nullptr;
+	float bestScore = TNumericLimits<float>::Max();
 
-	for (AActor* A : Candidates)
+	for (AActor* candidate : candidates)
 	{
-		FVector2D ScreenPos;
-		if (!GetScreenPosition(A, ScreenPos)) // 카메라 뒤편 대상이면 무시
-			continue;  
-
-		const float ScreenDist = FVector2D::Distance(ScreenPos, ScreenCenter) / HalfDiag;
-		if (ScreenDist > MaxScreenDistance) // / 화면 가장자리의 대상이면 무시
+		FVector2D screenPos;
+		if (!GetScreenPosition(candidate, screenPos)) // 카메라 뒤편 대상이면 무시
 			continue;
 
-		const float WorldDist = FVector::Distance(WindlessCharacter->GetActorLocation(), A->GetActorLocation());
-		const float NormalizedDist = WorldDist / MaxLockOnDistance;
-		const float Score = (ScreenDist * ScreenCenterWeight) + (NormalizedDist * DistanceWeight);
-		if (Score < BestScore)
+		const float screenDistance = FVector2D::Distance(screenPos, screenCenter) / halfDiagonal;
+		if (screenDistance > maxScreenDistance) // 화면 가장자리의 대상이면 무시
+			continue;
+
+		const float worldDistance = FVector::Distance(ownerCharacter->GetActorLocation(), candidate->GetActorLocation());
+		const float normalizedDistance = worldDistance / maxLockOnDistance;
+		const float score = (screenDistance * screenCenterWeight) + (normalizedDistance * distanceWeight);
+		if (score < bestScore)
 		{
-			BestScore = Score;
-			Best = A;
-		}
-	}
-	return Best;
-}
-
-FVector UTargetingComponent::GetTargetingLocation(const AActor* Target) const
-{
-	if (!Target)
-		return FVector::ZeroVector;
-	return Target->GetActorLocation();
-}
-
-AActor* UTargetingComponent::FindSwitchTarget(float Direction) const
-{
-	if (!CurrentTarget || !PlayerController) 
-		return nullptr;
-
-	TArray<AActor*> Candidates;
-	CollectCandidates(Candidates);
-
-	FVector2D CurrentScreenPos;
-	if (!GetScreenPosition(CurrentTarget, CurrentScreenPos))// 현재 타겟의 스크린 좌표를 기준으로 좌우를 벗어난 대상이면 무시
-		return nullptr;
-
-	AActor* Best = nullptr;
-	float BestScore = TNumericLimits<float>::Max();
-
-	for (AActor* A : Candidates)
-	{
-		if (A == CurrentTarget) // 현재 락온 대상이면 무시
-			continue;
-
-		FVector2D ScreenPos;
-		if (!GetScreenPosition(A, ScreenPos)) // 카메라 뒤편 대상이면 무시
-			continue;
-
-		const float DeltaX = ScreenPos.X - CurrentScreenPos.X;
-		if (FMath::Sign(DeltaX) != FMath::Sign(Direction)) 	// 입력 방향과 다른 쪽에 위치한 대상이면 무시 
-			continue;
-
-		const float HorizDist = FMath::Abs(DeltaX);
-		const float VertDist = FMath::Abs(ScreenPos.Y - CurrentScreenPos.Y);
-		const float Score = HorizDist + VertDist * 0.5f;
-		if (Score < BestScore)
-		{
-			BestScore = Score;
-			Best = A;
+			bestScore = score;
+			best = candidate;
 		}
 	}
 
-	return Best;
+	return best;
+}
+
+FVector UTargetingComponent::GetTargetingLocation(const AActor* target) const
+{
+	return target ? target->GetActorLocation() : FVector::ZeroVector;
+}
+
+AActor* UTargetingComponent::FindSwitchTarget(float direction) const
+{
+	if (!currentTarget || !playerController)
+		return nullptr;
+
+	TArray<AActor*> candidates;
+	CollectCandidates(candidates);
+
+	FVector2D currentScreenPos;
+	if (!GetScreenPosition(currentTarget, currentScreenPos)) // 현재 타겟의 스크린 좌표를 구할 수 없으면 무시
+		return nullptr;
+
+	AActor* best = nullptr;
+	float bestScore = TNumericLimits<float>::Max();
+
+	for (AActor* candidate : candidates)
+	{
+		if (candidate == currentTarget) // 현재 락온 대상이면 무시
+			continue;
+
+		FVector2D screenPos;
+		if (!GetScreenPosition(candidate, screenPos)) // 카메라 뒤편 대상이면 무시
+			continue;
+
+		const float deltaX = screenPos.X - currentScreenPos.X;
+		if (FMath::Sign(deltaX) != FMath::Sign(direction)) // 입력 방향과 다른 쪽에 위치한 대상이면 무시
+			continue;
+
+		const float horizontalDistance = FMath::Abs(deltaX);
+		const float verticalDistance = FMath::Abs(screenPos.Y - currentScreenPos.Y);
+		const float score = horizontalDistance + verticalDistance * 0.5f;
+		if (score < bestScore)
+		{
+			bestScore = score;
+			best = candidate;
+		}
+	}
+
+	return best;
 }
 
 void UTargetingComponent::UpdateCameraOnTarget(float DeltaTime)
 {
-	if (!WindlessCharacter || !PlayerController || !CurrentTarget) 
+	if (!ownerCharacter || !playerController || !currentTarget)
 		return;
 
-	const FVector playerLocation = WindlessCharacter->GetActorLocation();
-	const FVector targetLocation = GetTargetingLocation(CurrentTarget);
+	const FVector playerLocation = ownerCharacter->GetActorLocation();
+	const FVector targetLocation = GetTargetingLocation(currentTarget);
 
 	FRotator lookAt = UKismetMathLibrary::FindLookAtRotation(playerLocation, targetLocation);
-	lookAt.Pitch += TargetPitchOffset;
+	lookAt.Pitch += targetPitchOffset;
 	lookAt.Roll = 0.f;
 
-	const FRotator currentRotation = PlayerController->GetControlRotation();
-	const FRotator newRotation = UKismetMathLibrary::RInterpTo(currentRotation, lookAt, DeltaTime, CameraInterpSpeed);
-	PlayerController->SetControlRotation(newRotation);
+	const FRotator currentRotation = playerController->GetControlRotation();
+	const FRotator newRotation = UKismetMathLibrary::RInterpTo(currentRotation, lookAt, DeltaTime, cameraInterpSpeed);
+	playerController->SetControlRotation(newRotation);
 }
 
 void UTargetingComponent::CreateLockOnMarker()

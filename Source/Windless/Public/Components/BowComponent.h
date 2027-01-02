@@ -29,7 +29,7 @@ public:
 	/* 활(입력) */
 	void HandleBowPressed(ABow* bow, EAttackHand inputHand); // 공격 버튼 입력 시 실행되는 함수
 	void HandleBowReleased(EAttackHand inputHand); // 공격 버튼 입력 해제 시 실행되는 함수
-	void CancelDraw(const TCHAR* reason); // 당기기를 취소하는 함수
+	void CancelDraw(); // 당기기를 취소하는 함수
 	void OnWeaponRemoved(const AWeapon* removedWeapon); // 무기 교체 시 실행되는 함수
 
 

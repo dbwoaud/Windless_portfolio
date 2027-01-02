@@ -103,7 +103,7 @@ public:
 	virtual bool IsInCombatState() const override; // 현재 전투 상태인지 확인하는 함수
 
 	UFUNCTION(BlueprintPure, Category = "Combat")
-	float GetTimeSinceLastDamage() const; // 마지막 전투 이후 경과 시간을 반환하는 함수
+	float GetCombatTimeRemaining() const; // 전투 상태가 끝날 때까지 남은 시간을 반환하는 함수
 
 
 	/* 전투 시스템(콤보) */

@@ -1,5 +1,7 @@
 ﻿#include "UI/ViewModel/CraftViewModel.h"
 
+#define LOCTEXT_NAMESPACE "CraftViewModel"
+
 void UCraftViewModel::SetCategory(ECraftCategory newCategory)
 {
 	category = newCategory;
@@ -66,11 +68,11 @@ FText UCraftViewModel::GetBlockReasonText() const
 
 	switch (selected->blockReason)
 	{
-	case ECraftBlockReason::ECBR_NoMaterial:    return FText::FromString(TEXT("재료가 부족합니다"));
-	case ECraftBlockReason::ECBR_NoSpace:       return FText::FromString(TEXT("소지품 공간이 부족합니다"));
-	case ECraftBlockReason::ECBR_GradeMismatch: return FText::FromString(TEXT("이전 등급 창고가 필요합니다"));
-	case ECraftBlockReason::ECBR_CarryLimit:    return FText::FromString(TEXT("소지 한도를 초과합니다"));
-	default:                                    return FText::FromString(TEXT("제작할 수 없습니다"));
+	case ECraftBlockReason::ECBR_NoMaterial:    return LOCTEXT("NoMaterial", "재료가 부족합니다");
+	case ECraftBlockReason::ECBR_NoSpace:       return LOCTEXT("NoSpace", "소지품 공간이 부족합니다");
+	case ECraftBlockReason::ECBR_GradeMismatch: return LOCTEXT("GradeMismatch", "이전 등급 창고가 필요합니다");
+	case ECraftBlockReason::ECBR_CarryLimit:    return LOCTEXT("CarryLimit", "소지 한도를 초과합니다");
+	default:                                    return LOCTEXT("CannotCraft", "제작할 수 없습니다");
 	}
 }
 
@@ -78,3 +80,5 @@ void UCraftViewModel::NotifyField(ECraftField field) const
 {
 	onFieldChanged.Broadcast(static_cast<uint8>(field));
 }
+
+#undef LOCTEXT_NAMESPACE

@@ -17,10 +17,10 @@ void UWindlessAnimInstance::NativeUpdateAnimation(float deltaTime)
 	if (windlessCharacter && windlessCharacterMovement)
 	{
 		groundSpeed = UKismetMathLibrary::VSizeXY(windlessCharacterMovement->Velocity);
-		isFalling = windlessCharacterMovement->IsFalling();
-		isCrouched = windlessCharacterMovement->IsCrouching();
-		isMounted = windlessCharacter->IsMounted();
-		bIsStrafing = windlessCharacter->IsStrafing() && !isFalling && !isCrouched && !isMounted;
+		bIsFalling = windlessCharacterMovement->IsFalling();
+		bIsCrouched = windlessCharacterMovement->IsCrouching();
+		bIsMounted = windlessCharacter->IsMounted();
+		bIsStrafing = windlessCharacter->IsStrafing() && !bIsFalling && !bIsCrouched && !bIsMounted;
 		const FVector velocity2D(windlessCharacterMovement->Velocity.X, windlessCharacterMovement->Velocity.Y, 0.f);
 		if (groundSpeed > 3.f)
 			moveDirection = FRotator::NormalizeAxis(velocity2D.Rotation().Yaw - windlessCharacter->GetActorRotation().Yaw);

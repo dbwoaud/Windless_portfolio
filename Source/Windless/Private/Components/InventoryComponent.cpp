@@ -1444,6 +1444,39 @@ void UInventoryComponent::PrintInventoryDebug() const
 	if (!GEngine)
 		return;
 
+	GEngine->AddOnScreenDebugMessage(200, 6.f, FColor::White,
+		FString::Printf(TEXT("===== 인벤토리 (%dx%d) ====="), gridWidth, gridHeight));
+
+	int32 line = 0;
+	for (const FItemInstance& inst : items)
+	{
+		const FItemData* data = FindItemData(inst.itemId);
+		if (!data)
+			continue;
+
+		const FString equipText = inst.bIsEquipped
+			? FString::Printf(TEXT(" [장착 슬롯 %d]"), (int32)inst.equipSlot)
+			: FString::Printf(TEXT(" (%d,%d)%s"), inst.gridPosX, inst.gridPosY, inst.bIsRotated ? TEXT(" R") : TEXT(""));
+
+		const FString durText = (data->maxDurability > 0.f)
+			? FString::Printf(TEXT(" [내구도 %.0f/%.0f]"), inst.currentDurability, data->maxDurability)
+			: TEXT("");
+
+		GEngine->AddOnScreenDebugMessage(201 + line, 6.f, GetGradeColor(data->grade),
+			FString::Printf(TEXT("#%lld %s x%d%s%s"),
+				inst.instanceUID, *data->itemName.ToString(), inst.currentStackCount, *equipText, *durText));
+		++line;
+	}
+
+	if (line == 0)
+		GEngine->AddOnScreenDebugMessage(201, 6.f, FColor::Silver, TEXT("(비어 있음)"));
+}
+
+void UInventoryComponent::PrintEquippedDebug() const
+{
+	if (!GEngine)
+		return;
+
 	GEngine->AddOnScreenDebugMessage(300, 6.f, FColor::Cyan,
 		FString::Printf(TEXT("===== 장착 현황 (ATK+%.0f / LimbHP+%.0f) ====="), totalAttackBonus, totalLimbHPBonus));
 
@@ -1459,40 +1492,6 @@ void UInventoryComponent::PrintInventoryDebug() const
 
 		GEngine->AddOnScreenDebugMessage(301 + line, 6.f, GetGradeColor(data->grade),
 			FString::Printf(TEXT("%s : %s"), *WindlessEquip::GetSlotName(inst.equipSlot).ToString(), *data->itemName.ToString()));
-		
-		++line;
-	}
-
-	if (line == 0)
-		GEngine->AddOnScreenDebugMessage(301, 6.f, FColor::Silver, TEXT("(장착 없음)"));
-}
-
-void UInventoryComponent::PrintEquippedDebug() const
-{
-	if (!GEngine)
-		return;
-
-	static const TCHAR* slotNames[] = {
-		TEXT("None"), TEXT("머리"), TEXT("가슴"), TEXT("왼팔"), TEXT("오른팔"),
-		TEXT("왼다리"), TEXT("오른다리"), TEXT("왼손"), TEXT("오른손") };
-
-	GEngine->AddOnScreenDebugMessage(300, 6.f, FColor::Cyan,
-		FString::Printf(TEXT("===== 장착 현황 (ATK+%.0f / LimbHP+%.0f) ====="), totalAttackBonus, totalLimbHPBonus));
-
-	int32 line = 0;
-	for (const FItemInstance& inst : items)
-	{
-		if (!inst.bIsEquipped)
-			continue;
-
-		const FItemData* data = FindItemData(inst.itemId);
-		if (!data)
-			continue;
-
-		const int32 s = (int32)inst.equipSlot;
-		const FString name = (s >= 0 && s <= 8) ? slotNames[s] : TEXT("?");
-		GEngine->AddOnScreenDebugMessage(301 + line, 6.f, GetGradeColor(data->grade),
-			FString::Printf(TEXT("%s : %s"), *name, *data->itemName.ToString()));
 		++line;
 	}
 

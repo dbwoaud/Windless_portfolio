@@ -30,8 +30,6 @@ class UPlayerHUDComponent;
 class UTargetingComponent;
 class UInventoryComponent;
 class UCharacterDebugComponent;
-class UMaterialInterface;
-class UMaterialInstanceDynamic;
 class UPlayerInteractionComponent;
 class UDialogueComponent;
 class UItemDropComponent;
@@ -50,10 +48,10 @@ class UPlayerProgressionComponent;
 class UPlayerSaveComponent;
 class UPlayerActionStateComponent;
 class UItemCastComponent;
-class UCameraShakeBase;
-class USoundBase;
+class UPlayerChaosZoneComponent;
+class UPlayerChaosEffectComponent;
+class AChaosZoneVolume;
 enum class EChaosState : uint8;
-enum class EChaosZone : uint8;
 enum class EQuickSlot : uint8;
 struct FStaggerStatus;
 
@@ -170,7 +168,6 @@ public:
 	virtual void ExitLightZone() override; // 빛 구역 이탈 시 실행되는 함수
 	void AddChaosZone(const class AChaosZoneVolume* zone); // 빛/어둠 볼륨 진입 시 실행되는 함수
 	void RemoveChaosZone(const class AChaosZoneVolume* zone); // 빛/어둠 볼륨 이탈 시 실행되는 함수
-	EChaosZone GetChaosZone(float& outLimit) const; // 지금 서 있는 곳(빛/그늘/어둠)과 그 하한 또는 상한을 반환하는 함수
 	virtual bool IsInLightZone() const override; // 빛 구역 안인지 확인하는 함수
 
 
@@ -341,7 +338,6 @@ protected:
 
 
 	/* 혼돈 시스템 */
-	void HandleChaos(float DeltaTime); // 정신력을 처리하는 함수
 	UFUNCTION(BlueprintCallable, Category = "Chaos")
 	void ResetChaosGauge();   // 혼돈을 0으로 초기화하는 함수
 	UFUNCTION(BlueprintCallable, Category = "Chaos")
@@ -462,6 +458,12 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Item")
 	TObjectPtr<UItemCastComponent> itemCast; // 아이템 사용 및 시전 컴포넌트
 
+	UPROPERTY(VisibleAnywhere, Category = "Chaos")
+	TObjectPtr<UPlayerChaosZoneComponent> chaosZone; // 혼돈 구역 컴포넌트
+
+	UPROPERTY(VisibleAnywhere, Category = "Chaos")
+	TObjectPtr<UPlayerChaosEffectComponent> chaosEffects; // 혼돈 연출 컴포넌트
+
 
 	/* 이동 시스템 */
 	UPROPERTY()
@@ -552,43 +554,6 @@ private:
 	bool bIsMounted = false; // 캐릭터가 탈 것 탑승 중인지 확인하는 변수
 
 
-	/* 혼돈 시스템 */
-	void SetPostProcessingEffect(EChaosState newState); // 포스트 프로세싱 효과로 붕괴 단계별 시야 연출을 설정하는 함수 
-	void ForceUnlockOnCollapseState(float DeltaTime); // 붕괴 2단계 혼돈 상태에서 일정확률로 락온 기능을 해제하는 함수
-	void DisableLockOn(EChaosState newState); // 붕괴 3단계 혼돈 상태에서 락온 기능을 비활성화하는 함수
-	void HandleLockOnCameraNoise(float DeltaTime); // 붕괴 단계에서 락온 중 주기적으로 카메라를 흔드는 함수
-	void UpdateChaosWobbleShake(EChaosState newState); // 붕괴 3단계 진입/이탈 시 화면 일렁임을 켜고 끄는 함수
-
-
-	UPROPERTY(EditAnywhere, Category = "Chaos")
-	UMaterialInterface* vignetteMaterial = nullptr; // 혼돈 시야 머터리얼 인스턴스
-
-	UPROPERTY()
-	UMaterialInstanceDynamic* vignetteMID = nullptr; // 게임 시작 시 할당되는 혼돈 시야 머터리얼 인스턴스
-
-	int32 lightZoneCount = 0; // 현재 겹친 빛 볼륨 수 (EnterLightZone으로 들어온 것)
-
-	TArray<TWeakObjectPtr<const class AChaosZoneVolume>> chaosZones; // 현재 겹친 빛/어둠 볼륨
-
-	float collapse2UnlockTimer = 0.f; // 붕괴2 강제 락온 해제 누적 타이머
-
-	UPROPERTY(EditAnywhere, Category = "Chaos|LockOn")
-	TSubclassOf<UCameraShakeBase> lockOnNoiseShakeClass; // 락온 카메라 노이즈 셰이크
-
-	UPROPERTY(EditAnywhere, Category = "Chaos|LockOn")
-	TObjectPtr<USoundBase> lockOnForcedBreakSound = nullptr; // 붕괴2 강제 해제 시 이명 사운드
-
-	float lockOnShakeTimer = 0.f; // 락온 카메라 노이즈 누적 타이머
-
-	UPROPERTY(EditAnywhere, Category = "Chaos|Shake")
-	TSubclassOf<UCameraShakeBase> chaosWobbleShakeClass; // 붕괴3 화면 일렁임 셰이크
-
-	UPROPERTY(EditAnywhere, Category = "Chaos|Shake", meta = (ClampMin = "0.0"))
-	float chaosWobbleShakeScale = 1.f; // 붕괴3 화면 일렁임 강도
-
-	bool bChaosWobbleActive = false; // 붕괴3 화면 일렁임 재생 여부
-
-
 	/* 부위별 대미지 시스템 */
 	void HandleBodyRegen(float DeltaTime); // 부위 자연 회복을 처리하는 함수
 	void HandleLegFractureInjury(float DeltaTime); // 다리 골절로 인한 2차 효과를 처리하는 함수
@@ -616,9 +581,8 @@ private:
 	UDialogueComponent* dialogueComponent; // 대화 컴포넌트
 
 
-	/* 기타 헬퍼 함수*/
+	/* 기타 헬퍼 함수 */
 	void BindCallbacks();
-	void InitializePostProcessingEffect();
 
 public:
 	/* 변수 Getter 함수 */

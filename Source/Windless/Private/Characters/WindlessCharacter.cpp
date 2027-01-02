@@ -1,9 +1,7 @@
 ﻿#include "Characters/WindlessCharacter.h"
 #include "Animation/AnimMontage.h"
 #include "Blueprint/UserWidget.h"
-#include "Camera/CameraShakeBase.h"
 #include "Camera/CameraComponent.h"
-#include "Camera/PlayerCameraManager.h" 
 #include "Characters/BodyPartTypes.h"
 #include "Characters/CombatTypes.h"
 #include "Characters/MoveSpeedRules.h"
@@ -37,6 +35,8 @@
 #include "Components/PlayerInventoryUIComponent.h"
 #include "Components/PlayerActionStateComponent.h"
 #include "Components/ItemCastComponent.h"
+#include "Components/PlayerChaosEffectComponent.h"
+#include "Components/PlayerChaosZoneComponent.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -47,9 +47,6 @@
 #include "Items/Treasure.h"
 #include "Items/Weapons/Weapon.h"
 #include "Input/WindlessInputConfig.h"
-#include "Kismet/GameplayStatics.h"
-#include "Level/ChaosZoneVolume.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Windless/DebugMacro.h"
 
 AWindlessCharacter::AWindlessCharacter()
@@ -139,14 +136,18 @@ AWindlessCharacter::AWindlessCharacter()
 	actionStates = CreateDefaultSubobject<UPlayerActionStateComponent>(TEXT("ActionState"));
 
 	itemCast = CreateDefaultSubobject<UItemCastComponent>(TEXT("ItemCast"));
+
+	chaosZone = CreateDefaultSubobject<UPlayerChaosZoneComponent>(TEXT("ChaosZone"));
+
+	chaosEffects = CreateDefaultSubobject<UPlayerChaosEffectComponent>(TEXT("ChaosEffect"));
 }
 
 void AWindlessCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+
 	HandleStamina(DeltaTime);
 	HandleBodyRegen(DeltaTime);
-	HandleChaos(DeltaTime);
 	HandleLegFractureInjury(DeltaTime);
 	HandleAirRotationLock();
 	RefreshRotationMode();
@@ -839,7 +840,8 @@ void AWindlessCharacter::BeginPlay()
 	if (progression)
 		progression->ApplyLevelToAllStats();
 
-	InitializePostProcessingEffect();
+	if (chaosEffects)
+		chaosEffects->Initialize(viewCamera);
 }
 
 void AWindlessCharacter::Move(const FInputActionValue& value)
@@ -1547,69 +1549,29 @@ void AWindlessCharacter::HandleMountPhaseChanged(EMountPhase phase)
 		break;
 	}
 }
-
-void AWindlessCharacter::HandleChaos(float DeltaTime)
-{
-	if (!attributes)
-		return;
-
-	float zoneLimit = 0.f;
-	const EChaosZone zone = GetChaosZone(zoneLimit);
-	attributes->TickChaos(DeltaTime, zone, zoneLimit);
-	ForceUnlockOnCollapseState(DeltaTime);
-	HandleLockOnCameraNoise(DeltaTime);
-}
-
 void AWindlessCharacter::EnterLightZone()
 {
-	++lightZoneCount;
+	chaosZone->EnterLightZone();
 }
 
 void AWindlessCharacter::ExitLightZone()
 {
-	lightZoneCount = FMath::Max(0, lightZoneCount - 1);
+	chaosZone->ExitLightZone();
 }
 
 void AWindlessCharacter::AddChaosZone(const AChaosZoneVolume* zone)
 {
-	chaosZones.AddUnique(zone);
+	chaosZone->AddZone(zone);
 }
 
 void AWindlessCharacter::RemoveChaosZone(const AChaosZoneVolume* zone)
 {
-	chaosZones.Remove(zone);
-}
-
-EChaosZone AWindlessCharacter::GetChaosZone(float& outLimit) const
-{
-	// 빛과 어둠이 겹치면 빛이 이긴다. 빛끼리는 가장 낮은 하한, 어둠끼리는 가장 높은 상한을 쓴다
-	bool bLight = lightZoneCount > 0, bDark = false;
-	float lightFloor = attributes ? attributes->GetLightZoneChaosFloor() : 0.f, darkCap = 0.f;
-	for (const TWeakObjectPtr<const AChaosZoneVolume>& zone : chaosZones)
-	{
-		if (!zone.IsValid())
-			continue;
-
-		if (zone->GetZone() == EChaosZone::Light)
-		{
-			lightFloor = bLight ? FMath::Min(lightFloor, zone->GetLimit()) : zone->GetLimit();
-			bLight = true;
-		}
-		else
-		{
-			darkCap = bDark ? FMath::Max(darkCap, zone->GetLimit()) : zone->GetLimit();
-			bDark = true;
-		}
-	}
-
-	outLimit = bLight ? lightFloor : darkCap;
-	return bLight ? EChaosZone::Light : bDark ? EChaosZone::Dark : EChaosZone::Shade;
+	chaosZone->RemoveZone(zone);
 }
 
 bool AWindlessCharacter::IsInLightZone() const
 {
-	float limit = 0.f;
-	return GetChaosZone(limit) == EChaosZone::Light;
+	return chaosZone->IsInLightZone();
 }
 
 void AWindlessCharacter::ResetChaosGauge()
@@ -1627,9 +1589,6 @@ void AWindlessCharacter::NotifyPerfectDodge()
 void AWindlessCharacter::HandleChaosStateChanged(EChaosState newState)
 {
 	UE_LOG(LogWindless, Warning, TEXT("[혼돈] 단계 변경 -> %d (현재 혼돈 %.1f)"), (int32)newState, attributes ? attributes->GetChaos() : 0.f);
-	DisableLockOn(newState);
-	SetPostProcessingEffect(newState);
-	UpdateChaosWobbleShake(newState);
 	OnChaosStateChangedBP(newState);
 }
 
@@ -1767,103 +1726,6 @@ void AWindlessCharacter::HandleStamina(float DeltaTime)
 	}
 }
 
-void AWindlessCharacter::SetPostProcessingEffect(EChaosState newState)
-{
-	if (vignetteMID)
-	{
-		float vignette = 0.f;
-		switch (newState)
-		{
-		case EChaosState::ECS_Collapse2:
-			vignette = 0.75f;
-			break;
-		case EChaosState::ECS_Collapse3:
-			vignette = 1.f;
-			break;
-		default:
-			vignette = 0.f;
-			break;
-		}
-		vignetteMID->SetScalarParameterValue(TEXT("VignetteStrength"), vignette);
-	}
-}
-
-void AWindlessCharacter::ForceUnlockOnCollapseState(float DeltaTime)
-{
-	if (!attributes)
-		return;
-
-	if (attributes->GetChaosState() == EChaosState::ECS_Collapse2 &&
-		targetingComponent && targetingComponent->IsLockedOn())
-	{
-		collapse2UnlockTimer += DeltaTime;
-		if (collapse2UnlockTimer >= attributes->GetLockOnBreakInterval())
-		{
-			collapse2UnlockTimer = 0.f;
-			if (FMath::FRandRange(0.f, 100.f) <= attributes->GetLockOnBreakChance())
-			{
-				targetingComponent->ReleaseLockOn(TEXT("붕괴2 강제 해제"));
-				if (lockOnForcedBreakSound)
-					UGameplayStatics::PlaySound2D(this, lockOnForcedBreakSound);
-			}
-		}
-	}
-	else
-		collapse2UnlockTimer = 0.f;
-}
-
-void AWindlessCharacter::DisableLockOn(EChaosState newState)
-{
-	if (newState == EChaosState::ECS_Collapse3 &&
-		targetingComponent && targetingComponent->IsLockedOn())
-	{
-		targetingComponent->ReleaseLockOn(TEXT("붕괴3 락온 차단"));
-	}
-}
-
-void AWindlessCharacter::HandleLockOnCameraNoise(float DeltaTime)
-{
-	const float interval = attributes ? attributes->GetLockOnShakeInterval() : 0.f;
-	const bool bLocked = targetingComponent && targetingComponent->IsLockedOn();
-
-	if (interval <= 0.f || !bLocked || !lockOnNoiseShakeClass)
-	{
-		lockOnShakeTimer = 0.f;
-		return;
-	}
-
-	lockOnShakeTimer += DeltaTime;
-	if (lockOnShakeTimer < interval)
-		return;
-
-	lockOnShakeTimer = 0.f;
-	if (APlayerController* playerController = Cast<APlayerController>(GetController()))
-	{
-		playerController->ClientStartCameraShake(lockOnNoiseShakeClass);
-		UE_LOG(LogWindless, Log, TEXT("[락온] 카메라 노이즈 (주기 %.1f초)"), interval);
-	}
-}
-
-void AWindlessCharacter::UpdateChaosWobbleShake(EChaosState newState)
-{
-	const APlayerController* playerController = Cast<APlayerController>(GetController());
-	APlayerCameraManager* cameraManager = playerController ? playerController->PlayerCameraManager.Get() : nullptr;
-	if (!cameraManager || !chaosWobbleShakeClass)
-		return;
-
-	const bool bShouldWobble = (newState == EChaosState::ECS_Collapse3);
-	if (bShouldWobble == bChaosWobbleActive)
-		return;
-
-	if (bShouldWobble)
-		cameraManager->StartCameraShake(chaosWobbleShakeClass, chaosWobbleShakeScale);
-	else
-		cameraManager->StopAllInstancesOfCameraShake(chaosWobbleShakeClass, false);
-
-	bChaosWobbleActive = bShouldWobble;
-	UE_LOG(LogWindless, Log, TEXT("[혼돈] 붕괴3 화면 일렁임 %s"), bShouldWobble ? TEXT("시작") : TEXT("종료"));
-}
-
 void AWindlessCharacter::HandleBodyRegen(float DeltaTime)
 {
 	if (bodyParts)
@@ -1980,17 +1842,4 @@ void AWindlessCharacter::BindCallbacks()
 	/* 강한 경직 콜백을 할당하는 코드 */
 	if (staggerComponent)
 		staggerComponent->onStrongStaggerEnded.BindUObject(this, &AWindlessCharacter::HandleStrongStaggerEnded);
-}
-
-void AWindlessCharacter::InitializePostProcessingEffect()
-{
-	if (vignetteMaterial && viewCamera)
-	{
-		vignetteMID = UMaterialInstanceDynamic::Create(vignetteMaterial, this);
-		if (vignetteMID)
-		{
-			vignetteMID->SetScalarParameterValue(TEXT("VignetteStrength"), 0.f);
-			viewCamera->PostProcessSettings.AddBlendable(vignetteMID, 1.0f);
-		}
-	}
 }
